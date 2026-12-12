@@ -49,6 +49,16 @@ export function ModelsView({ vm }: { readonly vm: ForecastViewModel }) {
                 ' · vérification locale indisponible, choix sur la maille et l’échéance seulement'}
               .
             </p>
+            <p className={styles.muted}>
+              Ce choix a-t-il été le bon ?{' '}
+              <button
+                type="button"
+                className={styles.link}
+                onClick={() => vm.navigate('fiabilite')}
+              >
+                Voir l’audit du choix, dans Fiabilité
+              </button>
+            </p>
           </div>
         </div>
         <h3 className={styles.subTitle}>Modèle retenu à chaque échéance</h3>

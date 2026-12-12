@@ -620,6 +620,24 @@ describe('App', { timeout: 30000 }, () => {
     ).toBeInTheDocument();
   }, 30000);
 
+  it('renvoie de l’onglet Modèles à l’audit du choix, qui attend ses premiers jours comparés', async () => {
+    server.use(...liveHandlers());
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await user.click(screen.getByRole('tab', { name: 'Modèles' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Voir l’audit du choix, dans Fiabilité' }),
+    );
+    const heading = await screen.findByRole('heading', {
+      name: 'Le choix automatique était-il le bon ?',
+    });
+    const section = heading.closest('section') as HTMLElement;
+    // Rien n'est gardé sur cet appareil neuf : l'audit dit ce qui lui manque, sans conclure.
+    expect(
+      await within(section).findByText(/L’audit commence quand un jour est à la fois au journal/),
+    ).toBeInTheDocument();
+  }, 30000);
+
   it('verifie les modeles contre la station la plus proche', async () => {
     server.use(...liveHandlers());
     const user = await openLyon();

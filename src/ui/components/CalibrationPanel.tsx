@@ -1,7 +1,5 @@
-import { useEffect, useState } from 'react';
-import { loadCalibration } from '../../data/cache/calibrationStore';
 import { calibrationSummary } from '../../domain/calibration';
-import type { CalibrationRecord } from '../../domain/calibration';
+import { useCalibration } from '../hooks/useStoredHistory';
 import { calibrationHeadline, calibrationVerdict, levelLine } from '../calibrationPresentation';
 import styles from './CalibrationPanel.module.css';
 
@@ -17,19 +15,7 @@ interface CalibrationPanelProps {
  * mesure ? Garde sur cet appareil, jamais recalcule apres coup.
  */
 export function CalibrationPanel({ placeId, refreshKey }: CalibrationPanelProps) {
-  const [records, setRecords] = useState<readonly CalibrationRecord[] | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void loadCalibration(placeId).then((loaded) => {
-      if (!cancelled) {
-        setRecords(loaded);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [placeId, refreshKey]);
+  const records = useCalibration(placeId, refreshKey);
 
   if (records === null) {
     return <p className={styles.muted}>Lecture du bilan…</p>;

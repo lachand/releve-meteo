@@ -1,14 +1,18 @@
+import { useMemo } from 'react';
 import { CalibrationPanel } from '../components/CalibrationPanel';
 import { MODEL_ORDER } from '../../domain/models';
+import { auditSelection } from '../../domain/selectionAudit';
 import { JournalPanel } from '../components/JournalPanel';
 import { LeadScoresPanel } from '../components/LeadScoresPanel';
 import { OwnReadingsPanel } from '../components/OwnReadingsPanel';
 import { RainCheckPanel } from '../components/RainCheckPanel';
 import { ReliabilityPanel } from '../components/ReliabilityPanel';
+import { SelectionAuditPanel } from '../components/SelectionAuditPanel';
 import { StationCheckPanel } from '../components/StationCheck';
 import { StationTraceChart } from '../components/StationTraceChart';
 import { YesterdayPanel } from '../components/YesterdayPanel';
 import { useOwnReadings } from '../hooks/useOwnReadings';
+import { useCalibration, useJournal } from '../hooks/useStoredHistory';
 import { Section } from './Section';
 import styles from './Views.module.css';
 import type { ForecastViewModel } from './viewModel';
@@ -17,6 +21,15 @@ export function ReliabilityView({ vm }: { readonly vm: ForecastViewModel }) {
   const ownReadings = useOwnReadings();
   // Les modeles dont on dispose ici : ceux dont on compare la prevision de la veille a vos mesures.
   const models = MODEL_ORDER.filter((model) => vm.bundle.series[model] !== undefined);
+  // Change quand un nouveau bilan a pu etre enregistre : le journal et la confiance verifiee sont relus.
+  const refreshKey =
+    vm.station.status === 'ready' ? String(vm.station.fetchedAt) : vm.station.status;
+  const journal = useJournal(vm.place.id, refreshKey);
+  const calibration = useCalibration(vm.place.id, refreshKey);
+  const audit = useMemo(
+    () => (journal === null || calibration === null ? null : auditSelection(journal, calibration)),
+    [journal, calibration],
+  );
   return (
     <div className={styles.stack}>
       <Section eyebrow="Contrôle au réel" title="Le dernier relevé face aux modèles">
@@ -50,20 +63,13 @@ export function ReliabilityView({ vm }: { readonly vm: ForecastViewModel }) {
         <OwnReadingsPanel place={vm.place} models={models} today={vm.today} store={ownReadings} />
       </Section>
       <Section eyebrow="Carnet de bord" title="Journal des prévisions">
-        <JournalPanel
-          placeId={vm.place.id}
-          refreshKey={
-            vm.station.status === 'ready' ? String(vm.station.fetchedAt) : vm.station.status
-          }
-        />
+        <JournalPanel placeId={vm.place.id} refreshKey={refreshKey} />
       </Section>
       <Section eyebrow="Confiance vérifiée" title="La confiance annoncée a-t-elle été juste ?">
-        <CalibrationPanel
-          placeId={vm.place.id}
-          refreshKey={
-            vm.station.status === 'ready' ? String(vm.station.fetchedAt) : vm.station.status
-          }
-        />
+        <CalibrationPanel placeId={vm.place.id} refreshKey={refreshKey} />
+      </Section>
+      <Section eyebrow="Choix du modèle" title="Le choix automatique était-il le bon ?">
+        <SelectionAuditPanel audit={audit} loading={journal === null || calibration === null} />
       </Section>
       <Section eyebrow="Échéances courtes" title="De 1 à 12 heures avant">
         <LeadScoresPanel
