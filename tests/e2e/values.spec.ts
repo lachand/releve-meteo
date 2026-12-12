@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect } from '@playwright/test';
 import { LYON_URL, stubApis } from './apiStub';
-import { test } from './fixtures';
+import { openAllSheets, test } from './fixtures';
 
 /*
  * « Voir les valeurs » sous chaque graphique (déclaration d'accessibilité) : sur chaque onglet,
@@ -43,6 +43,8 @@ for (const view of VIEWS) {
     );
     expect(withoutValues, `graphiques sans valeurs : ${withoutValues.join(' ; ')}`).toEqual([]);
 
+    // Les feuillets repliables d'office (Fiabilité, Aujourd'hui) cachent leurs graphiques : on les ouvre.
+    await openAllSheets(page);
     // Ouvre tout. Le bouton d'un tableau ouvert se lit « Masquer » : le compte descend à zéro.
     const toggles = page.getByRole('button', { name: /^Voir les valeurs/ });
     let opened = 0;

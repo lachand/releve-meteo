@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { LYON_URL, stubApis } from './apiStub';
-import { test } from './fixtures';
+import { openAllSheets, test } from './fixtures';
 
 /*
  * Accessibilite automatisee (axe-core, WCAG 2.0 et 2.1 A et AA) sur chaque
@@ -42,6 +42,8 @@ for (const theme of ['light', 'dark'] as const) {
       // Laisse les jeux de donnees, les graphiques et les cartes se poser.
       await page.waitForLoadState('networkidle');
       await page.waitForTimeout(1200);
+      // axe ne lit pas un contenu replie : on ouvre tous les feuillets, comme le ferait l'utilisateur.
+      await openAllSheets(page);
       expect(await violations(page)).toEqual([]);
     });
   }

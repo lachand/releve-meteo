@@ -204,6 +204,9 @@ Un test dédié parcourt un bundle complet et vérifie qu'**aucune** `Measure` n
 | Tous | navigation clavier complète, focus visible |
 | Tous | `prefers-reduced-motion` supprime les transitions |
 | Graphiques | table de données équivalente présente pour les lecteurs d'écran |
+| Fiabilité, coup d'œil (I5) | cinq lignes dans l'ordre ; une ligne sans donnée dit son état en mots (« En collecte », « Indisponible ») ; aucune alerte, aucune région vivante, aucune note globale ; chaque « Voir le détail » demande son feuillet ; le bilan n'est proposé qu'avec une ligne qui dit quelque chose |
+| Feuillet repliable (I5) | s'ouvre quand un lien le demande (sans rien retenir), y compris monté après la demande ; la demande ne sert qu'une fois et se périme ; défilement sans animation si l'on réduit les animations |
+| Sommaire (I5) | navigation nommée, fermée d'office, un bouton par feuillet, qui referme la liste |
 
 ## 5. End-to-end
 
@@ -290,6 +293,8 @@ Test Playwright dédié, indispensable dès le lot 3 :
 - `src/ui/chartValuesGuard.test.ts` (statique) : tout composant de `src/ui/components/` qui contient `role="img"` contient `<ChartValues`, sauf `ReliabilityPanel` dont le tableau est toujours visible (exception testée) ; plus aucun tableau réservé aux lecteurs d'écran (`dataTable`, `visually-hidden` autour d'un `<table>`) ;
 - `tests/e2e/values.spec.ts` : sur chaque onglet, chaque `canvas` a son tableau ou son bouton, tous les tableaux s'ouvrent (au moins 6 sur Heures), et axe n'y trouve aucune violation ; Chromium seulement (HTML simple) ;
 - `tests/chartValues.ts` (`openValues`) : les tests de composants ouvrent d'abord le tableau, qui n'est rendu qu'ouvert.
+
+**Un contenu replié n'est pas lu (I5).** `axe` ne lit pas le contenu d'un `<details>` fermé, et un bouton qui s'y cache n'est ni visible ni atteignable. L'onglet Fiabilité a dix feuillets repliables : `a11y.spec.ts` et `values.spec.ts` ouvrent d'abord tous les feuillets, comme le ferait l'utilisateur (`openAllSheets`, `tests/e2e/fixtures.ts`), pour que la garde porte sur tout le contenu et non sur ce qui est ouvert d'office. `touch-targets.spec.ts` mesure à 380 px le coup d'œil, le sommaire ouvert et les titres des feuillets (44 px). `reliability.spec.ts` vérifie en vrai, dans le navigateur, que « Voir le détail », le sommaire et le lien de l'onglet Modèles ouvrent le feuillet, y défilent (`toBeInViewport`) et lui donnent le focus, et que le bilan copié finit par l'adresse du lieu.
 
 Cartes : sous la carte de prévision et celle du désaccord, `MapCells` liste les cases les plus marquées (`domain/markedCells.ts`) avec leur distance et leur direction depuis le lieu. Le radar de pluie et les éclairs sont des images de service : leur phrase de synthèse et leur légende restent leur alternative textuelle, et la déclaration d'accessibilité le dit.
 

@@ -2,7 +2,12 @@ import { SELECTION_AUDIT } from '../../domain/selectionAudit';
 import type { SelectionAudit } from '../../domain/selectionAudit';
 import { formatLongDate, formatOneDecimal } from '../format';
 import { MODEL_LABELS } from '../modelLabels';
-import { auditHeadline, auditVerdict, fixedLines } from '../selectionAuditPresentation';
+import {
+  AUDIT_EMPTY_SENTENCE,
+  auditHeadline,
+  auditVerdict,
+  fixedLines,
+} from '../selectionAuditPresentation';
 import styles from './SelectionAuditPanel.module.css';
 
 interface SelectionAuditPanelProps {
@@ -27,9 +32,8 @@ export function SelectionAuditPanel({ audit, loading }: SelectionAuditPanelProps
   if (audit === null) {
     return (
       <p className={styles.muted}>
-        L’audit commence quand un jour est à la fois au journal et dans la confiance vérifiée :
-        ouvrez ce lieu un jour, une station mesure le lendemain. Relevé n’affirme pas la justesse de
-        son choix avant de l’avoir vérifiée.
+        {AUDIT_EMPTY_SENTENCE} Relevé n’affirme pas la justesse de son choix avant de l’avoir
+        vérifiée.
       </p>
     );
   }

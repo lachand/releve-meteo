@@ -1,24 +1,18 @@
+import type { Locator } from '@playwright/test';
 import { stubApis } from './apiStub';
-import { expect, openLyon, test } from './fixtures';
+import { expect, openLyon, tabByLabel, test } from './fixtures';
 
 // Cibles tactiles : chaque bouton, onglet et sommaire visible de l'accueil
 // mesure au moins 44 px dans les deux sens (DESIGN.md, accessibilite). Les
 // liens integres a une phrase sont exemptes : leur cible est la ligne.
 const MIN_PX = 44;
 
-test('a 380 px, les commandes de l’accueil ont une cible d’au moins 44 px', async ({ page }) => {
-  test.skip(
-    (page.viewportSize()?.width ?? 0) > 500,
-    'Cibles tactiles : verifiees sur le profil mobile seulement',
-  );
-  await stubApis(page);
-  await openLyon(page);
-  await expect(page.getByText('Modèle retenu', { exact: true })).toBeVisible({ timeout: 15000 });
-
-  const tooSmall = await page.evaluate((min) => {
+/** Les commandes de `root` plus petites que `MIN_PX` dans un sens, avec leur taille. */
+async function tooSmallIn(root: Locator): Promise<string[]> {
+  return root.evaluate((container, min) => {
     const selector = 'button, [role="tab"], summary, select, input:not([type="hidden"])';
     const found: string[] = [];
-    for (const element of document.querySelectorAll<HTMLElement>(selector)) {
+    for (const element of container.querySelectorAll<HTMLElement>(selector)) {
       const box = element.getBoundingClientRect();
       const style = getComputedStyle(element);
       if (box.width === 0 || box.height === 0 || style.visibility === 'hidden') {
@@ -34,6 +28,46 @@ test('a 380 px, les commandes de l’accueil ont une cible d’au moins 44 px', 
     }
     return found;
   }, MIN_PX);
+}
 
+test('a 380 px, les commandes de l’accueil ont une cible d’au moins 44 px', async ({ page }) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 0) > 500,
+    'Cibles tactiles : verifiees sur le profil mobile seulement',
+  );
+  await stubApis(page);
+  await openLyon(page);
+  await expect(page.getByText('Modèle retenu', { exact: true })).toBeVisible({ timeout: 15000 });
+
+  const tooSmall = await tooSmallIn(page.locator('body'));
   expect(tooSmall, `cibles trop petites : ${tooSmall.join(' ; ')}`).toEqual([]);
+});
+
+test('a 380 px, le coup d’œil et le sommaire de Fiabilité ont des cibles d’au moins 44 px', async ({
+  page,
+}) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 0) > 500,
+    'Cibles tactiles : verifiees sur le profil mobile seulement',
+  );
+  await stubApis(page);
+  await openLyon(page);
+  await tabByLabel(page, 'Fiabilité').click();
+  const glance = page
+    .getByRole('heading', { name: 'La fiabilité en un coup d’œil' })
+    .locator('xpath=ancestor::section');
+  // Le bouton de partage n'apparait qu'avec une ligne qui dit quelque chose : on l'attend, pour le mesurer.
+  await expect(page.getByRole('button', { name: 'Partager ce bilan' })).toBeVisible({
+    timeout: 15000,
+  });
+  const nav = page.getByRole('navigation', { name: 'Sections de la fiabilité' });
+  // Le sommaire ouvert montre ses dix boutons ; fermé, il n'a que son titre.
+  await nav.getByText('Aller à une section').click();
+  await expect(nav.getByRole('button')).toHaveCount(10);
+
+  const tooSmall = [...(await tooSmallIn(glance)), ...(await tooSmallIn(nav))];
+  expect(tooSmall, `cibles trop petites : ${tooSmall.join(' ; ')}`).toEqual([]);
+  // Et les titres des feuillets repliables, qui sont aussi des commandes.
+  const summaries = await tooSmallIn(page.getByRole('tabpanel'));
+  expect(summaries, `cibles trop petites : ${summaries.join(' ; ')}`).toEqual([]);
 });

@@ -103,7 +103,7 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
             state={vm.station}
             check={vm.stationCheck}
             activeModel={cascade.activeModel}
-            onDetail={() => vm.navigate('fiabilite')}
+            onDetail={() => vm.navigate('fiabilite', 'controle')}
           />
         </NowPanel>
       </Section>

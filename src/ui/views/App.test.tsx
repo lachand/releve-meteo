@@ -621,6 +621,8 @@ describe('App', { timeout: 30000 }, () => {
   }, 30000);
 
   it('renvoie de l’onglet Modèles à l’audit du choix, qui attend ses premiers jours comparés', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
     server.use(...liveHandlers());
     const user = await openLyon();
     await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
@@ -632,10 +634,80 @@ describe('App', { timeout: 30000 }, () => {
       name: 'Le choix automatique était-il le bon ?',
     });
     const section = heading.closest('section') as HTMLElement;
+    // Le feuillet est replié d'office : le lien l'ouvre (il n'existait pas encore quand la demande
+    // est partie : l'onglet se charge à la demande), la page y défile et son titre prend le focus.
+    expect(section.querySelector('details')).toHaveAttribute('open');
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
+    expect(section.querySelector('summary')).toHaveFocus();
+    // Une ouverture par lien n'est pas un choix : rien n'est retenu sur l'appareil.
+    expect(localStorage.getItem('meteo-fr:section:choix')).toBeNull();
     // Rien n'est gardé sur cet appareil neuf : l'audit dit ce qui lui manque, sans conclure.
     expect(
       await within(section).findByText(/L’audit commence quand un jour est à la fois au journal/),
     ).toBeInTheDocument();
+  }, 30000);
+
+  it('résume la fiabilité en cinq lignes en tête de l’onglet, chacune menant à son feuillet', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    server.use(...liveHandlers());
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await user.click(screen.getByRole('tab', { name: 'Fiabilité' }));
+
+    const heading = await screen.findByRole('heading', { name: 'La fiabilité en un coup d’œil' });
+    const glance = heading.closest('section') as HTMLElement;
+    // Cinq questions, toujours présentes et dans le même ordre, avec ou sans données.
+    const rows = within(glance).getAllByRole('listitem');
+    expect(rows).toHaveLength(5);
+    expect(rows.map((row) => row.querySelector('.eyebrow')?.textContent)).toEqual([
+      'Dernier relevé',
+      'Qui a vu juste',
+      'Hier',
+      'Confiance annoncée',
+      'Choix du modèle',
+    ]);
+    // La première ligne dit d'où vient la mesure et ce que le modèle retenu donnait au même endroit.
+    expect(
+      await within(rows[0]!).findByText(/Mesuré à Lyon \/ Bron/, {}, { timeout: 12000 }),
+    ).toHaveTextContent(/ICON-D2 donnait 25,9\s°C au même endroit/);
+    // Un appareil neuf : la confiance et l'audit attendent, et le disent en mots.
+    expect(await within(rows[3]!).findByText('En collecte')).toBeInTheDocument();
+    expect(within(rows[4]!).getByText('En collecte')).toBeInTheDocument();
+
+    // « Voir le détail » ouvre le feuillet de la ligne, replié d'office, et y mène.
+    const journal = screen
+      .getByRole('heading', { name: 'Journal des prévisions' })
+      .closest('details') as HTMLElement;
+    expect(journal).not.toHaveAttribute('open');
+    await user.click(
+      within(rows[3]!).getByRole('button', { name: 'Voir le détail : Confiance annoncée' }),
+    );
+    const confidence = screen
+      .getByRole('heading', { name: 'La confiance annoncée a-t-elle été juste ?' })
+      .closest('details') as HTMLElement;
+    expect(confidence).toHaveAttribute('open');
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
+    expect(journal).not.toHaveAttribute('open');
+  }, 30000);
+
+  it('ouvre un feuillet de Fiabilité depuis le sommaire, et le ferme', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    server.use(...liveHandlers());
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await user.click(screen.getByRole('tab', { name: 'Fiabilité' }));
+
+    const nav = await screen.findByRole('navigation', { name: 'Sections de la fiabilité' });
+    await user.click(within(nav).getByText('Aller à une section'));
+    await user.click(within(nav).getByRole('button', { name: 'Journal des prévisions' }));
+    const journal = screen
+      .getByRole('heading', { name: 'Journal des prévisions' })
+      .closest('details') as HTMLElement;
+    expect(journal).toHaveAttribute('open');
+    expect(nav.querySelector('details')).not.toHaveAttribute('open');
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
   }, 30000);
 
   it('verifie les modeles contre la station la plus proche', async () => {

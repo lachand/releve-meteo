@@ -54,7 +54,7 @@ export function ModelsView({ vm }: { readonly vm: ForecastViewModel }) {
               <button
                 type="button"
                 className={styles.link}
-                onClick={() => vm.navigate('fiabilite')}
+                onClick={() => vm.navigate('fiabilite', 'choix')}
               >
                 Voir l’audit du choix, dans Fiabilité
               </button>

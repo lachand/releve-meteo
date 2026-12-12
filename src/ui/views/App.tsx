@@ -63,6 +63,7 @@ import { useServiceWorkerUpdate } from '../hooks/useServiceWorkerUpdate';
 import { useTerrain } from '../hooks/useTerrain';
 import { TERRAIN_KIND_LABELS } from '../modelPresentation';
 import { explainSelection } from '../selectionExplanation';
+import { openSection } from '../sectionNav';
 import { sharedModel, sharedPlaceSearch, sharedView } from '../sharedPlace';
 import { startingPlace } from '../startingPlace';
 import styles from './App.module.css';
@@ -285,7 +286,14 @@ export function App() {
     }
   }, [place, searchView, preferred]);
 
-  const navigate = useCallback((next: ViewKey) => {
+  const navigate = useCallback((next: ViewKey, sectionId?: string) => {
+    if (sectionId !== undefined) {
+      // Le feuillet demande s'ouvre, prend le focus et la page defile jusqu'a lui, y compris quand
+      // l'onglet se charge a la demande (voir sectionNav) : pas de retour en haut de page.
+      openSection(sectionId);
+      setView(next);
+      return;
+    }
     setView(next);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);

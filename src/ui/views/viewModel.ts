@@ -94,7 +94,11 @@ export interface ForecastViewModel {
   readonly currentHour: string;
   readonly preferred: ModelId | null;
   readonly setPreferred: (model: ModelId | null) => void;
-  readonly navigate: (view: ViewKey) => void;
+  /**
+   * Change d'onglet. Avec `sectionId`, ouvre ce feuillet repliable de l'onglet d'arrivee et defile
+   * jusqu'a lui (au lieu de revenir en haut de page).
+   */
+  readonly navigate: (view: ViewKey, sectionId?: string) => void;
   /** Lieux favoris, dans l'ordre choisi. */
   readonly favourites: readonly Place[];
   /** Ouvre le releve d'un autre lieu, dans la vue courante. */

@@ -95,3 +95,17 @@ export async function openLyon(page: Page): Promise<void> {
 export function tabByLabel(page: Page, fullLabel: string): Locator {
   return page.getByRole('tab', { name: fullLabel, exact: true });
 }
+
+/**
+ * Ouvre, comme le ferait l'utilisateur, tous les feuillets repliables de la page (leurs titres sont
+ * des `summary`). Un contenu replie n'est ni visible, ni lu par axe, ni atteignable : les essais qui
+ * veulent tout voir commencent par la. On clique toujours le premier qui reste : chaque ouverture
+ * change la liste (un indice fixe viserait dans le vide) et peut en reveler d'autres, imbriques.
+ */
+export async function openAllSheets(page: Page): Promise<void> {
+  const closed = page.locator('details:not([open]) > summary:visible');
+  for (let clicks = 0; clicks < 60 && (await closed.count()) > 0; clicks += 1) {
+    await closed.first().click();
+  }
+  await expect(closed).toHaveCount(0);
+}

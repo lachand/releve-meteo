@@ -239,6 +239,39 @@ En mode comparaison, la texture du trait sert à identifier le modèle en compl�
 
 Le meilleur modèle de chaque colonne est souligné d'un trait de marge.
 
+#### 6.4.1 La fiabilité en un coup d'œil (I5)
+
+L'onglet Fiabilité ouvre sur un feuillet de cinq lignes, puis un sommaire, puis les dix feuillets de détail, **repliables** (`Collapsible`).
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ BILAN · La fiabilité en un coup d'œil                    │
+│ DERNIER RELEVÉ                                           │
+│ Mesuré à Lyon / Bron à 12h : 26 °C (il y a 3 h 27).      │
+│ ICON-D2 donnait 25,9 °C au même endroit à la même heure  │
+│ (écart −0,1 °C).                                         │
+│ Voir le détail                                           │
+│ ························································ │
+│ CONFIANCE ANNONCÉE                       [ En collecte ] │
+│ Pas encore de jour vérifié : ouvrez ce lieu un jour, …   │
+│ Voir le détail                                           │
+│ ························································ │
+│ Chaque ligne met face à face ce que les modèles avaient  │
+│ prévu et ce que la station a mesuré.                     │
+│ [ ⤴ Partager ce bilan ]                                  │
+└──────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────┐
+│ Aller à une section                                    ▾ │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **Cinq lignes, toujours présentes et dans le même ordre** (dernier relevé, qui a vu juste, hier, confiance annoncée, choix du modèle) : la page ne bouge pas quand les données arrivent. Chaque phrase met face à face une prévision et une mesure, avec sa provenance dans les mots (« mesuré », « donnait », « annoncé », « réanalyse (estimée, pas une mesure) »). Une ligne qui n'a pas de chiffre le dit **en mots** dans un cadre (« En collecte », « Indisponible »), jamais par la seule couleur, et ne dit jamais « tout va bien ».
+- **Pas de note globale**, pas de score, pas de pastille verte ou rouge : additionner une erreur de température, une confiance et un audit de choix n'a pas de sens. Aucune ligne n'est une alerte ni une région vivante (`role="alert"` est réservé à la vérification en panne).
+- **« Voir le détail »** (44 px) ouvre le feuillet de la ligne, y défile (sans animation si le système demande de réduire les animations) et donne le focus à son titre. L'ouverture n'est pas un choix : elle n'est pas retenue sur l'appareil, contrairement à un clic sur le titre. Le lien « Voir l'audit du choix » de l'onglet Modèles passe par le même chemin et tombe sur le feuillet ouvert, même quand l'onglet se charge à la demande.
+- **Sommaire** : une déclaration fermée d'office (« Aller à une section »), dans une navigation nommée ; un bouton de 44 px par feuillet, qui ferme la liste après le clic. Masqué à l'impression, comme les boutons.
+- **Feuillets repliables** : le contrôle au réel et la vérification locale sont ouverts d'office, les huit autres repliés ; chaque choix est retenu par appareil. Replié, le contenu reste dans le document (il compte pour le sommaire de titres et se charge quand même) ; à l'impression, tout s'ouvre.
+- **Bilan partagé** : le texte reprend les lignes qui disent quelque chose (jamais une ligne en attente) et finit par l'adresse du lieu sur cet onglet, avec le modèle choisi s'il y en a un : le destinataire voit alors « Choix manuel ».
+
 ### 6.5 États non nominaux
 
 ```

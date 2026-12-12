@@ -1,10 +1,8 @@
 import { useId } from 'react';
 import type { CSSProperties } from 'react';
-import { STATION_REPORT_HOURS } from '../../data/repository';
 import type { StationReport } from '../../data/repository';
 import { STATION_CHECK } from '../../domain/stationCheck';
 import type { ModelGap, StationCheck } from '../../domain/stationCheck';
-import { STATION_MATCH } from '../../domain/stations';
 import type { StationMatch } from '../../domain/stations';
 import type { ModelId, Preferences } from '../../domain/types';
 import {
@@ -19,6 +17,13 @@ import {
 } from '../format';
 import type { DatasetState } from '../hooks/useDataset';
 import { MODEL_LABELS, modelColorVar } from '../modelPresentation';
+import {
+  STATION_ERROR,
+  STATION_LOADING,
+  STATION_STALE_CAVEAT,
+  noReadingSentence,
+  noStationSentence,
+} from '../stationSentences';
 import { convertWindSpeed, windUnitLabel } from '../windUnit';
 import styles from './StationCheck.module.css';
 
@@ -64,15 +69,15 @@ function unavailableSentence(state: StationState, check: StationCheck | null): s
   switch (state.status) {
     case 'idle':
     case 'loading':
-      return 'Lecture du dernier relevé de la station…';
+      return STATION_LOADING;
     case 'error':
-      return 'Relevé de station indisponible pour l’instant.';
+      return STATION_ERROR;
     case 'ready':
       if (state.value.match === null) {
-        return `Aucune station de mesure représentative (moins de ${STATION_MATCH.maxDistanceKm} km et ${STATION_MATCH.maxElevationDeltaM} m de dénivelé) : pas de contrôle au réel pour ce lieu.`;
+        return noStationSentence();
       }
       if (check === null) {
-        return `La station ${state.value.match.station.name} n’a publié aucun relevé de température ces ${STATION_REPORT_HOURS} dernières heures.`;
+        return noReadingSentence(state.value.match.station.name);
       }
       return null;
   }
@@ -113,11 +118,7 @@ export function StationLine({ state, check, activeModel, onDetail }: StationLine
           </>
         )}
       </p>
-      {check.stale && (
-        <p className={styles.caveat}>
-          Relevé ancien : la station publie avec retard, l’écart ne dit rien de la dernière heure.
-        </p>
-      )}
+      {check.stale && <p className={styles.caveat}>{STATION_STALE_CAVEAT}</p>}
       {state.value.models === null && (
         <p className={styles.caveat}>
           Valeurs des modèles au point de la station indisponibles : aucun écart calculé.

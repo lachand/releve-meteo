@@ -19,6 +19,10 @@ function degrees(value: number | null): string {
   return `${formatOneDecimal(value)}${NBSP}°C`;
 }
 
+/** Aucun jour n'est encore commun au journal et a la confiance verifiee : on le dit, on ne conclut pas. */
+export const AUDIT_EMPTY_SENTENCE =
+  'L’audit commence quand un jour est à la fois au journal et dans la confiance vérifiée : ouvrez ce lieu un jour, une station mesure le lendemain.';
+
 /** « Sur 12 jours comparés, le modèle retenu a été le plus proche de la mesure 7 fois, ... ». */
 export function auditHeadline(audit: SelectionAudit): string {
   if (audit.compared === 0) {
