@@ -17,6 +17,7 @@ on:
       - 'tests/contract/**'
       - 'vitest.contract.config.ts'
       - 'scripts/contract-report.sh'
+      - 'scripts/contract-verdict.sh'
 
 permissions:
   contents: read
@@ -42,7 +43,10 @@ jobs:
         run: npm ci
 
       - name: Check the real services
-        run: npm run contract
+        # Sur une PR, des services seulement injoignables (quota 429, reseau) ne font pas echouer le job :
+        # cela ne dit rien du code de la PR (voir scripts/contract-verdict.sh). Un contrat rompu, lui, fait
+        # echouer la PR, et le controle hebdomadaire echoue dans tous les cas.
+        run: npm run contract || bash scripts/contract-verdict.sh contract-report.json "$GITHUB_EVENT_NAME"
 
       - name: Report
         if: failure()
