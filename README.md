@@ -82,6 +82,7 @@ dépôt GitHub : build `npm run build`, puis `npx wrangler versions upload`
 npm install
 npm run dev       # serveur de développement
 npm run verify    # lint, format, typecheck, tests, build, e2e
+npm run contract  # appelle les vrais services (réseau) : leur forme n'a-t-elle pas changé ?
 python3 scripts/generate-stations.py   # rafraichir la liste des stations
 ```
 

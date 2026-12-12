@@ -237,6 +237,16 @@ Job CI hebdomadaire, séparé du build applicatif :
 
 C'est le seul mécanisme qui protégera contre une évolution silencieuse d'Open-Meteo, dont dépend tout le produit.
 
+**Réalisé (I2).** `npm run contract` (configuration `vitest.contract.config.ts`, jamais lancé par `npm test` : pas de réseau en test unitaire) appelle les vrais services avec le vrai code de `src/data/` (constructeurs d'URL, clients, mappers), un fichier par service dans `tests/contract/*.contract.ts` : Open-Meteo (prévision, nowcast, ensemble, climat, qualité de l'air, mer, géocodage, grille, Previous Runs, archive, point de station), Meteostat, vigilance (Opendatasoft), RainViewer et EUMETSAT. Les tuiles OpenStreetMap n'en font pas partie (politique d'usage). Trois sortes de vérifications :
+
+- la **forme** (`tests/contract/shape.ts` : clés et types, jamais les valeurs ; une valeur absente et les clés en plus sont tolérées) comparée aux captures de `tests/fixtures/live/` ;
+- le **sens** que le code de l'application suppose, là où ses lecteurs échouent sans bruit : un mapper rend une série vide quand une clé est renommée (qualité de l'air, Meteostat, Previous Runs), un jeu qui n'est plus rafraîchi répond toujours (vigilance de plus de 3 jours, radar de plus d'une heure, éclairs de plus de 3 heures) ;
+- l'**accès** : un statut 4xx ou un JSON illisible est un contrat rompu ; un délai, une erreur 5xx ou un 429 rend le service injoignable (deux reprises du client HTTP, puis deux de Vitest).
+
+Chaque échec porte son étiquette, `[contrat rompu]` ou `[injoignable]`, que lit `scripts/contract-report.sh` pour écrire le résumé du job et le corps du ticket. Le workflow `.github/workflows/sources.yml` tourne le lundi à 05:17 UTC et à la demande ; sur échec hors pull request, il ouvre un ticket `sources` ou y ajoute un commentaire. `workflow_dispatch` n'agit que depuis la branche par défaut : une PR qui touche le contrôle (le workflow, `tests/contract/`, sa configuration) le fait tourner une fois. Une **sonde** non bloquante (`previousRunsFuture.contract.ts`) écrit dans le résumé du job ce que Previous Runs renvoie pour des heures futures.
+
+Limite : les captures de `tests/fixtures/live/` datent du 28 septembre 2026. Quand le rapport nomme une clé disparue, on vérifie à la source si le service l'a retirée avant de recapturer ; une capture ancienne peut aussi réclamer une clé que le service a retirée volontairement.
+
 ### 6.3 Régression visuelle
 
 Captures Playwright sur : accueil mobile, accueil desktop, détail horaire, mode comparaison, fiabilité, état hors ligne, état d'erreur. Chacune en thème clair et sombre.

@@ -1,0 +1,67 @@
+name: Sources
+
+# Controle des services dont depend Relevé (TESTING.md section 6.2) : appelle les vrais services
+# avec le vrai code de src/data/ et compare leur forme a des captures figees (tests/fixtures/live/).
+# Hebdomadaire et separe du build : un service qui change n'arrete aucun build en cours, il ouvre
+# un ticket.
+on:
+  schedule:
+    # Le lundi, a 05:17 UTC (minute decalee : les files de GitHub sont chargees a l'heure pile).
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+  # `workflow_dispatch` n'agit que depuis la branche par defaut : une PR qui touche ce controle le
+  # fait tourner une fois, c'est le seul moyen de le voir sur les vrais services avant la fusion.
+  pull_request:
+    paths:
+      - '.github/workflows/sources.yml'
+      - 'tests/contract/**'
+      - 'vitest.contract.config.ts'
+      - 'scripts/contract-report.sh'
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: sources-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check the real services
+        run: npm run contract
+
+      - name: Report
+        if: failure()
+        run: bash scripts/contract-report.sh contract-report.json | tee -a "$GITHUB_STEP_SUMMARY" > issue-body.md
+
+      # Un seul ticket ouvert a la fois : les semaines suivantes y ajoutent un commentaire.
+      - name: Open or update the issue
+        if: failure() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo
+            echo "Journal du contrôle : ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          } >> issue-body.md
+          gh label create sources --repo "$GITHUB_REPOSITORY" --description "Contrôle hebdomadaire des sources" --color D93F0B || true
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --label sources --state open --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body-file issue-body.md
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "Sources : le contrôle hebdomadaire a échoué" --label sources --body-file issue-body.md
+          fi

@@ -1,0 +1,123 @@
+import { describe, it } from 'vitest';
+import { buildAirQualityUrl, mapAirQuality } from '../../src/data/clients/airQuality';
+import { buildClimateUrl, mapClimate } from '../../src/data/clients/climate';
+import { buildEnsembleUrl, mapEnsembleResponse } from '../../src/data/clients/ensemble';
+import { buildForecastGridUrl, mapForecastGrid } from '../../src/data/clients/forecastGrid';
+import { buildGeocodingUrl, fetchPlaces } from '../../src/data/clients/geocoding';
+import { request } from '../../src/data/clients/http';
+import { buildMarineUrl, mapMarine } from '../../src/data/clients/marine';
+import { gridPoints } from '../../src/domain/grid';
+import { LYON, MARSEILLE, check, expectOk, expectSameShape, hasValue } from './support';
+
+/** Le type de l'argument d'un mapper dont l'interface brute n'est pas exportee. */
+type RawOf<F extends (raw: never) => unknown> = Parameters<F>[0];
+
+describe('Open-Meteo : ensemble ECMWF (ensemble-api.open-meteo.com)', () => {
+  it('donne les membres de l’ensemble, avec la forme attendue', async () => {
+    const raw = expectOk(
+      'ensemble',
+      await request<unknown>(buildEnsembleUrl(LYON.latitude, LYON.longitude), { timeoutMs: 25000 }),
+    );
+    expectSameShape('ensemble', raw, 'ensemble-lyon.json');
+    const ensemble = expectOk(
+      'ensemble (lecture)',
+      mapEnsembleResponse(raw as RawOf<typeof mapEnsembleResponse>),
+    );
+    // 51 membres (le contrôle et 50 perturbés) : en dessous de 40, les probabilités ne tiennent plus.
+    check('ensemble', ensemble.temperature.length >= 40, `${ensemble.temperature.length} membres`);
+    check('ensemble', ensemble.precipitation.length >= 40, 'précipitations : trop peu de membres');
+    check('ensemble', ensemble.windGust.length >= 40, 'rafales : trop peu de membres');
+    check('ensemble', hasValue(ensemble.temperature[0]), 'membre sans valeur');
+  });
+});
+
+describe('Open-Meteo : normales climatiques (archive-api.open-meteo.com)', () => {
+  it('donne les maxima et minima quotidiens de 1991 à 2020', async () => {
+    const raw = expectOk(
+      'climat',
+      await request<unknown>(
+        buildClimateUrl({
+          latitude: LYON.latitude,
+          longitude: LYON.longitude,
+          elevation: LYON.elevation,
+        }),
+        { timeoutMs: 40000 },
+      ),
+    );
+    const climate = expectOk('climat (lecture)', mapClimate(raw as RawOf<typeof mapClimate>));
+    // Trente ans de jours : un fichier qui en compte beaucoup moins ne dit plus une normale.
+    check('climat', climate.dates.length >= 10_000, `${climate.dates.length} jours seulement`);
+    check('climat', hasValue(climate.tempMax) && hasValue(climate.tempMin), 'températures vides');
+  });
+});
+
+describe('Open-Meteo : qualité de l’air et pollens (air-quality-api.open-meteo.com)', () => {
+  it('donne les indices et les pollens, avec la forme attendue', async () => {
+    const raw = expectOk(
+      'qualité de l’air',
+      await request<unknown>(buildAirQualityUrl(LYON.latitude, LYON.longitude)),
+    );
+    expectSameShape('qualité de l’air', raw, 'air-quality-lyon.json');
+    const air = expectOk(
+      'qualité de l’air (lecture)',
+      mapAirQuality(raw as RawOf<typeof mapAirQuality>),
+    );
+    // Le mapper laisse une série vide, sans erreur, quand une clé est renommée : on le verifie ici.
+    check('qualité de l’air', hasValue(air.europeanAqi), 'indice européen vide');
+    check('qualité de l’air', hasValue(air.pm2_5) && hasValue(air.pm10), 'particules vides');
+    check('qualité de l’air', hasValue(air.uvIndex), 'indice UV vide');
+  });
+});
+
+describe('Open-Meteo : mer et houle (marine-api.open-meteo.com)', () => {
+  it('donne la hauteur, la période et la direction des vagues d’un point côtier', async () => {
+    const raw = expectOk(
+      'mer',
+      await request<unknown>(buildMarineUrl(MARSEILLE.latitude, MARSEILLE.longitude)),
+    );
+    const marine = expectOk('mer (lecture)', mapMarine(raw as RawOf<typeof mapMarine>));
+    check('mer', marine.timeline.length >= 48, `${marine.timeline.length} heures seulement`);
+    check('mer', hasValue(marine.waveHeight), 'hauteur des vagues vide');
+    check(
+      'mer',
+      hasValue(marine.wavePeriod) && hasValue(marine.waveDirection),
+      'période ou direction vide',
+    );
+  });
+});
+
+describe('Open-Meteo : géocodage (geocoding-api.open-meteo.com)', () => {
+  it('trouve Lyon, avec la forme attendue', async () => {
+    const raw = expectOk('géocodage', await request<unknown>(buildGeocodingUrl({ query: 'Lyon' })));
+    expectSameShape('géocodage', raw, 'geocoding-lyon.json');
+    const places = expectOk('géocodage (lecture)', await fetchPlaces({ query: 'Lyon' }));
+    const lyon = places.find((place) => Math.abs(place.latitude - LYON.latitude) < 0.2);
+    check('géocodage', lyon !== undefined, 'aucun résultat près de Lyon');
+    check('géocodage', lyon?.admin === 'Rhône', `département lu : ${String(lyon?.admin)}`);
+  });
+});
+
+describe('Open-Meteo : grille de la carte (plusieurs points en une requête)', () => {
+  it('donne un objet par point, alignés sur la même chronologie', async () => {
+    // Trois points sur trois : la carte en demande 81, qui comptent chacun dans le quota gratuit.
+    const points = gridPoints(LYON, 3, 12.5);
+    const raw = expectOk(
+      'grille',
+      await request<unknown>(buildForecastGridUrl({ points, model: 'arome', hours: 6 }), {
+        timeoutMs: 25000,
+      }),
+    );
+    expectSameShape('grille', raw, 'grid-lyon-arome.json');
+    const grid = expectOk(
+      'grille (lecture)',
+      mapForecastGrid({ raw, points, model: 'arome', stepKm: 12.5 }),
+    );
+    check('grille', grid.points.length === 9, `${grid.points.length} points`);
+    check('grille', grid.times.length >= 6, `${grid.times.length} heures`);
+    check(
+      'grille',
+      grid.temperature.some((hour) => hasValue(hour)),
+      'aucune température lue',
+    );
+  });
+});

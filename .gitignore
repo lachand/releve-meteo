@@ -16,6 +16,8 @@ playwright-report/
 test-results/
 tests/e2e/visual/**/*-actual.png
 tests/e2e/visual/**/*-diff.png
+# Rapport du controle des sources (npm run contract)
+contract-report.json
 
 # editors
 .vscode/*
