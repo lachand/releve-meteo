@@ -110,6 +110,30 @@ export async function setDataset<T>(
   }
 }
 
+/**
+ * Identifiants des lieux qui ont un document de ce type, tous lieux confondus
+ * (la sauvegarde y lit les historiques). Seule la version de forme courante
+ * compte : un document d'une forme abandonnee n'est pas lisible.
+ */
+export async function listDatasetPlaceIds(kind: DatasetKind): Promise<readonly string[]> {
+  const prefix = `${kind}.v${DATASET_SCHEMA[kind]}|`;
+  const fromMemory = (): string[] =>
+    [...memoryStore.keys()]
+      .filter((key) => key.startsWith(prefix))
+      .map((key) => key.slice(prefix.length));
+  try {
+    const db = await getDb();
+    if (db === null) {
+      return fromMemory();
+    }
+    // Plage de cles « prefixe ... prefixe + dernier caractere » : tous les documents du type.
+    const keys = await db.getAllKeys('datasets', IDBKeyRange.bound(prefix, `${prefix}\uffff`));
+    return keys.map((key) => key.slice(prefix.length));
+  } catch {
+    return fromMemory();
+  }
+}
+
 /** Purge les jeux expires depuis plus de `graceMs` (garde un repli hors ligne). */
 export async function pruneExpiredDatasets(now: number, graceMs: number): Promise<void> {
   const limit = now - graceMs;

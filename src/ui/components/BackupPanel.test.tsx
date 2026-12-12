@@ -87,6 +87,46 @@ describe('BackupPanel', () => {
     expect(readAllModelChoices()).toEqual({ [LYON.id]: 'arpege' });
   });
 
+  it('annonce l historique de fiabilite contenu, et qu il est reuni a celui de l appareil', async () => {
+    const entry = (date: string) => ({
+      date,
+      stationName: 'Lyon / Bron',
+      hours: 24,
+      observedMin: 11,
+      observedMax: 22,
+      models: [{ model: 'icon_d2' as const, mae: 0.9, bias: -0.2 }],
+    });
+    const withHistory = JSON.stringify(
+      buildBackup({
+        preferences: addFavourite(defaultPreferences(), LYON).preferences,
+        modelChoices: {},
+        watch: { digest: false, notify: DEFAULT_NOTIFY },
+        journal: { [LYON.id]: [entry('2026-09-27'), entry('2026-09-26')] },
+        calibration: {
+          [LYON.id]: [{ date: '2026-09-27', level: 'high', error: 1, model: 'arome', issuedAt: 1 }],
+        },
+        now: new Date('2026-09-28T13:27:00Z'),
+      }),
+    );
+    const user = userEvent.setup();
+    render(<BackupPanel onRestored={vi.fn()} />);
+    await user.upload(screen.getByLabelText('Restaurer une sauvegarde'), file(withHistory));
+    const group = await screen.findByRole('group', { name: 'Sauvegarde à restaurer' });
+    expect(group).toHaveTextContent(
+      'Elle porte aussi 2 jours de journal et 1 jour de confiance vérifiée',
+    );
+    expect(group).toHaveTextContent('réuni à celui de cet appareil, qui l’emporte jour par jour');
+    // Une sauvegarde sans historique ne parle pas d'une fusion.
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    await user.upload(screen.getByLabelText('Restaurer une sauvegarde'), file(VALID));
+    expect(await screen.findByRole('group')).not.toHaveTextContent('réuni');
+  });
+
+  it('dit, avant l export, que l historique de fiabilite en fait partie', () => {
+    render(<BackupPanel onRestored={vi.fn()} />);
+    expect(screen.getByText(/historique de fiabilité/)).toBeInTheDocument();
+  });
+
   it('annule sans rien changer', async () => {
     const onRestored = vi.fn();
     const user = userEvent.setup();

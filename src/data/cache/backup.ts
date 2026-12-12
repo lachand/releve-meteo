@@ -1,9 +1,15 @@
+import { mergeCalibrations } from '../../domain/calibration';
+import { mergeJournals } from '../../domain/journal';
 import { isOwnReading } from '../../domain/ownReadings';
 import type { OwnReading } from '../../domain/ownReadings';
 import { isWithinMetropolitanFrance } from '../../domain/terrain';
 import type { AlertRule, ModelId, Place, Preferences } from '../../domain/types';
 import { normalizeNotify } from '../../domain/weatherNotices';
 import type { NotifyPrefs } from '../../domain/weatherNotices';
+import { loadAllCalibrations, restoreCalibrations } from './calibrationStore';
+import type { CalibrationsByPlace } from './calibrationStore';
+import { loadAllJournals, restoreJournals } from './journalStore';
+import type { JournalsByPlace } from './journalStore';
 import { isKnownModelId, readAllModelChoices, writeAllModelChoices } from './modelChoice';
 import {
   defaultPreferences,
@@ -17,8 +23,9 @@ import { readWatchState, saveWatchDigest, saveWatchNotify } from './watchStore';
 
 /*
  * Sauvegarde des donnees locales : favoris, alertes, reglages, choix de
- * modele et notifications voulues, dans un fichier JSON que l'utilisateur
- * garde ou transfere lui-meme (aucun serveur). Les cles d'API saisies ne sont
+ * modele, notifications voulues, vos mesures et l'historique de fiabilite
+ * (journal et jours verifies), dans un fichier JSON que l'utilisateur garde
+ * ou transfere lui-meme (aucun serveur). Les cles d'API saisies ne sont
  * jamais exportees : ce sont des secrets de cet appareil. Le fichier lu est
  * traite comme une donnee non fiable, valide champ par champ.
  */
@@ -36,6 +43,12 @@ export interface BackupFile {
   readonly watch: { readonly digest: boolean; readonly notify: NotifyPrefs };
   /** Vos mesures saisies (Mon relevé) : rien ne peut les recalculer. */
   readonly ownReadings: readonly OwnReading[];
+  /**
+   * Le journal des previsions et les jours verifies de chaque lieu : au-dela de la
+   * fenetre de 30 jours de la verification, rien ne peut les recalculer.
+   */
+  readonly journal: JournalsByPlace;
+  readonly calibration: CalibrationsByPlace;
 }
 
 export function buildBackup(input: {
@@ -43,6 +56,8 @@ export function buildBackup(input: {
   readonly modelChoices: Readonly<Record<string, ModelId>>;
   readonly watch: { readonly digest: boolean; readonly notify: NotifyPrefs };
   readonly ownReadings?: readonly OwnReading[];
+  readonly journal?: JournalsByPlace;
+  readonly calibration?: CalibrationsByPlace;
   readonly now: Date;
 }): BackupFile {
   const { apiKeys: _secrets, ...preferences } = input.preferences;
@@ -54,6 +69,8 @@ export function buildBackup(input: {
     modelChoices: input.modelChoices,
     watch: input.watch,
     ownReadings: input.ownReadings ?? [],
+    journal: input.journal ?? {},
+    calibration: input.calibration ?? {},
   };
 }
 
@@ -64,7 +81,9 @@ export interface ParsedBackup {
   readonly modelChoices: Readonly<Record<string, ModelId>>;
   readonly watch: { readonly digest: boolean; readonly notify: NotifyPrefs };
   readonly ownReadings: readonly OwnReading[];
-  /** Elements du fichier ecartes parce qu'invalides (lieux, alertes, choix). */
+  readonly journal: JournalsByPlace;
+  readonly calibration: CalibrationsByPlace;
+  /** Elements du fichier ecartes parce qu'invalides (lieux, alertes, choix, jours d'historique). */
   readonly dropped: number;
 }
 
@@ -99,6 +118,38 @@ function readPlace(value: unknown): Place | null {
     admin: typeof raw.admin === 'string' ? raw.admin : null,
     alias: typeof raw.alias === 'string' ? raw.alias : null,
   };
+}
+
+/** Un identifiant de lieu est `latitude:longitude` : toute autre cle est ecartee. */
+const PLACE_ID = /^-?\d{1,3}(\.\d{1,6})?:-?\d{1,3}(\.\d{1,6})?$/;
+/** Lieux d'historique lus au plus, par sorte : un fichier trafique ne remplit pas l'appareil. */
+const MAX_HISTORY_PLACES = 60;
+
+/**
+ * Lit l'historique d'un type (lieu vers liste de jours) : cles qui ne sont pas des
+ * lieux, lieux au-dela du plafond, jours illisibles ou en double sont ecartes et
+ * comptes, jamais appliques.
+ */
+function readHistory<T>(
+  value: unknown,
+  merge: (list: unknown) => readonly T[],
+): { readonly histories: Readonly<Record<string, readonly T[]>>; readonly dropped: number } {
+  const source = record(value) ?? {};
+  const histories: Record<string, readonly T[]> = {};
+  let dropped = 0;
+  for (const [placeId, list] of Object.entries(source)) {
+    const size = Array.isArray(list) ? list.length : 1;
+    if (!PLACE_ID.test(placeId) || Object.keys(histories).length >= MAX_HISTORY_PLACES) {
+      dropped += size;
+      continue;
+    }
+    const kept = merge(list);
+    dropped += size - kept.length;
+    if (kept.length > 0) {
+      histories[placeId] = kept;
+    }
+  }
+  return { histories, dropped };
 }
 
 /** Lit un fichier de sauvegarde ; une valeur invalide est ecartee et comptee, jamais appliquee. */
@@ -167,6 +218,11 @@ export function parseBackup(
   const ownReadings = rawReadings.filter(isOwnReading);
   dropped += rawReadings.length - ownReadings.length;
 
+  // Un fichier d'avant l'historique n'a pas ces champs : rien n'est ecarte.
+  const journal = readHistory(file.journal, (list) => mergeJournals([], list));
+  const calibration = readHistory(file.calibration, (list) => mergeCalibrations([], list));
+  dropped += journal.dropped + calibration.dropped;
+
   const watch = record(file.watch);
   return {
     ok: true,
@@ -175,6 +231,8 @@ export function parseBackup(
       modelChoices,
       watch: { digest: watch?.digest === true, notify: normalizeNotify(watch?.notify) },
       ownReadings,
+      journal: journal.histories,
+      calibration: calibration.histories,
       dropped,
     },
   };
@@ -185,6 +243,13 @@ export interface BackupSummary {
   readonly alerts: number;
   readonly modelChoices: number;
   readonly ownReadings: number;
+  /** Jours de journal et jours verifies, tous lieux confondus. */
+  readonly journalDays: number;
+  readonly calibrationDays: number;
+}
+
+function countDays(histories: Readonly<Record<string, readonly unknown[]>>): number {
+  return Object.values(histories).reduce((sum, list) => sum + list.length, 0);
 }
 
 export function summarizeBackup(backup: ParsedBackup): BackupSummary {
@@ -193,6 +258,8 @@ export function summarizeBackup(backup: ParsedBackup): BackupSummary {
     alerts: backup.preferences.alerts.length,
     modelChoices: Object.keys(backup.modelChoices).length,
     ownReadings: backup.ownReadings.length,
+    journalDays: countDays(backup.journal),
+    calibrationDays: countDays(backup.calibration),
   };
 }
 
@@ -204,6 +271,8 @@ export async function collectBackup(now: Date): Promise<BackupFile> {
     modelChoices: readAllModelChoices(),
     watch: { digest: state.digest, notify: state.notify },
     ownReadings: readOwnReadings(),
+    journal: await loadAllJournals(),
+    calibration: await loadAllCalibrations(),
     now,
   });
 }
@@ -211,12 +280,17 @@ export async function collectBackup(now: Date): Promise<BackupFile> {
 /**
  * Applique une sauvegarde lue : remplace favoris, alertes, reglages, choix de
  * modele et notifications voulues. Les cles d'API de cet appareil sont gardees.
+ * L'historique de fiabilite, lui, est reuni avec celui de l'appareil (le jour
+ * de l'appareil l'emporte) : restaurer ne fait pas perdre les jours gardes
+ * depuis la sauvegarde.
  */
 export async function restoreBackup(backup: ParsedBackup, now: Date): Promise<void> {
   const current = readPreferences();
   writePreferences({ ...backup.preferences, apiKeys: current.apiKeys });
   writeAllModelChoices(backup.modelChoices);
   writeOwnReadings(backup.ownReadings);
+  await restoreJournals(backup.journal, now);
+  await restoreCalibrations(backup.calibration, now);
   await saveWatchDigest(backup.watch.digest, now);
   await saveWatchNotify(backup.watch.notify, now);
 }

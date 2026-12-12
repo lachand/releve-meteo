@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { CalibrationRecord } from '../../domain/calibration';
+import type { JournalEntry } from '../../domain/journal';
 import type { AlertRule, Place } from '../../domain/types';
 import { DEFAULT_NOTIFY } from '../../domain/weatherNotices';
 import {
@@ -10,8 +12,10 @@ import {
   restoreBackup,
   summarizeBackup,
 } from './backup';
+import { loadAllCalibrations, loadCalibration } from './calibrationStore';
 import { deleteDbForTests } from './db';
-import { resetMemoryDatasetStore } from './datasetStore';
+import { resetMemoryDatasetStore, setDataset } from './datasetStore';
+import { loadAllJournals, loadJournal, recordJournal } from './journalStore';
 import { clearModelChoices, readAllModelChoices, writeModelChoice } from './modelChoice';
 import { readOwnReadings, writeOwnReadings } from './ownReadingsStore';
 import {
@@ -105,6 +109,8 @@ describe('parseBackup', () => {
       alerts: 1,
       modelChoices: 1,
       ownReadings: 0,
+      journalDays: 0,
+      calibrationDays: 0,
     });
   });
 
@@ -232,5 +238,146 @@ describe('collectBackup et restoreBackup', () => {
     const watch = await readWatchState();
     expect(watch.digest).toBe(true);
     expect(watch.notify).toEqual({ ...DEFAULT_NOTIFY, rain: true, hour: 8 });
+  });
+});
+
+function journalEntry(date: string, stationName = 'Lyon / Bron'): JournalEntry {
+  return {
+    date,
+    stationName,
+    hours: 24,
+    observedMin: 11,
+    observedMax: 22,
+    models: [{ model: 'icon_d2', mae: 0.9, bias: -0.2 }],
+  };
+}
+
+function calibrationRecord(date: string, error = 1): CalibrationRecord {
+  return { date, level: 'high', error, model: 'arome', issuedAt: 1 };
+}
+
+describe('sauvegarde de l historique de fiabilite', () => {
+  it('emporte le journal et les jours verifies de chaque lieu, dans le fichier', async () => {
+    await recordJournal(LYON.id, journalEntry('2026-09-27'), NOW);
+    await recordJournal('43.2965:5.3698', journalEntry('2026-09-26'), NOW);
+    await setDataset(
+      'calibration',
+      LYON.id,
+      [calibrationRecord('2026-09-27')],
+      NOW.getTime(),
+      NOW.getTime() + 1000,
+    );
+    const backup = await collectBackup(NOW);
+    expect(Object.keys(backup.journal).sort()).toEqual(['43.2965:5.3698', LYON.id]);
+    expect(backup.calibration).toEqual({ [LYON.id]: [calibrationRecord('2026-09-27')] });
+    expect(backup).toMatchObject({ app: BACKUP_APP, version: BACKUP_VERSION });
+  });
+
+  it('relit l historique, le compte, et lit sans le moindre ecart un fichier d avant', () => {
+    const text = JSON.stringify({
+      ...JSON.parse(fullBackupText()),
+      journal: { [LYON.id]: [journalEntry('2026-09-27'), journalEntry('2026-09-26')] },
+      calibration: { [LYON.id]: [calibrationRecord('2026-09-27')] },
+    });
+    const parsed = parseBackup(text);
+    expect(parsed.ok && parsed.backup.journal[LYON.id]).toHaveLength(2);
+    expect(parsed.ok && parsed.backup.calibration[LYON.id]).toHaveLength(1);
+    expect(parsed.ok && parsed.backup.dropped).toBe(0);
+    expect(parsed.ok && summarizeBackup(parsed.backup)).toMatchObject({
+      journalDays: 2,
+      calibrationDays: 1,
+    });
+
+    // Un fichier d'avant l'historique n'a pas ces champs : rien n'est ecarte.
+    const old = parseBackup(fullBackupText());
+    expect(old.ok && old.backup.journal).toEqual({});
+    expect(old.ok && old.backup.calibration).toEqual({});
+    expect(old.ok && old.backup.dropped).toBe(0);
+  });
+
+  it('ecarte et compte ce qui est abime : cles qui ne sont pas des lieux, entrees illisibles, doublons', () => {
+    const text = JSON.stringify({
+      ...JSON.parse(fullBackupText()),
+      journal: {
+        [LYON.id]: [journalEntry('2026-09-27'), journalEntry('2026-09-27'), { date: 'x' }, null],
+        'pas un lieu': [journalEntry('2026-09-26'), journalEntry('2026-09-25')],
+        autre: 'texte',
+      },
+      calibration: {
+        [LYON.id]: 'texte',
+        '45.0:5.0': [calibrationRecord('2026-09-27'), { level: 'high' }],
+      },
+    });
+    const parsed = parseBackup(text);
+    if (!parsed.ok) {
+      throw new Error('sauvegarde illisible');
+    }
+    expect(Object.keys(parsed.backup.journal)).toEqual([LYON.id]);
+    expect(parsed.backup.journal[LYON.id]).toHaveLength(1);
+    expect(Object.keys(parsed.backup.calibration)).toEqual(['45.0:5.0']);
+    // Journal : un doublon et deux illisibles, deux entrees d'une cle qui n'est pas un lieu, une valeur
+    // qui n'est pas une liste. Confiance : une valeur qui n'est pas une liste, une entree illisible.
+    expect(parsed.backup.dropped).toBe(3 + 2 + 1 + 1 + 1);
+  });
+
+  it('refuse les cles dangereuses et plafonne le nombre de lieux', () => {
+    const many = Object.fromEntries(
+      Array.from({ length: 70 }, (_, i) => [
+        `45.${String(1000 + i)}:5.0000`,
+        [journalEntry('2026-09-27')],
+      ]),
+    );
+    const text = `{"app":"${BACKUP_APP}","version":1,"journal":${JSON.stringify(many).replace(/^\{/, '{"__proto__":[],')}}`;
+    const parsed = parseBackup(text);
+    if (!parsed.ok) {
+      throw new Error('sauvegarde illisible');
+    }
+    expect(Object.keys(parsed.backup.journal)).toHaveLength(60);
+    expect(Object.getPrototypeOf(parsed.backup.journal)).toBe(Object.prototype);
+    // 10 lieux au-dela du plafond ; `__proto__` est une cle vide, sans entree a compter.
+    expect(parsed.backup.dropped).toBe(10);
+  });
+
+  it('restaure l historique sur un autre appareil, en reunissant avec ce qu il a deja', async () => {
+    await recordJournal(LYON.id, journalEntry('2026-09-27'), NOW);
+    await recordJournal(LYON.id, journalEntry('2026-09-26'), NOW);
+    await setDataset(
+      'calibration',
+      LYON.id,
+      [calibrationRecord('2026-09-27', 0.5)],
+      NOW.getTime(),
+      NOW.getTime() + 1000,
+    );
+    const text = JSON.stringify(await collectBackup(NOW));
+
+    // Autre appareil : il a garde un jour de plus, et son propre bilan du 27.
+    localStorage.clear();
+    clearModelChoices();
+    await deleteDbForTests();
+    resetMemoryDatasetStore();
+    await recordJournal(LYON.id, journalEntry('2026-09-28'), NOW);
+    await recordJournal(LYON.id, journalEntry('2026-09-27', 'Station de cet appareil'), NOW);
+    await setDataset(
+      'calibration',
+      LYON.id,
+      [calibrationRecord('2026-09-27', 2)],
+      NOW.getTime(),
+      NOW.getTime() + 1000,
+    );
+
+    const parsed = parseBackup(text);
+    if (!parsed.ok) {
+      throw new Error('sauvegarde illisible');
+    }
+    await restoreBackup(parsed.backup, NOW);
+
+    const journal = await loadJournal(LYON.id);
+    expect(journal.map((e) => e.date)).toEqual(['2026-09-28', '2026-09-27', '2026-09-26']);
+    expect(journal[1]?.stationName).toBe('Station de cet appareil');
+    expect((await loadCalibration(LYON.id)).map((r) => [r.date, r.error])).toEqual([
+      ['2026-09-27', 2],
+    ]);
+    expect(Object.keys(await loadAllJournals())).toEqual([LYON.id]);
+    expect(Object.keys(await loadAllCalibrations())).toEqual([LYON.id]);
   });
 });

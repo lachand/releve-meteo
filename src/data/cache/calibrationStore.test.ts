@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { CalibrationRecord } from '../../domain/calibration';
 import type { JournalEntry } from '../../domain/journal';
-import { loadCalibration, recordCalibration } from './calibrationStore';
+import {
+  loadAllCalibrations,
+  loadCalibration,
+  recordCalibration,
+  restoreCalibrations,
+} from './calibrationStore';
 import { resetMemoryDatasetStore, setDataset } from './datasetStore';
 import { deleteDbForTests } from './db';
 import { recordOutlook } from './outlookStore';
@@ -72,5 +78,54 @@ describe('calibrationStore', () => {
     expect(await loadCalibration('lyon')).toEqual([]);
     await setDataset('calibration', 'lyon', 'pas une liste', NOW.getTime(), NOW.getTime() + HOUR);
     expect(await loadCalibration('lyon')).toEqual([]);
+  });
+});
+
+describe('calibrationStore, sauvegarde', () => {
+  function record(date: string, error: number): CalibrationRecord {
+    return { date, level: 'high', error, model: 'arome', issuedAt: 1 };
+  }
+
+  it('rend les jours verifies de chaque lieu qui en a, sans les lieux vides ou illisibles', async () => {
+    const expiresAt = NOW.getTime() + HOUR;
+    await setDataset(
+      'calibration',
+      'lyon',
+      [record('2026-10-03', 1), record('2026-10-02', 2)],
+      NOW.getTime(),
+      expiresAt,
+    );
+    await setDataset('calibration', 'vide', [], NOW.getTime(), expiresAt);
+    await setDataset('calibration', 'abime', 'pas une liste', NOW.getTime(), expiresAt);
+    const all = await loadAllCalibrations();
+    expect(Object.keys(all)).toEqual(['lyon']);
+    expect(all.lyon?.map((r) => r.date)).toEqual(['2026-10-03', '2026-10-02']);
+  });
+
+  it('restaure en reunissant avec l historique de l appareil, qui l emporte un meme jour', async () => {
+    await setDataset(
+      'calibration',
+      'lyon',
+      [record('2026-10-03', 1)],
+      NOW.getTime(),
+      NOW.getTime() + HOUR,
+    );
+    await restoreCalibrations(
+      {
+        lyon: [record('2026-10-03', 9), record('2026-10-01', 3)],
+        brest: [record('2026-09-30', 2)],
+      },
+      NOW,
+    );
+    expect((await loadCalibration('lyon')).map((r) => [r.date, r.error])).toEqual([
+      ['2026-10-03', 1],
+      ['2026-10-01', 3],
+    ]);
+    expect((await loadCalibration('brest')).map((r) => r.date)).toEqual(['2026-09-30']);
+  });
+
+  it('ne cree rien pour un lieu sans enregistrement lisible', async () => {
+    await restoreCalibrations({ lyon: [] }, NOW);
+    expect(await loadAllCalibrations()).toEqual({});
   });
 });

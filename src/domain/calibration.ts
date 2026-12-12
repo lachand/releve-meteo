@@ -1,6 +1,7 @@
 import { utcMsFromLocalIso } from './time';
 import type { ConfidenceVerdict } from './confidence';
 import type { DayConfidence, DaySummary, OutlookIssue } from './forecastDrift';
+import { unionByDate } from './history';
 import type { JournalEntry } from './journal';
 import { MODEL_ORDER } from './models';
 import type { LocalIsoHour, ModelId } from './types';
@@ -129,6 +130,16 @@ export function mergeCalibration(
   return [record, ...kept]
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, CALIBRATION.maxDays);
+}
+
+/**
+ * Reunit l'historique de l'appareil et celui d'une sauvegarde : un jour une
+ * seule fois, celui de l'appareil quand les deux en ont un (la confiance dite
+ * et l'erreur mesuree d'un jour ne se refont pas), du plus recent au plus
+ * ancien, `maxDays` jours au plus. Les enregistrements illisibles sont ecartes.
+ */
+export function mergeCalibrations(local: unknown, incoming: unknown): readonly CalibrationRecord[] {
+  return unionByDate([local, incoming], isCalibrationRecord, CALIBRATION.maxDays);
 }
 
 export interface LevelCalibration {

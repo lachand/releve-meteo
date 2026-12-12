@@ -5,6 +5,7 @@ import {
   calibrationSummary,
   isCalibrationRecord,
   mergeCalibration,
+  mergeCalibrations,
   temperatureConfidenceOn,
 } from './calibration';
 import type { CalibrationRecord } from './calibration';
@@ -157,6 +158,53 @@ describe('isCalibrationRecord et mergeCalibration', () => {
     expect(mergeCalibration(many, record('2026-10-04', 'high', 1))).toHaveLength(
       CALIBRATION.maxDays,
     );
+  });
+});
+
+describe('mergeCalibrations', () => {
+  it('reunit deux historiques, du plus recent au plus ancien', () => {
+    const merged = mergeCalibrations(
+      [record('2026-10-03', 'high', 1), record('2026-10-01', 'low', 3)],
+      [record('2026-10-02', 'medium', 2), record('2026-09-30', 'high', 0.5)],
+    );
+    expect(merged.map((m) => m.date)).toEqual([
+      '2026-10-03',
+      '2026-10-02',
+      '2026-10-01',
+      '2026-09-30',
+    ]);
+  });
+
+  it('garde le jour de l appareil quand le meme jour existe des deux cotes', () => {
+    // La confiance dite et l'erreur mesuree d'un jour ne se refont pas : celle de l'appareil fait foi.
+    const merged = mergeCalibrations(
+      [record('2026-10-03', 'high', 1)],
+      [record('2026-10-03', 'low', 4), record('2026-10-03', 'medium', 9)],
+    );
+    expect(merged).toEqual([record('2026-10-03', 'high', 1)]);
+  });
+
+  it('ecarte les enregistrements abimes et accepte un historique absent ou qui n est pas une liste', () => {
+    expect(mergeCalibrations(undefined, 'abime')).toEqual([]);
+    expect(
+      mergeCalibrations(
+        [record('2026-10-01', 'high', 1), { date: 'x' }],
+        [null, record('2026-10-02', 'low', 2)],
+      ).map((m) => m.date),
+    ).toEqual(['2026-10-02', '2026-10-01']);
+  });
+
+  it('ne depasse pas la limite, en gardant les jours les plus recents', () => {
+    const days = Array.from({ length: CALIBRATION.maxDays + 5 }, (_, i) =>
+      record(
+        `2025-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`,
+        'high',
+        1,
+      ),
+    );
+    const merged = mergeCalibrations(days.slice(0, 200), days.slice(200));
+    expect(merged).toHaveLength(CALIBRATION.maxDays);
+    expect(merged[0]?.date).toBe([...days].sort((a, b) => b.date.localeCompare(a.date))[0]?.date);
   });
 });
 

@@ -1,3 +1,4 @@
+import { unionByDate } from './history';
 import { MODEL_ORDER } from './models';
 import type { YesterdayReview } from './yesterdayReview';
 import type { ModelId } from './types';
@@ -95,6 +96,19 @@ export function mergeJournal(
       isJournalEntry(candidate) && candidate.date !== entry.date,
   );
   return [entry, ...kept].sort((a, b) => b.date.localeCompare(a.date)).slice(0, maxDays);
+}
+
+/**
+ * Reunit le journal de l'appareil et celui d'une sauvegarde : une entree par
+ * jour, celle de l'appareil quand les deux en ont une, du plus recent au plus
+ * ancien, `maxDays` jours au plus. Les entrees illisibles sont ecartees.
+ */
+export function mergeJournals(
+  local: unknown,
+  incoming: unknown,
+  maxDays: number = JOURNAL.maxDays,
+): readonly JournalEntry[] {
+  return unionByDate([local, incoming], isJournalEntry, maxDays);
 }
 
 export interface JournalSummary {
