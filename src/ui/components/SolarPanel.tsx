@@ -69,8 +69,9 @@ export function SolarPanel({ outlook, peakKwp, today }: SolarPanelProps) {
   return (
     <div className={styles.panel}>
       <ul className={styles.days}>
-        {sentences.map((sentence) => (
-          <li key={sentence}>{sentence}</li>
+        {/* La cle est le jour, pas la phrase : une nouvelle estimation met la ligne a jour sur place. */}
+        {outlook.days.map((day, index) => (
+          <li key={day.date}>{sentences[index]}</li>
         ))}
       </ul>
       <div className={styles.chart}>

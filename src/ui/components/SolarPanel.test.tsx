@@ -24,6 +24,23 @@ describe('SolarPanel', () => {
     expect(screen.getByText(/Demain : production inconnue/)).toBeInTheDocument();
   });
 
+  it('met une journee a jour sur place quand l estimation change, sans remplacer son element', () => {
+    // Une phrase gardee par son contenu comme cle etait remplacee a chaque nouvelle estimation (donnees
+    // arrivees entre-temps) : l'element lu un instant plus tot n'etait plus dans le document.
+    const { rerender } = render(<SolarPanel outlook={OUTLOOK} peakKwp={5} today="2026-09-28" />);
+    const today = screen.getByText(/Aujourd’hui : environ 18,4 kWh/);
+    const updated: SolarOutlook = {
+      ...OUTLOOK,
+      days: [
+        { date: '2026-09-28', kwh: 16.1, peakKw: 3.1, strongHours: 6, favourable: true },
+        ...OUTLOOK.days.slice(1),
+      ],
+    };
+    rerender(<SolarPanel outlook={updated} peakKwp={5} today="2026-09-28" />);
+    expect(today).toBeInTheDocument();
+    expect(today).toHaveTextContent(/environ 16,1 kWh/);
+  });
+
   it('presente l estimation comme telle, avec les modeles, la puissance et ses limites', () => {
     render(<SolarPanel outlook={OUTLOOK} peakKwp={5} today="2026-09-28" />);
     const note = screen.getByText(/Estimation, pas une mesure/).closest('p') as HTMLElement;
