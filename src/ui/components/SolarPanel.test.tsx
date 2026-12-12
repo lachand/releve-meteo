@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { openValues } from '../../../tests/chartValues';
 import type { SolarOutlook } from '../../domain/solarOutlook';
 import { SolarPanel } from './SolarPanel';
 
@@ -49,6 +50,17 @@ describe('SolarPanel', () => {
     expect(note).toHaveTextContent('20 % de pertes forfaitaires');
     expect(note).toHaveTextContent('ni des masques');
     expect(note).toHaveTextContent('consommation');
+  });
+
+  it('donne les valeurs de la courbe sous « Voir les valeurs », en estimation, un tiret sans rayonnement', async () => {
+    render(<SolarPanel outlook={OUTLOOK} peakKwp={5} today="2026-09-28" />);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    await openValues();
+    const table = screen.getByRole('table', { name: /estimation, pas une mesure/ });
+    const rows = within(table).getAllByRole('row');
+    expect(rows).toHaveLength(3);
+    expect(within(rows[1] as HTMLElement).getByRole('cell')).toHaveTextContent('2,4 kW');
+    expect(within(rows[2] as HTMLElement).getByRole('cell')).toHaveTextContent('–');
   });
 
   it('decrit la courbe aux lecteurs d ecran', () => {

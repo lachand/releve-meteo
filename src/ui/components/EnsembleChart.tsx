@@ -11,7 +11,14 @@ import {
   hachurePattern,
   ink,
 } from '../chartTheme';
-import { MISSING, formatDayShort, formatPercent, formatTemperature } from '../format';
+import {
+  MISSING,
+  formatDayShort,
+  formatLongDate,
+  formatPercent,
+  formatTemperature,
+} from '../format';
+import { ChartValues } from './ChartValues';
 import styles from './EnsembleChart.module.css';
 
 interface EnsembleChartProps {
@@ -184,9 +191,9 @@ export function EnsembleChart({ days, memberCount }: EnsembleChartProps) {
         </span>
         <span className={styles.members}>ECMWF ENS, {memberCount} membres</span>
       </figcaption>
-      <div className="visually-hidden">
+      <ChartValues label="Éventail de l’ensemble ECMWF">
         <table>
-          <caption>Ensemble ECMWF, quantiles journaliers</caption>
+          <caption>Ensemble ECMWF, quantiles journaliers (prévus)</caption>
           <thead>
             <tr>
               <th scope="col">Jour</th>
@@ -201,7 +208,7 @@ export function EnsembleChart({ days, memberCount }: EnsembleChartProps) {
           <tbody>
             {days.map((d) => (
               <tr key={d.date}>
-                <td>{d.date}</td>
+                <th scope="row">{formatLongDate(d.date)}</th>
                 <td>{formatTemperature(d.tempMax?.median ?? null)} °C</td>
                 <td>
                   {d.tempMax === null
@@ -220,7 +227,7 @@ export function EnsembleChart({ days, memberCount }: EnsembleChartProps) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ChartValues>
     </figure>
   );
 }

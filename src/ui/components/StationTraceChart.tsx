@@ -9,6 +9,7 @@ import { TOOLTIP_STYLE, axisX, axisY, ink } from '../chartTheme';
 import { formatDayHour, formatDayShort, formatHour, formatOneDecimal } from '../format';
 import { MODEL_LABELS, modelColor, modelColorVar } from '../modelPresentation';
 import { driftSentence } from '../stationTracePresentation';
+import { ChartValues } from './ChartValues';
 import styles from './StationTraceChart.module.css';
 
 /*
@@ -135,9 +136,12 @@ export function StationTraceChart({ trace, activeModel, stationName }: StationTr
         ))}
       </ul>
 
-      <div className={styles.dataTable}>
+      <ChartValues label="Température mesurée et prévue, ces dernières heures">
         <table>
-          <caption>Température heure par heure, mesure et modèles</caption>
+          <caption>
+            Température heure par heure : la mesure de la station (observée) et ce que chaque modèle
+            prévoyait (prévu)
+          </caption>
           <thead>
             <tr>
               <th scope="col">Heure</th>
@@ -152,7 +156,7 @@ export function StationTraceChart({ trace, activeModel, stationName }: StationTr
           <tbody>
             {trace.timeline.map((time, index) => (
               <tr key={time}>
-                <th scope="row">{formatHour(time)}</th>
+                <th scope="row">{formatDayHour(time)}</th>
                 <td>{formatOneDecimal(trace.observed[index] ?? null)}</td>
                 {models.map((model) => (
                   <td key={model}>{formatOneDecimal(trace.byModel[model]?.[index] ?? null)}</td>
@@ -161,7 +165,7 @@ export function StationTraceChart({ trace, activeModel, stationName }: StationTr
             ))}
           </tbody>
         </table>
-      </div>
+      </ChartValues>
     </div>
   );
 }

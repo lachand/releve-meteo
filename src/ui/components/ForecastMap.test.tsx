@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { gridPoints } from '../../domain/grid';
@@ -105,6 +105,49 @@ describe('ForecastMap', () => {
     expect(
       screen.getByRole('list', { name: 'Légende de la pluie, mm en une heure' }),
     ).toHaveTextContent('dès 0,1');
+  });
+
+  it('liste, sous la carte, les cases les plus arrosées avec leur place, et suit l’échéance', () => {
+    render(<ForecastMap place={place} model="arome" state={ready()} now={NOW} />);
+    // 15 h : aucune pluie, donc aucune liste (le résumé le dit déjà).
+    expect(
+      screen.queryByRole('region', { name: 'Cases les plus marquées de la carte' }),
+    ).toBeNull();
+
+    fireEvent.change(screen.getByRole('slider', { name: 'Échéance de la carte' }), {
+      target: { value: '2' },
+    });
+    const region = screen.getByRole('region', { name: 'Cases les plus marquées de la carte' });
+    expect(
+      within(region).getByRole('heading', { name: 'Cases les plus arrosées (prévu)' }),
+    ).toBeInTheDocument();
+    const items = within(region)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent?.replace(/\u00a0/g, ' '));
+    expect(items).toEqual([
+      'À 18 km au nord-est : 3,5 mm en une heure',
+      'À 13 km au nord : 2,5 mm en une heure',
+      'À 18 km au nord-ouest : 1,5 mm en une heure',
+    ]);
+  });
+
+  it('liste les cases les plus chaudes et les plus fraîches de la température', async () => {
+    const user = userEvent.setup();
+    render(<ForecastMap place={place} model="arome" state={ready()} now={NOW} />);
+    await user.click(screen.getByRole('button', { name: 'Température' }));
+    const region = screen.getByRole('region', { name: 'Cases les plus marquées de la carte' });
+    expect(
+      within(region).getByRole('heading', { name: 'Cases les plus chaudes (prévu)' }),
+    ).toBeInTheDocument();
+    expect(
+      within(region).getByRole('heading', { name: 'Cases les plus fraîches (prévu)' }),
+    ).toBeInTheDocument();
+    // 15 h : 19 + p/2 ; la plus chaude est le sud-est (p = 8, 23 °C), la plus fraîche le nord-ouest (19 °C).
+    const items = within(region)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent?.replace(/\u00a0/g, ' '));
+    expect(items[0]).toBe('À 18 km au sud-est : 23 °C');
+    expect(items[3]).toBe('À 18 km au nord-ouest : 19 °C');
   });
 
   it('bascule sur la temperature et affiche les bornes de son echelle', async () => {

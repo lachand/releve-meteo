@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { openValues } from '../../../tests/chartValues';
 import type { Nowcast } from '../../data/mappers/nowcastMapper';
 import type { DatasetState } from '../hooks/useDataset';
 import { NowcastPanel } from './NowcastPanel';
@@ -66,6 +67,23 @@ describe('NowcastPanel', () => {
       <NowcastPanel state={readyState(times, [null, 0, 0, 0])} now={NOW} />,
     );
     expect(container.querySelectorAll('[data-missing]')).toHaveLength(1);
+  });
+
+  it('donne les valeurs de chaque quart d heure sous « Voir les valeurs », un tiret pour un pas sans valeur', async () => {
+    const times = ['2026-08-17T13:45', '2026-08-17T14:00', '2026-08-17T14:15', '2026-08-17T14:30'];
+    render(<NowcastPanel state={readyState(times, [null, 0, 0.5, 0.5])} now={NOW} />);
+    await openValues();
+    const table = screen.getByRole('table', {
+      name: /Pluie au quart d’heure sur deux heures \(prévue/,
+    });
+    const rows = within(table).getAllByRole('row');
+    expect(rows.map((row) => row.textContent?.replace(/\u00a0/g, ' '))).toEqual([
+      'HeurePluie',
+      '13h45–',
+      '14h0 mm',
+      '14h150,5 mm',
+      '14h300,5 mm',
+    ]);
   });
 
   it('cite la source AROME 1,3 km au pas de 15 minutes', () => {

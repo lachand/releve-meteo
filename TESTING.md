@@ -286,6 +286,38 @@ Test Playwright dédié, indispensable dès le lot 3 :
 
 `axe-core` exécuté sur chaque écran en e2e. Zéro violation de niveau `serious` ou `critical`. Le contraste des tokens de `DESIGN.md` est vérifié par un test unitaire dédié qui calcule les ratios à partir des variables CSS, pour que toute modification de palette échoue immédiatement.
 
+**Un tableau sous chaque graphique (I3).** Chaque graphique (canvas, rose des vents, barres de pluie au quart d'heure) propose « Voir les valeurs » : le tableau de ce qu'il dessine, avec la provenance dans sa légende (prévue, estimée, mesurée) et « – » pour une valeur absente. C'est vérifié, pas laissé à la convention :
+- `src/ui/chartValuesGuard.test.ts` (statique) : tout composant de `src/ui/components/` qui contient `role="img"` contient `<ChartValues`, sauf `ReliabilityPanel` dont le tableau est toujours visible (exception testée) ; plus aucun tableau réservé aux lecteurs d'écran (`dataTable`, `visually-hidden` autour d'un `<table>`) ;
+- `tests/e2e/values.spec.ts` : sur chaque onglet, chaque `canvas` a son tableau ou son bouton, tous les tableaux s'ouvrent (au moins 6 sur Heures), et axe n'y trouve aucune violation ; Chromium seulement (HTML simple) ;
+- `tests/chartValues.ts` (`openValues`) : les tests de composants ouvrent d'abord le tableau, qui n'est rendu qu'ouvert.
+
+Cartes : sous la carte de prévision et celle du désaccord, `MapCells` liste les cases les plus marquées (`domain/markedCells.ts`) avec leur distance et leur direction depuis le lieu. Le radar de pluie et les éclairs sont des images de service : leur phrase de synthèse et leur légende restent leur alternative textuelle, et la déclaration d'accessibilité le dit.
+
+### 6.7 Essai avec un lecteur d'écran (manuel, non mené)
+
+Les contrôles automatiques ne trouvent qu'une partie des problèmes. Cet essai se mène avec un lecteur d'écran réel, de préférence par une personne qui l'utilise au quotidien : l'auteur de Relevé n'en utilise pas, et **aucun résultat n'est inscrit ci-dessous tant que l'essai n'a pas eu lieu**.
+
+Combinaisons à couvrir : NVDA avec Firefox et avec Chrome (Windows), VoiceOver avec Safari (iPhone), TalkBack avec Chrome (Android), et TalkBack avec l'application Android (la WebView).
+
+| # | Scénario | À entendre |
+|---|---|---|
+| 1 | Ouvrir un favori depuis « Lieux favoris » | le nom du lieu, puis « Maintenant » |
+| 2 | Lire le bulletin de « Maintenant » | la phrase complète : le modèle nommé, l'écart des autres, la confiance ; le tampon du modèle ; « Pourquoi ce modèle ? » |
+| 3 | Parcourir les six onglets | la liste d'onglets, l'onglet courant annoncé comme sélectionné |
+| 4 | Heures : lire « Température sur 48 heures » par ses valeurs | le bouton « Voir les valeurs du graphique « Température sur 48 heures » », puis la région et le tableau (légende « prévue », en-têtes de ligne « lundi 14h ») |
+| 5 | Cartes : parcourir la liste des cases d'une carte de prévision, changer l'échéance | « Cases les plus arrosées (prévu) », chaque case avec sa distance et sa direction ; le curseur « Échéance de la carte » annonce l'heure |
+| 6 | Aujourd'hui : ajouter une alerte | l'éditeur d'alerte, le seuil, la confirmation |
+| 7 | Fiabilité : lire le bilan en un coup d'œil | les cinq lignes avec leur provenance (mesuré, prévu, comparé) et les liens vers leurs sections |
+| 8 | Aujourd'hui : « Quand ? », lire le bulletin de demain matin | l'heure choisie, la phrase du bulletin à cette heure, le changement de modèle s'il y en a un |
+| 9 | Aujourd'hui : noter « il pleut » | la confirmation (ce que chaque modèle prévoyait), le bouton « Annuler » |
+| 10 | Cartes : ouvrir un point par « Ouvrir le point au centre de la carte » | le bouton, la confirmation, le nom du point dans l'en-tête |
+
+Résultats (une ligne par passage ; « bloquant » : la tâche est impossible, « gêne » : possible mais pénible) :
+
+| Date | Lecteur et navigateur | Scénarios | Résultat | Remarque ou ticket |
+|---|---|---|---|---|
+| | | | non mené | |
+
 ## 7. Jeux de données de référence
 
 À constituer dans `tests/fixtures/` :

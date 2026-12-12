@@ -287,6 +287,7 @@ Peu, et seulement au service de la compréhension.
 
 - Responsive jusqu'à 320 px de large.
 - Focus clavier visible sur tout élément interactif, contour de 2 px en `--encre`, jamais `outline: none` sans remplacement.
-- Les graphiques Chart.js exposent une table de données équivalente, masquée visuellement, accessible aux lecteurs d'écran.
+- Chaque graphique propose « Voir les valeurs » (`src/ui/components/ChartValues.tsx`) : un lien-bouton discret sous le tracé (même style que les autres liens-boutons du carnet, 44 px de haut), qui ouvre le tableau de ce qu'il dessine dans une région nommée et défilable au clavier. Le tableau n'est plus masqué visuellement : il est pour tous. Sa légende dit la provenance (prévue, estimée, mesurée), ses en-têtes de ligne sont l'heure ou le jour en toutes lettres, une valeur absente est « – ». Il n'est rendu qu'ouvert, et masqué à l'impression. Un test le vérifie pour tout composant qui dessine une figure de données (`src/ui/chartValuesGuard.test.ts`).
+- Les cartes de prévision listent sous elles, en mots, leurs cases les plus marquées (`MapCells`) : la couleur ne porte jamais seule l'information.
 - Cibles tactiles de 44 px minimum.
 - Impression : la grille de fond et les commandes disparaissent, les graphiques et valeurs restent.

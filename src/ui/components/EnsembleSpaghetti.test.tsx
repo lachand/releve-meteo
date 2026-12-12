@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { openValues } from '../../../tests/chartValues';
 import type { TemperatureSpaghetti } from '../../domain/ensemble';
 import { EnsembleSpaghetti } from './EnsembleSpaghetti';
 
@@ -31,6 +32,21 @@ describe('EnsembleSpaghetti', () => {
     expect(
       screen.getByText(/Plus les traits s’écartent, moins la température est sûre/),
     ).toBeInTheDocument();
+  });
+
+  it('donne, sous « Voir les valeurs », la médiane, le fuseau et les extrêmes de chaque heure, en prévu', async () => {
+    render(<EnsembleSpaghetti spaghetti={SPAGHETTI} />);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    await openValues();
+    const table = screen.getByRole('table', { name: /\(prévue\)/ });
+    const last = within(table).getAllByRole('row')[3] as HTMLElement;
+    expect(within(last).getByRole('rowheader')).toHaveTextContent('lundi 12h');
+    // Le membre sans valeur à 12 h n'est pas compté comme un zéro : extrêmes des deux autres.
+    expect(
+      within(last)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent?.replace(/\u00a0/g, ' ')),
+    ).toEqual(['15,0 °C', '13,5 °C', '17,5 °C', '13,0 °C', '18,0 °C']);
   });
 
   it('se tait sur l etalement quand aucune heure n a de valeur', () => {

@@ -191,9 +191,22 @@
             lecture rapide aux caractères agrandis dans les Réglages.
           </li>
           <li>
+            <strong>Un tableau sous chaque graphique</strong> : chaque graphique propose « Voir les
+            valeurs », qui ouvre le tableau de ce qu’il dessine, avec la provenance de chaque valeur
+            (prévue, estimée, mesurée) et un tiret pour une valeur absente. Un test vérifie que
+            chaque nouveau graphique a le sien, et que les tableaux ouverts passent le contrôle
+            automatique.
+          </li>
+          <li>
             <strong>Alternatives textuelles</strong> : les graphiques et les cartes ont un nom
             accessible et une phrase de synthèse, et les pictogrammes de temps portent leur
             étiquette.
+          </li>
+          <li>
+            <strong>Les cartes de prévision et du désaccord entre modèles</strong> listent, sous la
+            carte, leurs cases les plus marquées en mots (la pluie, la température, l’orage ou
+            l’écart entre modèles), avec leur distance et leur direction depuis le lieu ; la liste
+            suit l’échéance choisie.
           </li>
         </ul>
       </section>
@@ -204,17 +217,20 @@
           <li>
             <strong>Aucun test avec des lecteurs d’écran</strong> n’a été mené par des personnes qui
             les utilisent au quotidien : les contrôles automatiques ne trouvent qu’une partie des
-            problèmes.
+            problèmes. Un protocole d’essai est écrit (dix scénarios, sur NVDA, VoiceOver et
+            TalkBack), il n’a pas encore été mené.
           </li>
           <li>
-            <strong>Les cartes</strong> (radar, éclairs, prévision) sont des images interactives :
-            on peut zoomer au clavier, mais leur contenu n’est décrit que par une phrase de synthèse
-            et la légende, pas case par case.
+            <strong>Le radar de pluie et les éclairs</strong> sont des images fournies par leur
+            service : on peut zoomer au clavier, mais leur contenu n’est décrit que par une phrase
+            de synthèse et la légende, pas case par case. La pluie prévue à votre position, au quart
+            d’heure, est donnée en texte dans l’onglet « Aujourd’hui ».
           </li>
           <li>
-            <strong>Les graphiques</strong> sont des images avec un nom accessible : leurs valeurs
-            détaillées se trouvent dans les tableaux horaires de l’onglet « Heure par heure », pas
-            toujours sous une forme équivalente à chaque graphique.
+            <strong>Le tableau d’un graphique n’est rendu qu’ouvert</strong> : il faut activer «
+            Voir les valeurs » pour le lire, une étape de plus qu’un tableau toujours présent. Si
+            l’essai avec un lecteur d’écran montre qu’elle gêne, le tableau redeviendra toujours
+            présent.
           </li>
         </ul>
       </section>

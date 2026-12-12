@@ -7,7 +7,10 @@ import type { FavouriteSnapshot } from '../hooks/useFavouriteSnapshots';
 import { MODEL_LABELS } from '../modelLabels';
 import { modelsSentence } from '../comparisonPresentation';
 import { cssVar } from '../modelPresentation';
+import { placeComparisonValues } from '../valuesTables';
+import { ChartValues } from './ChartValues';
 import styles from './PlaceComparison.module.css';
+import { ValuesTable } from './ValuesTable';
 
 /*
  * Deux lieux cote a cote sur 48 heures : temperature et pluie, chaque lieu
@@ -110,6 +113,9 @@ function ComparisonChart({
           aria-label={`${label}, ${first.name} et ${second.name}, 48 heures`}
         />
       </div>
+      <ChartValues label={`${label}, ${first.name} et ${second.name}`}>
+        <ValuesTable data={placeComparisonValues(variable, first, second)} />
+      </ChartValues>
     </figure>
   );
 }

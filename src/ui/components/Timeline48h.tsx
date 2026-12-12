@@ -15,8 +15,10 @@ import type { ConfidenceVerdict } from '../../domain/confidence';
 import type { ForecastBundle, ModelId } from '../../domain/types';
 import type { CascadeView } from '../hooks/useCascadeView';
 import { CONFIDENCE_LEVEL_LABELS, MODEL_LABELS, cssVar, modelColor } from '../modelPresentation';
+import { formatDayHour } from '../format';
 import { weatherCodeLabel } from '../weatherCodePresentation';
 import { TOOLTIP_STYLE, axisX, axisY } from '../chartTheme';
+import { ChartValues } from './ChartValues';
 import styles from './Timeline48h.module.css';
 
 Chart.register(
@@ -306,7 +308,7 @@ export function Timeline48h({ bundle, cascade, confidence }: Timeline48hProps) {
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label="Temperature sur 48 heures, couleur par modele actif, texture par niveau de confiance"
+        aria-label="Température sur 48 heures, couleur par modèle actif, texture par niveau de confiance"
       />
       <ul className={styles.legend}>
         <li>
@@ -322,19 +324,19 @@ export function Timeline48h({ bundle, cascade, confidence }: Timeline48hProps) {
           <span className={styles.swatchHachure} /> écart entre modèles
         </li>
       </ul>
-      <div className={styles.dataTable}>
+      <ChartValues label="Température sur 48 heures">
         <table>
           <caption>
-            Temperature horaire sur 48 heures, avec le modele actif, la confiance et l'ecart
-            inter-modeles par heure
+            Température horaire sur 48 heures (prévue), avec le modèle retenu, la confiance et
+            l’écart entre modèles par heure
           </caption>
           <thead>
             <tr>
               <th scope="col">Heure</th>
-              <th scope="col">Temperature</th>
-              <th scope="col">Modele</th>
+              <th scope="col">Température</th>
+              <th scope="col">Modèle</th>
               <th scope="col">Confiance</th>
-              <th scope="col">Ecart inter-modeles</th>
+              <th scope="col">Écart entre modèles</th>
               <th scope="col">Condition</th>
             </tr>
           </thead>
@@ -347,7 +349,7 @@ export function Timeline48h({ bundle, cascade, confidence }: Timeline48hProps) {
                   : `${b.min} – ${b.max} °C`;
               return (
                 <tr key={point.index}>
-                  <td>{point.time}</td>
+                  <th scope="row">{formatDayHour(point.time)}</th>
                   <td>{point.value === null ? '–' : `${point.value} °C`}</td>
                   <td>{point.model === null ? '–' : MODEL_LABELS[point.model]}</td>
                   <td>
@@ -362,7 +364,7 @@ export function Timeline48h({ bundle, cascade, confidence }: Timeline48hProps) {
             })}
           </tbody>
         </table>
-      </div>
+      </ChartValues>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { openValues } from '../../../tests/chartValues';
 import type { EnsembleDay } from '../../domain/ensemble';
 import { MISSING } from '../format';
 import { EnsembleChart } from './EnsembleChart';
@@ -46,7 +47,7 @@ describe('EnsembleChart', () => {
     expect(screen.getByText('ECMWF ENS, 50 membres')).toBeInTheDocument();
   });
 
-  it('expose un tableau de donnees accessible equivalent au graphique', () => {
+  it('expose, sous « Voir les valeurs », un tableau équivalent au graphique, en prévu', async () => {
     const days: readonly EnsembleDay[] = [
       {
         date: '2026-08-17',
@@ -72,7 +73,10 @@ describe('EnsembleChart', () => {
       },
     ];
     render(<EnsembleChart days={days} memberCount={50} />);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    await openValues();
     const table = screen.getByRole('table');
+    expect(table).toHaveAccessibleName(/\(prévus\)/);
     const rows = within(table).getAllByRole('row');
     // Une ligne d'entete + une ligne par jour.
     expect(rows).toHaveLength(3);
@@ -80,21 +84,16 @@ describe('EnsembleChart', () => {
     const firstDay = within(rows[1] as HTMLElement)
       .getAllByRole('cell')
       .map((cell) => cell.textContent);
-    expect(firstDay).toEqual([
-      '2026-08-17',
-      '22 °C',
-      '19 à 25 °C',
-      '13 °C',
-      '11 à 15 °C',
-      '30 %',
-      '5 %',
-    ]);
+    // Le jour est l'en-tête de la ligne, en toutes lettres.
+    expect(within(rows[1] as HTMLElement).getByRole('rowheader')).toHaveTextContent(
+      'lundi 17 août',
+    );
+    expect(firstDay).toEqual(['22 °C', '19 à 25 °C', '13 °C', '11 à 15 °C', '30 %', '5 %']);
 
     const secondDay = within(rows[2] as HTMLElement)
       .getAllByRole('cell')
       .map((cell) => cell.textContent);
     expect(secondDay).toEqual([
-      '2026-08-18',
       `${MISSING} °C`,
       MISSING,
       `${MISSING} °C`,

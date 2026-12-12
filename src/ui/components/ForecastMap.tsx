@@ -25,6 +25,7 @@ import {
 } from '../mapScales';
 import { MODEL_LABELS, cssVar } from '../modelPresentation';
 import styles from './ForecastMap.module.css';
+import { MapCells } from './MapCells';
 
 type MapLayer = 'pluie' | 'temperature' | 'orage';
 
@@ -453,6 +454,15 @@ export function ForecastMap({ place, model, state, now, spread }: ForecastMapPro
           </div>
 
           <p className={styles.summary}>{frameSummary(grid, index, layer, isSpread)}</p>
+
+          <MapCells
+            grid={grid}
+            index={index}
+            layer={layer}
+            isSpread={isSpread}
+            rainMinMm={RAIN_MIN_MM}
+            spreadMin={SPREAD_THRESHOLDS[layer === 'pluie' ? 'rain' : 'temperature'][0]}
+          />
 
           {isSpread ? (
             <ul
