@@ -82,7 +82,13 @@ class SharedStorageTest {
         // La page des widgets, sans aucun parametre : seul IndexedDB peut lui donner le lieu.
         val worker = TestListenableWorkerBuilder<WidgetWorker>(context).build()
         val result = runBlocking { worker.doWork() }
-        assertEquals(ListenableWorker.Result.success(), result)
+        // « Retry » : la page n'a calcule aucun lieu. Ici le lieu vient d'IndexedDB, mais la prevision
+        // d'Open-Meteo reste a lire : sans reseau ni DNS sur l'emulateur, c'est le resultat attendu.
+        assertEquals(
+            "la page des widgets n'a calcule aucun lieu : l'emulateur a-t-il joint Open-Meteo (DNS, reseau) ?",
+            ListenableWorker.Result.success(),
+            result,
+        )
         val shown = WidgetStore.load(context)
         assertEquals(listOf("Virieu"), shown.map { it.place.name })
         assertTrue(shown.single().place.now != null)

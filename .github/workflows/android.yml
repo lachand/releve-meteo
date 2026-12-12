@@ -98,6 +98,12 @@ jobs:
           # revient avec 4 Go, passer a `target: default` (image sans Play Services).
           ram-size: 4096M
           heap-size: 576M
+          # Les deux essais qui lisent Open-Meteo en vrai (WidgetWorkerTest, SharedStorageTest) ont rendu
+          # « Retry » sur la PR de 365da31 : le resolveur de l'emulateur a recu NXDOMAIN (rcode=3) a la toute
+          # premiere recherche du nom, puis l'a garde en cache negatif pour les trois essais suivants (journal
+          # range avec les rapports). Le meme commit passait en « push ». Les resolveurs publics evitent de
+          # dependre de celui de la machine hote. Les autres options sont celles par defaut de l'action.
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -dns-server 8.8.8.8,1.1.1.1
           disable-animations: true
           working-directory: android
           # Les rendus des widgets (WidgetScreenshotTest) sont enregistres dans Pictures/releve-widgets
