@@ -258,7 +258,7 @@ L'onglet Fiabilité ouvre sur un feuillet de cinq lignes, puis un sommaire, puis
 │ ························································ │
 │ Chaque ligne met face à face ce que les modèles avaient  │
 │ prévu et ce que la station a mesuré.                     │
-│ [ ⤴ Partager ce bilan ]                                  │
+│ [ ⤴ Partager ce bilan ] [ ▣ Enregistrer l'image ]        │
 └──────────────────────────────────────────────────────────┘
 ┌──────────────────────────────────────────────────────────┐
 │ Aller à une section                                    ▾ │
@@ -271,6 +271,7 @@ L'onglet Fiabilité ouvre sur un feuillet de cinq lignes, puis un sommaire, puis
 - **Sommaire** : une déclaration fermée d'office (« Aller à une section »), dans une navigation nommée ; un bouton de 44 px par feuillet, qui ferme la liste après le clic. Masqué à l'impression, comme les boutons.
 - **Feuillets repliables** : le contrôle au réel et la vérification locale sont ouverts d'office, les huit autres repliés ; chaque choix est retenu par appareil. Replié, le contenu reste dans le document (il compte pour le sommaire de titres et se charge quand même) ; à l'impression, tout s'ouvre.
 - **Bilan partagé** : le texte reprend les lignes qui disent quelque chose (jamais une ligne en attente) et finit par l'adresse du lieu sur cet onglet, avec le modèle choisi s'il y en a un : le destinataire voit alors « Choix manuel ».
+- **Bilan en image** : « Enregistrer l'image » dessine les mêmes lignes et la même légende en PNG de 1 080 px de large, sur le papier et à l'encre du **thème clair**, quel que soit le thème de l'écran (l'image part dans une messagerie : elle ne suit pas l'appareil qui la fabrique), avec les polices du carnet et le filet de marge rouge. Les lignes en attente n'y figurent pas, la provenance est dans les mots, l'adresse du lieu est écrite en pied (elle ne se clique pas : le texte partagé, lui, la porte). Le navigateur la partage comme fichier quand il le sait, sinon elle se télécharge ; une confirmation est dite (« Image enregistrée. », « Image partagée. »), et un échec aussi. Le texte reste proposé à côté : une image ne se copie pas et ne se lit pas à voix haute.
 
 ### 6.5 États non nominaux
 

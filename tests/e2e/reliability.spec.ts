@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { stubApis } from './apiStub';
 import { expect, openLyon, tabByLabel, test } from './fixtures';
 
@@ -132,4 +133,39 @@ test('le bilan se copie en texte, avec l’adresse qui rouvre ce lieu sur Fiabil
   // Aucune ligne en attente n'est partagée : elle ne dit rien.
   expect(text).not.toContain('En collecte');
   expect(text).not.toContain('Confiance annoncée');
+});
+
+test('le bilan s’enregistre en image PNG, à la largeur d’un partage', async ({
+  page,
+  browserName,
+}, testInfo) => {
+  test.skip(browserName !== 'chromium', 'Image : le téléchargement est vérifié sous Chromium');
+  // Pas de partage natif de fichier (c'est le cas de Chromium sous Linux) : le repli est un telechargement.
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'share', { value: undefined, configurable: true });
+    Object.defineProperty(Navigator.prototype, 'canShare', {
+      value: undefined,
+      configurable: true,
+    });
+  });
+  await stubApis(page);
+  await openLyon(page);
+  await tabByLabel(page, 'Fiabilité').click();
+  await expect(page.getByRole('listitem').first()).toContainText(/Mesuré à Lyon \/ Bron/, {
+    timeout: 15000,
+  });
+
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Enregistrer l’image' }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toMatch(/^releve-fiabilite-lyon-\d{4}-\d{2}-\d{2}\.png$/);
+  await expect(page.getByText('Image enregistrée.')).toBeAttached();
+
+  const saved = testInfo.outputPath('bilan.png');
+  await download.saveAs(saved);
+  const bytes = readFileSync(saved);
+  // La signature PNG, puis l'en-tete IHDR : largeur et hauteur sur quatre octets chacune.
+  expect([...bytes.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  expect(bytes.readUInt32BE(16)).toBe(1080);
+  expect(bytes.readUInt32BE(20)).toBeGreaterThan(500);
 });

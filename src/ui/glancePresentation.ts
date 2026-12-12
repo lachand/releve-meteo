@@ -7,6 +7,7 @@ import type { SelectionAudit } from '../domain/selectionAudit';
 import type { StationCheck } from '../domain/stationCheck';
 import type { ModelId } from '../domain/types';
 import type { YesterdayReview } from '../domain/yesterdayReview';
+import type { BilanContent } from './bilanLayout';
 import { calibrationVerdict } from './calibrationPresentation';
 import {
   formatCompact,
@@ -250,19 +251,24 @@ export function glanceItems(input: GlanceInput): readonly GlanceItem[] {
   ];
 }
 
-/**
- * Le bilan en texte, a partager : le lieu, le jour, les lignes qui disent quelque chose (une ligne
- * en attente n'est pas partagee : elle ne dit rien) et l'adresse pour ouvrir le meme lieu.
- */
-export function glanceShareText(input: {
+interface GlanceShareInput {
   readonly placeName: string;
   readonly dateLabel: string;
   readonly items: readonly GlanceItem[];
   readonly url: string;
-}): string {
-  const lines = input.items
-    .filter((item) => item.status === 'ready')
-    .map((item) => `${item.label} : ${item.text}`);
+}
+
+/** Une ligne en attente n'est pas partagee : elle ne dit rien. Le texte et l'image gardent les memes. */
+function sayingItems(items: readonly GlanceItem[]): readonly GlanceItem[] {
+  return items.filter((item) => item.status === 'ready');
+}
+
+/**
+ * Le bilan en texte, a partager : le lieu, le jour, les lignes qui disent quelque chose (une ligne
+ * en attente n'est pas partagee : elle ne dit rien) et l'adresse pour ouvrir le meme lieu.
+ */
+export function glanceShareText(input: GlanceShareInput): string {
+  const lines = sayingItems(input.items).map((item) => `${item.label} : ${item.text}`);
   return [
     `Fiabilité à ${input.placeName}, ${input.dateLabel} (Relevé)`,
     '',
@@ -272,4 +278,19 @@ export function glanceShareText(input: {
     '',
     input.url,
   ].join('\n');
+}
+
+/**
+ * Le bilan pour l'image : les memes lignes que le texte partage et la meme legende. La provenance
+ * est deja dans les mots de chaque phrase (« mesure », « donnait », « annonce ») : l'image ne la perd pas.
+ */
+export function glanceBilanContent(input: GlanceShareInput): BilanContent {
+  return {
+    brand: 'Relevé',
+    heading: `Fiabilité à ${input.placeName}`,
+    dateLabel: input.dateLabel,
+    items: sayingItems(input.items).map((item) => ({ label: item.label, text: item.text })),
+    caption: GLANCE_CAPTION,
+    url: input.url,
+  };
 }

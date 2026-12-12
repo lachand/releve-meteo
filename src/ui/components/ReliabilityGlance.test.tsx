@@ -44,7 +44,22 @@ const ITEMS: readonly GlanceItem[] = [
   },
 ];
 
-const SHARE = { title: 'Lyon', url: 'https://releve.example/?lat=45', text: 'Fiabilité à Lyon' };
+const SHARE = {
+  title: 'Lyon',
+  url: 'https://releve.example/?lat=45',
+  text: 'Fiabilité à Lyon',
+  image: {
+    content: {
+      brand: 'Relevé',
+      heading: 'Fiabilité à Lyon',
+      dateLabel: 'lundi 28 septembre 2026',
+      items: [{ label: 'Dernier relevé', text: 'Mesuré à Bron à 14 h : 15,2 °C.' }],
+      caption: GLANCE_CAPTION,
+      url: 'https://releve.example/?lat=45',
+    },
+    fileName: 'releve-fiabilite-lyon-2026-09-28.png',
+  },
+};
 
 beforeEach(() => {
   resetPendingSectionForTests();
@@ -120,6 +135,13 @@ describe('ReliabilityGlance', () => {
   it('ne propose pas de partager un bilan vide', () => {
     render(<ReliabilityGlance items={ITEMS} share={null} />);
     expect(screen.queryByRole('button', { name: 'Partager ce bilan' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Enregistrer l’image' })).toBeNull();
+  });
+
+  it('propose le bilan en image à côté du texte, quand il y a un bilan', () => {
+    render(<ReliabilityGlance items={ITEMS} share={SHARE} />);
+    expect(screen.getByRole('button', { name: 'Partager ce bilan' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Enregistrer l’image' })).toBeInTheDocument();
   });
 
   it('partage le bilan en texte, avec l’adresse du lieu', async () => {

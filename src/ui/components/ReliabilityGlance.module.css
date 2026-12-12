@@ -82,6 +82,8 @@
 
 .share {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
 }
 
 .shareButton {

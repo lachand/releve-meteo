@@ -1,6 +1,8 @@
+import type { BilanContent } from '../bilanLayout';
 import { GLANCE_CAPTION } from '../glancePresentation';
 import type { GlanceItem, GlanceStatus } from '../glancePresentation';
 import { openSection } from '../sectionNav';
+import { BilanImageButton } from './BilanImageButton';
 import styles from './ReliabilityGlance.module.css';
 import { ShareButton } from './ShareButton';
 
@@ -10,11 +12,18 @@ const STATUS_WORDS: Readonly<Record<Exclude<GlanceStatus, 'ready'>, string>> = {
   unavailable: 'Indisponible',
 };
 
-/** Le bilan a partager : un titre pour le partage natif, l'adresse du lieu, et le texte qui la porte. */
+/**
+ * Le bilan a partager : un titre pour le partage natif, l'adresse du lieu, le texte qui la porte, et
+ * la meme chose en image (ce qu'elle dit, le nom du fichier).
+ */
 export interface GlanceShare {
   readonly title: string;
   readonly url: string;
   readonly text: string;
+  readonly image: {
+    readonly content: BilanContent;
+    readonly fileName: string;
+  };
 }
 
 interface ReliabilityGlanceProps {
@@ -63,6 +72,12 @@ export function ReliabilityGlance({ items, share }: ReliabilityGlanceProps) {
             text={share.text}
             noun="Bilan"
             visibleLabel="Partager ce bilan"
+          />
+          <BilanImageButton
+            className={styles.shareButton}
+            content={share.image.content}
+            title={share.title}
+            fileName={share.image.fileName}
           />
         </div>
       )}

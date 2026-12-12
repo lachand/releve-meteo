@@ -7,7 +7,7 @@ import type { StationCheck } from '../domain/stationCheck';
 import type { ModelVerification } from '../domain/reliability';
 import type { YesterdayReview } from '../domain/yesterdayReview';
 import type { DatasetState } from './hooks/useDataset';
-import { glanceItems, glanceShareText } from './glancePresentation';
+import { glanceBilanContent, glanceItems, glanceShareText } from './glancePresentation';
 import { AUDIT_EMPTY_SENTENCE } from './selectionAuditPresentation';
 import type { GlanceInput } from './glancePresentation';
 
@@ -324,5 +324,48 @@ describe('glanceShareText', () => {
     expect(
       text.trimEnd().endsWith('https://releve.example/?lat=45.7578&lon=4.832&vue=fiabilite'),
     ).toBe(true);
+  });
+});
+
+describe('glanceBilanContent', () => {
+  const url = 'https://releve.example/?lat=45.7578&lon=4.832&vue=fiabilite';
+  const dateLabel = 'lundi 28 septembre 2026';
+  const items = glanceItems(input({ calibration: null }));
+  const content = glanceBilanContent({ placeName: 'Lyon', dateLabel, items, url });
+
+  it('reprend le lieu, le jour, la légende et l’adresse du bilan en texte', () => {
+    expect(content.brand).toBe('Relevé');
+    expect(content.heading).toBe('Fiabilité à Lyon');
+    expect(content.dateLabel).toBe(dateLabel);
+    expect(content.caption).toBe(
+      'Chaque ligne met face à face ce que les modèles avaient prévu et ce que la station a mesuré.',
+    );
+    expect(content.url).toBe(url);
+  });
+
+  it('garde exactement les lignes du texte partagé : ni plus, ni moins, mêmes phrases', () => {
+    const text = glanceShareText({ placeName: 'Lyon', dateLabel, items, url });
+    const sharedLines = text
+      .split('\n')
+      .filter((line) =>
+        /^(Dernier relevé|Qui a vu juste|Hier|Confiance annoncée|Choix du modèle) : /.test(line),
+      );
+    expect(sharedLines).toEqual(content.items.map((item) => `${item.label} : ${item.text}`));
+    expect(content.items.length).toBeGreaterThan(0);
+  });
+
+  it('n’affiche pas une ligne en attente : elle ne dit rien', () => {
+    expect(content.items.map((item) => item.label)).not.toContain('Confiance annoncée');
+    const waiting = items.filter((item) => item.status !== 'ready');
+    expect(waiting.length).toBeGreaterThan(0);
+    for (const item of waiting) {
+      expect(JSON.stringify(content)).not.toContain(item.text);
+    }
+  });
+
+  it('garde la provenance dans les mots : ce qui est mesuré se dit « mesuré », ce qui est prévu « donnait »', () => {
+    const station = content.items.find((item) => item.label === 'Dernier relevé');
+    expect(station?.text).toMatch(/Mesuré à Lyon \/ Bron/);
+    expect(station?.text).toMatch(/donnait/);
   });
 });

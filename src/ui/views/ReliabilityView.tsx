@@ -16,8 +16,9 @@ import { SelectionAuditPanel } from '../components/SelectionAuditPanel';
 import { StationCheckPanel } from '../components/StationCheck';
 import { StationTraceChart } from '../components/StationTraceChart';
 import { YesterdayPanel } from '../components/YesterdayPanel';
+import { bilanFileName } from '../bilanImage';
 import { formatLongDate } from '../format';
-import { glanceItems, glanceShareText } from '../glancePresentation';
+import { glanceBilanContent, glanceItems, glanceShareText } from '../glancePresentation';
 import { useOwnReadings } from '../hooks/useOwnReadings';
 import { useCalibration, useJournal } from '../hooks/useStoredHistory';
 import { reliabilitySections } from '../reliabilitySections';
@@ -74,17 +75,23 @@ export function ReliabilityView({ vm }: { readonly vm: ForecastViewModel }) {
       audit,
     ],
   );
-  // Le bilan partageable : seulement les lignes qui disent quelque chose, et l'adresse qui rouvre ce lieu
+  // Le bilan partageable (texte et image) : seulement les lignes qui disent quelque chose, et l'adresse qui rouvre ce lieu
   // sur cet onglet (avec le modele choisi, s'il y en a un : le destinataire voit alors « Choix manuel »).
   const share = useMemo((): GlanceShare | null => {
     if (!items.some((item) => item.status === 'ready')) {
       return null;
     }
     const url = `${window.location.origin}${window.location.pathname}${sharedPlaceSearch(vm.place, 'fiabilite', vm.preferred)}`;
+    const dateLabel = formatLongDate(vm.today);
     return {
       title: placeName,
       url,
-      text: glanceShareText({ placeName, dateLabel: formatLongDate(vm.today), items, url }),
+      text: glanceShareText({ placeName, dateLabel, items, url }),
+      // La meme chose en image : memes lignes, meme legende, meme adresse.
+      image: {
+        content: glanceBilanContent({ placeName, dateLabel, items, url }),
+        fileName: bilanFileName(placeName, vm.today),
+      },
     };
   }, [items, placeName, vm.place, vm.preferred, vm.today]);
 
