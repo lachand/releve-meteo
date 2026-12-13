@@ -33,6 +33,11 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   critères), ruban horaire sur 72 h puis toutes les 3 h jusqu'à 10 jours,
   10 jours avec le modèle retenu chaque jour, éventail de l'ensemble ECMWF
   sur 15 jours, pression, rose des vents, qualité de l'air et pollens.
+- **Le bulletin à l'heure de votre choix.** « Quand ? », sous « Maintenant » :
+  des pastilles (ce soir, demain 8 h, 14 h, 20 h...) et un curseur sur 72 h.
+  La réponse est la phrase du bulletin pour cette heure, avec le modèle
+  retenu à ce moment-là ; quand il change, la bascule est dite avec sa
+  raison, et sans couverture il n'y a pas de valeur.
 - **Cartographie** : radar observé sur les deux dernières heures, carte
   de prévision sur 48 h (pluie et température du modèle retenu, une case
   tous les 12,5 km sur 100 km autour du lieu, valeurs écrites dans les

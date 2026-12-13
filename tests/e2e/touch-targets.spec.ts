@@ -71,3 +71,25 @@ test('a 380 px, le coup d’œil et le sommaire de Fiabilité ont des cibles d�
   const summaries = await tooSmallIn(page.getByRole('tabpanel'));
   expect(summaries, `cibles trop petites : ${summaries.join(' ; ')}`).toEqual([]);
 });
+
+test('a 380 px, les pastilles et le curseur de « Quand ? » ont des cibles d’au moins 44 px', async ({
+  page,
+}) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 0) > 500,
+    'Cibles tactiles : verifiees sur le profil mobile seulement',
+  );
+  await stubApis(page);
+  await openLyon(page);
+  const sheet = page
+    .getByRole('heading', { name: 'Le bulletin à l’heure de votre choix' })
+    .locator('xpath=ancestor::section');
+  await expect(sheet).toBeVisible();
+  // Garde du garde-fou : on mesure bien les commandes de la feuille (des pastilles et le curseur).
+  const chips = sheet.getByRole('group', { name: 'Heures proposées' }).getByRole('button');
+  expect(await chips.count()).toBeGreaterThanOrEqual(4);
+  await expect(sheet.getByRole('slider')).toHaveCount(1);
+
+  const tooSmall = await tooSmallIn(sheet);
+  expect(tooSmall, `cibles trop petites : ${tooSmall.join(' ; ')}`).toEqual([]);
+});

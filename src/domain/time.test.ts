@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  calendarDaysBetween,
   hasDstTransition,
   hoursBetween,
   indexOfNow,
@@ -89,5 +90,40 @@ describe('hasDstTransition', () => {
 
   it('est faux sur une timeline vide', () => {
     expect(hasDstTransition([])).toBe(false);
+  });
+});
+
+describe('calendarDaysBetween', () => {
+  it('compte les jours civils entre deux heures murales, pas les heures', () => {
+    expect(calendarDaysBetween('2026-09-28T14:00', '2026-09-28T23:00')).toBe(0);
+    expect(calendarDaysBetween('2026-09-28T14:00', '2026-09-29T00:00')).toBe(1);
+    expect(calendarDaysBetween('2026-09-28T23:59', '2026-09-29T00:00')).toBe(1);
+    expect(calendarDaysBetween('2026-09-28T14:00', '2026-10-01T08:00')).toBe(3);
+  });
+
+  it('passe les fins de mois et d’année, et les années bissextiles', () => {
+    expect(calendarDaysBetween('2026-12-31T20:00', '2027-01-01T08:00')).toBe(1);
+    expect(calendarDaysBetween('2026-02-28T20:00', '2026-03-01T08:00')).toBe(1);
+    expect(calendarDaysBetween('2028-02-28T20:00', '2028-03-01T08:00')).toBe(2);
+  });
+
+  it('ne se laisse pas décaler par un changement d’heure (jours de 23 h et de 25 h)', () => {
+    expect(calendarDaysBetween('2026-03-28T22:00', '2026-03-29T08:00')).toBe(1);
+    expect(calendarDaysBetween('2026-03-29T08:00', '2026-03-30T08:00')).toBe(1);
+    expect(calendarDaysBetween('2026-10-24T22:00', '2026-10-25T08:00')).toBe(1);
+    expect(calendarDaysBetween('2026-10-25T08:00', '2026-10-26T08:00')).toBe(1);
+  });
+
+  it('est négatif quand la seconde date précède la première', () => {
+    expect(calendarDaysBetween('2026-09-29T08:00', '2026-09-28T20:00')).toBe(-1);
+  });
+
+  it('refuse une heure qui n’est pas au format local', () => {
+    expect(() => calendarDaysBetween('28/09/2026', '2026-09-29T08:00')).toThrow(
+      "Format d'instant local invalide",
+    );
+    expect(() => calendarDaysBetween('2026-09-28T14:00', 'demain')).toThrow(
+      "Format d'instant local invalide",
+    );
   });
 });

@@ -4,6 +4,7 @@ import { bestDryWindow } from '../../domain/dryWindow';
 import { solarOutlook } from '../../domain/solarOutlook';
 import { mountainOutlook } from '../../domain/mountainOutlook';
 import { anomalyAgainst } from '../../domain/normals';
+import { lastCoveredIndex, whenWindow } from '../../domain/whenPicks';
 import { briefingSentence } from '../briefingPresentation';
 import { NORMALS_CAVEAT, normalSentence } from '../normalsPresentation';
 import { AirQualityPanel } from '../components/AirQualityPanel';
@@ -20,6 +21,7 @@ import { NowPanel } from '../components/NowPanel';
 import { PhenomenaPanel } from '../components/PhenomenaPanel';
 import { StationLine } from '../components/StationCheck';
 import { VigilanceBanner, VigilanceLine } from '../components/Vigilance';
+import { WhenPanel } from '../components/WhenPanel';
 import { Collapsible } from './Collapsible';
 import { Section } from './Section';
 import styles from './Views.module.css';
@@ -47,6 +49,11 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
           active: { model: nowPoint.model, temperature: nowPoint.temperature.value },
           verdict: confidenceNow,
         });
+
+  // « Quand ? » n'existe que s'il y a au moins une heure a venir que la cascade couvre.
+  const hasWhen =
+    whenWindow({ nowIndex: cascade.nowIndex, lastIndex: lastCoveredIndex(cascade.points) }) !==
+    null;
 
   const todayDay = vm.days[0];
   const normalLine =
@@ -107,6 +114,21 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
           />
         </NowPanel>
       </Section>
+
+      {!vm.quick && hasWhen && (
+        <Section
+          eyebrow="Quand ?"
+          title="Le bulletin à l’heure de votre choix"
+          className={styles.whenSheet}
+        >
+          <WhenPanel
+            bundle={vm.bundle}
+            cascade={cascade}
+            confidence={vm.confidence}
+            rainOutlook={vm.rainOutlook}
+          />
+        </Section>
+      )}
 
       {vm.quick ? (
         <Section eyebrow="Deux prochaines heures" title="Pluie au quart d’heure">

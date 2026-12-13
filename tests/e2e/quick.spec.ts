@@ -40,6 +40,9 @@ test('lecture rapide : l essentiel seulement, et les autres vues restent a un on
   // Ce qui est retire de l'accueil.
   await expect(page.getByRole('heading', { name: 'Les 24 prochaines heures' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Phénomènes à surveiller' })).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { name: 'Le bulletin à l’heure de votre choix' }),
+  ).toHaveCount(0);
   // Les onglets restent.
   await page.getByRole('tab', { name: 'Modèles' }).click();
   await expect(page.getByRole('tabpanel')).toBeVisible();

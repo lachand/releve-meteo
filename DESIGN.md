@@ -171,6 +171,46 @@ Seule la vue « Aujourd'hui » est dans le paquet initial ; les autres sont char
 └──────────────────────────────────┘
 ```
 
+#### 6.1.1 « Quand ? », le bulletin à l'heure de votre choix (I6)
+
+Feuillet de l'onglet Aujourd'hui, juste sous « Maintenant », absent de la lecture rapide et de l'impression (c'est une commande, pas une mesure). Il répond à la question que l'on se pose vraiment : « et ce soir ? demain à 14 h ? ». La réponse est **la phrase du bulletin** pour cette heure, celle de « Maintenant » : le modèle retenu à ce moment-là est nommé, l'écart des autres est chiffré, la confiance est dite. Rien d'autre n'est inventé.
+
+```
+┌──────────────────────────────────┐
+│ QUAND ?                          │
+│ Le bulletin à l'heure de votre   │
+│ choix                            │
+│ Choisissez une heure : le        │
+│ bulletin dit ce que prévoit le   │
+│ modèle retenu à ce moment-là.    │
+│ [Ce soir 20h] [Demain 08h]       │  pastilles de 44 px,
+│ [Demain 14h] [Demain 20h] …      │  l'heure choisie au trait
+│ UNE AUTRE HEURE, JUSQU'À 72 H    │  et au gras, pas à la couleur
+│ ├────────────────●─────────┤     │  curseur de 44 px, au clavier
+│ ┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈  │
+│ Jeudi 14h ECMWF IFS prévoit      │  la phrase du bulletin
+│ 20 °C. Les 3 autres modèles      │
+│ s'en écartent de 1,0 °C en       │
+│ moyenne : confiance faible.      │
+│┃ À cette heure, ce n'est plus    │  trait de marge : la bascule
+│┃ ICON-D2 qui est retenu, mais    │  est dite, avec sa raison
+│┃ ECMWF IFS.                      │
+│┃ • mer. 30 15h : ICON-D2 n'a     │
+│┃   plus de valeur à partir de    │
+│┃   là : ICON-EU prend le relais. │
+│ Pluie : 75 % des 51 scénarios de │
+│ l'ensemble annoncent de la pluie │
+└──────────────────────────────────┘
+```
+
+- **Pastilles** : 8 h, 14 h et 20 h de chacun des trois jours qui viennent, après l'heure courante et pas plus loin que la cascade. Aujourd'hui s'écrit « Ce matin », « Cet après-midi », « Ce soir » ; ensuite « Demain », « Après-demain », puis le jour de la semaine. La première est choisie d'office.
+- **Curseur** : de 1 h à 72 h plus tard, par pas d'une heure. Son nom dit sa borne (« Une autre heure, jusqu'à 72 h ») ; sa valeur lue (`aria-valuetext`) est l'heure en mots et la distance (« demain 14h, dans 27 h »). Le texte visible de l'heure est masqué aux lecteurs d'écran : il serait lu deux fois.
+- **Une seule annonce** : la réponse est le seul `role="status"` du feuillet. Une pastille répond tout de suite ; le curseur ne fait lire sa réponse qu'après 400 ms sans mouvement (un lecteur d'écran ne lit pas chaque cran).
+- **Bascule de modèle** : quand le modèle retenu à cette heure n'est pas celui d'aujourd'hui, la phrase le dit, puis liste chaque bascule entre maintenant et cette heure avec sa raison (les mêmes mots que la frise de la cascade). Jamais de raccord lissé (AGENTS.md, règle 6).
+- **Pas de couverture, pas de valeur** : si aucun modèle ne couvre l'heure, ou si le modèle retenu n'a pas de température à cette heure, la réponse le dit en toutes lettres. Une valeur absente n'est jamais remplacée par un 0 ni par un voisin.
+- **Pluie de l'ensemble** : la part des scénarios de l'ensemble qui annoncent de la pluie à cette heure, seulement quand l'ensemble la donne ; sinon la phrase dit qu'il n'y a pas de scénario d'ensemble pour cette heure (jamais « 0 % » par défaut).
+- **Hauteur réservée** : la zone de réponse garde une hauteur minimale (une phrase de bulletin et la ligne de pluie) : passer d'une heure à une autre sans bascule de modèle ne fait pas sauter la page. Une bascule ajoute sa note et sa liste : la page s'allonge alors, sur un geste de la personne et jamais d'elle-même (la garde de repos de `idle.spec.ts` vérifie que rien ne bouge seul).
+
 ### 6.2 Modèles, desktop (largeur 1180)
 
 ```

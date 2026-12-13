@@ -24,6 +24,21 @@ test("l'impression garde la provenance et retire les commandes", async ({ page }
   await expect(page.getByRole('heading', { level: 1, name: 'Lyon' })).toBeVisible();
 });
 
+// « Quand ? » est une commande (pastilles et curseur), pas une mesure : la feuille de registre ne
+// garde que le bulletin du moment.
+test("l'impression retire « Quand ? », qui est une commande", async ({ page }) => {
+  await stubApis(page);
+  await openLyon(page);
+  const title = page.getByRole('heading', { name: 'Le bulletin à l’heure de votre choix' });
+  await expect(title).toBeVisible({ timeout: 15000 });
+
+  await page.emulateMedia({ media: 'print' });
+  await expect(title).toBeHidden();
+  await expect(page.getByRole('slider', { name: /^Une autre heure/ })).toBeHidden();
+  // Le bulletin du moment reste : sans lui la feuille ne dirait rien du modele.
+  await expect(page.getByText('Modèle retenu', { exact: true })).toBeVisible();
+});
+
 // Les feuillets repliables (air, repères du jour, alertes...) s'ouvrent a
 // l'impression : la feuille de registre ne cache rien. `emulateMedia` ne
 // declenche pas `beforeprint`, que le navigateur envoie avant d'imprimer.

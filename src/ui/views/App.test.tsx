@@ -246,11 +246,41 @@ describe('App', { timeout: 30000 }, () => {
       screen.queryByRole('heading', { name: 'Neige et isotherme 0 °C' }),
     ).not.toBeInTheDocument();
     // Bulletin : le modele, sa valeur, l'ecart chiffre des autres et la confiance.
+    // (« Quand ? » redit un bulletin pour une autre heure : on cherche celui de « Maintenant ».)
+    const now = screen.getByText('Maintenant', { selector: 'p' }).closest('section');
+    expect(now).not.toBeNull();
     expect(
-      screen.getByText(
+      within(now as HTMLElement).getByText(
         /^AROME prévoit \d+\s°C\. Les \d autres modèles s’en écartent de .*\s: confiance /,
       ),
     ).toBeInTheDocument();
+  });
+
+  it('propose le bulletin à une autre heure sous « Maintenant », avec le modèle retenu à ce moment-là', async () => {
+    server.use(...liveHandlers({ failVerification: true }));
+    await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+
+    const when = screen
+      .getByRole('heading', { name: 'Le bulletin à l’heure de votre choix' })
+      .closest('section') as HTMLElement;
+    // Les pastilles proposent les heures des trois jours qui viennent ; la premiere est deja lue.
+    const chips = within(
+      within(when).getByRole('group', { name: 'Heures proposées' }),
+    ).getAllByRole('button');
+    expect(chips.length).toBeGreaterThan(3);
+    expect(chips.filter((chip) => chip.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
+    expect(within(when).getByRole('status')).toHaveTextContent(/AROME prévoit \d+\s°C\./);
+    // Un appui sur une autre pastille change l'heure lue, sans attendre.
+    const other = chips.find((chip) => chip.getAttribute('aria-pressed') === 'false');
+    expect(other).toBeDefined();
+    await userEvent.click(other as HTMLElement);
+    expect(other).toHaveAttribute('aria-pressed', 'true');
+    expect(within(when).getByRole('status')).toHaveTextContent(
+      new RegExp(`^${(other as HTMLElement).textContent}`),
+    );
+    // Le curseur couvre les 72 prochaines heures.
+    expect(within(when).getByRole('slider')).toHaveAttribute('max', '72');
   });
 
   it("affiche un etat d'erreur avec une action de reprise quand la prevision echoue", async () => {

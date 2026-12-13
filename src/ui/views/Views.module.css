@@ -125,3 +125,10 @@
   margin: 0 0 var(--esp-3);
   max-width: 48rem;
 }
+
+/* Un outil a manipuler : sur papier il ne montrerait que son heure de depart, sans objet. */
+@media print {
+  .whenSheet {
+    display: none;
+  }
+}

@@ -422,6 +422,9 @@ export function hoursBetween(from: LocalIsoHour, to: LocalIsoHour): number;
 /** Index du premier point de timeline egal ou posterieur a now. -1 si aucun. */
 export function indexOfNow(timeline: readonly LocalIsoHour[], now: Date): number;
 
+/** Jours civils entre les dates de deux heures murales : 1 le lendemain, a toute heure ; un jour de 23 h ou de 25 h compte pour un. */
+export function calendarDaysBetween(from: LocalIsoHour, to: LocalIsoHour): number;
+
 /** Detecte un saut d'offset UTC dans la serie (passage heure ete/hiver). */
 export function hasDstTransition(timeline: readonly LocalIsoHour[]): boolean;
 ```
@@ -441,6 +444,10 @@ Catalogue déclaratif, seule source de connaissance par modèle : libellé, prod
 - `ensemble.ts` : quantiles (méthode 7), agrégation journalière par membre (max, min, cumul) puis quantiles et probabilités de dépassement (1 mm, 10 mm) ; une journée de membre trop lacunaire est écartée, jamais complétée par des zéros.
 - `nowcast.ts` : `summarizeNowcast(times, values, now)` : sec, début de pluie dans N min, pluie en cours et fin prévue. Un trou interrompt l'analyse : on ne suppose jamais qu'une valeur absente est sèche.
 - `dailyBlend.ts` : un modèle par jour, choisi par le même score (échéance du midi) parmi ceux qui couvrent la journée entière ; champs quotidiens absents complétés et nommés (`filledFrom`).
+
+### 3.12 `whenPicks.ts`
+
+« Quand ? » (I6). `whenWindow({ nowIndex, lastIndex, horizonHours? })` donne les index que l'on peut demander : de l'heure qui suit l'heure courante à 72 h plus tard, sans dépasser la dernière heure couverte par la cascade (`lastCoveredIndex(points)`) ; `null` sans heure courante ou sans heure future. `whenPicks({ timeline, nowIndex, lastIndex, horizonHours? })` en tire les pastilles, 8 h, 14 h et 20 h de chaque jour de la fenêtre, dans l'ordre du temps, chacune avec son index et son décalage en jours civils (`calendarDaysBetween`). Le calcul porte sur les heures murales de la chronologie de Paris : une heure répétée par le changement d'heure d'automne n'est proposée qu'une fois, une heure que le printemps supprime n'est pas inventée. Aucune valeur météo n'entre ici : la réponse est composée par `briefingAt` (voir plus haut) côté `ui/`.
 
 ## 4. Couche données
 
