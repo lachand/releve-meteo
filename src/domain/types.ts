@@ -115,12 +115,26 @@ export interface Preferences {
   readonly alerts: readonly AlertRule[];
 }
 
+/**
+ * Les heures de la journee qui comptent pour une regle, en heure murale du lieu : de `fromHour`
+ * (comprise) a `toHour` (exclue), chacune de 0 a 23. `fromHour` plus grand que `toHour` : la plage
+ * passe minuit (22 a 7 : de 22 h a 7 h) ; `toHour` a 0 : jusqu'a minuit.
+ */
+export interface AlertHours {
+  readonly fromHour: number;
+  readonly toHour: number;
+}
+
 interface AlertRuleBase {
   readonly id: string;
   readonly placeId: string;
   readonly comparator: 'lt' | 'gt';
   readonly threshold: number;
   readonly enabled: boolean;
+  /** Absent : toutes les heures comptent (regles enregistrees avant l'existence du champ). */
+  readonly hours?: AlertHours;
+  /** Instant UTC (epoch ms) jusqu'auquel la regle est en pause ; absent ou passe : elle reprend. */
+  readonly pausedUntilUtcMs?: number;
 }
 
 /**

@@ -15,7 +15,7 @@ import type { JournalsByPlace } from './journalStore';
 import { isKnownModelId, readAllModelChoices, writeAllModelChoices } from './modelChoice';
 import {
   defaultPreferences,
-  isAlertRule,
+  readAlertRules,
   readPreferences,
   validPeakKwp,
   writePreferences,
@@ -194,7 +194,7 @@ export function parseBackup(
   }
 
   const rawAlerts: unknown[] = Array.isArray(prefs.alerts) ? prefs.alerts : [];
-  const alerts: AlertRule[] = rawAlerts.filter(isAlertRule);
+  const alerts: AlertRule[] = readAlertRules(rawAlerts);
   dropped += rawAlerts.length - alerts.length;
 
   const units = record(prefs.units);

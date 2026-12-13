@@ -265,9 +265,11 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
               placeName={vm.place.alias ?? vm.place.name}
               rules={vm.alertRules}
               windUnit={vm.windUnit}
+              now={vm.now}
               onAdd={vm.addAlert}
               onToggle={vm.toggleAlert}
               onRemove={vm.removeAlert}
+              onPause={vm.pauseAlert}
             />
           </Collapsible>
         </>

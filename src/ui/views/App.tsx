@@ -460,6 +460,7 @@ export function App() {
       addAlert: preferences.addAlert,
       toggleAlert: preferences.toggleAlert,
       removeAlert: preferences.removeAlert,
+      pauseAlert: preferences.pauseAlert,
     };
   }, [
     terrain,
@@ -491,6 +492,7 @@ export function App() {
     preferences.addAlert,
     preferences.toggleAlert,
     preferences.removeAlert,
+    preferences.pauseAlert,
   ]);
 
   // Ce que la prevision a change depuis hier : gardee sur l'appareil, jamais envoyee.

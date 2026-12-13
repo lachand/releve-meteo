@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addLocalDays,
   calendarDaysBetween,
   hasDstTransition,
   hoursBetween,
@@ -125,5 +126,28 @@ describe('calendarDaysBetween', () => {
     expect(() => calendarDaysBetween('2026-09-28T14:00', 'demain')).toThrow(
       "Format d'instant local invalide",
     );
+  });
+});
+
+describe('addLocalDays', () => {
+  it('avance de jours civils, heure et minute conservees', () => {
+    expect(addLocalDays('2026-12-13T12:34', 1)).toBe('2026-12-14T12:34');
+    expect(addLocalDays('2026-12-13T00:00', 7)).toBe('2026-12-20T00:00');
+    expect(addLocalDays('2026-12-13T23:59', 0)).toBe('2026-12-13T23:59');
+  });
+
+  it('passe les fins de mois, d annee et le 29 fevrier', () => {
+    expect(addLocalDays('2026-12-31T08:00', 1)).toBe('2027-01-01T08:00');
+    expect(addLocalDays('2027-02-28T08:00', 1)).toBe('2027-03-01T08:00');
+    expect(addLocalDays('2028-02-28T08:00', 1)).toBe('2028-02-29T08:00');
+  });
+
+  it('compte des jours civils, pas 24 heures : un changement d heure ne decale rien', () => {
+    expect(addLocalDays('2026-10-24T07:00', 1)).toBe('2026-10-25T07:00');
+    expect(addLocalDays('2027-03-27T07:00', 1)).toBe('2027-03-28T07:00');
+  });
+
+  it('refuse un instant mal forme', () => {
+    expect(() => addLocalDays('demain', 1)).toThrow("Format d'instant local invalide");
   });
 });

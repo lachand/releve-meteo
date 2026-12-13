@@ -133,4 +133,33 @@ describe('usePreferences', () => {
     act(() => result.current.setPeakKwp(-1));
     expect(result.current.preferences.solar).toEqual({ peakKwp: null });
   });
+
+  it('met une alerte en pause, la persiste, puis la reprend', () => {
+    const { result } = renderHook(() => usePreferences());
+    act(() =>
+      result.current.addAlert({
+        placeId: virieu.id,
+        variable: 'temperature',
+        comparator: 'lt',
+        threshold: 2,
+        enabled: true,
+        hours: { fromHour: 22, toHour: 7 },
+      }),
+    );
+    const rule = result.current.preferences.alerts[0];
+    expect(rule?.hours).toEqual({ fromHour: 22, toHour: 7 });
+    const id = rule?.id ?? '';
+    const until = Date.parse('2026-12-14T06:00:00Z');
+
+    act(() => result.current.pauseAlert(id, until));
+    expect(result.current.preferences.alerts[0]?.pausedUntilUtcMs).toBe(until);
+    const stored = JSON.parse(localStorage.getItem('meteo-fr:prefs') ?? '{}') as {
+      alerts: { pausedUntilUtcMs?: number }[];
+    };
+    expect(stored.alerts[0]?.pausedUntilUtcMs).toBe(until);
+
+    act(() => result.current.pauseAlert(id, null));
+    expect(result.current.preferences.alerts[0]).not.toHaveProperty('pausedUntilUtcMs');
+    expect(result.current.preferences.alerts[0]?.hours).toEqual({ fromHour: 22, toHour: 7 });
+  });
 });

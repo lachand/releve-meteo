@@ -9,6 +9,7 @@ import {
   readPreferences,
   removeAlert,
   resetMemoryPreferencesForTests,
+  setAlertPause,
   setAlias,
   setApiKey,
   setPeakKwp,
@@ -251,6 +252,113 @@ describe('alertes', () => {
     const { alerts: _omitted, ...withoutAlerts } = defaultPreferences();
     localStorage.setItem('meteo-fr:prefs', JSON.stringify(withoutAlerts));
     expect(readPreferences().alerts).toEqual([]);
+  });
+
+  describe('plage d heures et pause', () => {
+    const scheduled: AlertRule = {
+      ...frost,
+      id: 'nuit',
+      hours: { fromHour: 22, toHour: 7 },
+      pausedUntilUtcMs: Date.parse('2026-12-14T06:00:00Z'),
+    };
+
+    function readBack(alerts: unknown[]): readonly AlertRule[] {
+      localStorage.setItem('meteo-fr:prefs', JSON.stringify({ ...defaultPreferences(), alerts }));
+      return readPreferences().alerts;
+    }
+
+    it('relit une plage et une pause valides, telles quelles', () => {
+      expect(readBack([scheduled])).toEqual([scheduled]);
+    });
+
+    it('garde la regle d avant ces champs, sans rien lui ajouter', () => {
+      const [rule] = readBack([frost]);
+      expect(rule).toEqual(frost);
+      expect(rule).not.toHaveProperty('hours');
+      expect(rule).not.toHaveProperty('pausedUntilUtcMs');
+    });
+
+    it('retire une plage illisible mais garde la regle, et sa pause', () => {
+      const equal = { ...scheduled, id: 'egales', hours: { fromHour: 7, toHour: 7 } };
+      const outOfRange = { ...scheduled, id: 'hors', hours: { fromHour: 7, toHour: 24 } };
+      const text = { ...scheduled, id: 'texte', hours: '7-22' };
+      const fractional = { ...scheduled, id: 'frac', hours: { fromHour: 7.5, toHour: 22 } };
+      const read = readBack([equal, outOfRange, text, fractional]);
+      expect(read.map((rule) => rule.id)).toEqual(['egales', 'hors', 'texte', 'frac']);
+      for (const rule of read) {
+        expect(rule).not.toHaveProperty('hours');
+        expect(rule.pausedUntilUtcMs).toBe(scheduled.pausedUntilUtcMs);
+      }
+    });
+
+    it('retire une pause illisible mais garde la regle, et sa plage', () => {
+      const asText = { ...scheduled, id: 'texte', pausedUntilUtcMs: 'demain' };
+      // JSON ne sait pas ecrire NaN ni l'infini : ils reviennent en null.
+      const infinite = { ...scheduled, id: 'infinie', pausedUntilUtcMs: Number.POSITIVE_INFINITY };
+      const read = readBack([asText, infinite]);
+      expect(read.map((rule) => rule.id)).toEqual(['texte', 'infinie']);
+      for (const rule of read) {
+        expect(rule).not.toHaveProperty('pausedUntilUtcMs');
+        expect(rule.hours).toEqual(scheduled.hours);
+      }
+    });
+
+    it('retire les deux champs quand ils sont illisibles, ou garde l un sans l autre', () => {
+      const bothBad = { ...frost, id: 'deux', hours: 'tout', pausedUntilUtcMs: 'jamais' };
+      const onlyBadPause = { ...frost, id: 'pause', pausedUntilUtcMs: null };
+      const onlyBadHours = {
+        ...frost,
+        id: 'plage',
+        hours: { fromHour: -1, toHour: 3 },
+        pausedUntilUtcMs: scheduled.pausedUntilUtcMs,
+      };
+      const [two, pause, hours] = readBack([bothBad, onlyBadPause, onlyBadHours]);
+      expect(two).toEqual({ ...frost, id: 'deux' });
+      expect(pause).toEqual({ ...frost, id: 'pause' });
+      expect(hours).toEqual({
+        ...frost,
+        id: 'plage',
+        pausedUntilUtcMs: scheduled.pausedUntilUtcMs,
+      });
+    });
+  });
+});
+
+describe('setAlertPause', () => {
+  const rule: AlertRule = {
+    id: 'gel',
+    placeId: virieu.id,
+    variable: 'temperature',
+    comparator: 'lt',
+    threshold: 2,
+    enabled: true,
+    hours: { fromHour: 22, toHour: 7 },
+  };
+  const other: AlertRule = { ...rule, id: 'autre', hours: undefined };
+  const until = Date.parse('2026-12-14T06:00:00Z');
+
+  it('met la regle visee en pause, sans toucher ni aux autres ni a ses autres champs', () => {
+    const base = addAlert(addAlert(defaultPreferences(), rule), other);
+    const paused = setAlertPause(base, 'gel', until);
+    expect(paused.alerts[0]).toEqual({ ...rule, pausedUntilUtcMs: until });
+    expect(paused.alerts[1]).toEqual(other);
+  });
+
+  it('la reprend : le champ disparait, la regle redevient celle d avant', () => {
+    const paused = setAlertPause(addAlert(defaultPreferences(), rule), 'gel', until);
+    const resumed = setAlertPause(paused, 'gel', null);
+    expect(resumed.alerts[0]).toEqual(rule);
+    expect(resumed.alerts[0]).not.toHaveProperty('pausedUntilUtcMs');
+  });
+
+  it('ne change rien pour une regle inconnue', () => {
+    const base = addAlert(defaultPreferences(), rule);
+    expect(setAlertPause(base, 'inconnue', until).alerts).toEqual(base.alerts);
+  });
+
+  it('survit a une ecriture suivie d une relecture', () => {
+    writePreferences(setAlertPause(addAlert(defaultPreferences(), rule), 'gel', until));
+    expect(readPreferences().alerts[0]).toEqual({ ...rule, pausedUntilUtcMs: until });
   });
 });
 

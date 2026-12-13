@@ -81,9 +81,13 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   si vous saisissez la puissance crête (une estimation, sans orientation ni
   masques), feuille de registre imprimable. Pas de verdicts d'usage (vélo,
   linge...) : trop subjectifs.
-- **Alertes personnelles** : un seuil par lieu (gel, chaleur, pluie,
-  rafales), vérifié à chaque ouverture sur 72 h, avec le modèle qui le
-  franchit.
+- **Alertes personnelles** : des seuils par lieu (gel, chaleur, pluie,
+  rafales), vérifiés à chaque ouverture sur 72 h, avec le modèle qui les
+  franchit. Chaque règle peut ne compter que certaines heures de
+  prévision (de 22 h à 7 h par exemple) et se mettre en pause (24 heures,
+  jusqu'à demain 7 h, une semaine) ; la pause reprend d'elle-même et dit
+  jusqu'à quand. La page, la veille en arrière-plan et les notifications
+  d'Android jugent la plage et la pause par la même fonction.
 - **Veille en arrière-plan**, sans serveur : là où le navigateur le permet
   (Chrome ou Edge, application installée), le service worker recharge de
   temps en temps la prévision des favoris et des lieux à alertes, avec la

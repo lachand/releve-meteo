@@ -122,4 +122,6 @@ export interface ForecastViewModel {
   readonly addAlert: (rule: NewAlertRule) => void;
   readonly toggleAlert: (id: string) => void;
   readonly removeAlert: (id: string) => void;
+  /** Met une regle en pause jusqu'a cet instant (epoch ms), ou la reprend (null). */
+  readonly pauseAlert: (id: string, untilUtcMs: number | null) => void;
 }

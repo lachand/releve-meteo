@@ -171,6 +171,42 @@ describe('parseBackup', () => {
     expect(watch).toEqual({ digest: false, notify: DEFAULT_NOTIFY });
   });
 
+  it('garde la plage d heures et la pause d une alerte, et ne retire que ce qui est illisible', () => {
+    const scheduled: AlertRule = {
+      ...FROST,
+      id: 'nuit',
+      hours: { fromHour: 22, toHour: 7 },
+      pausedUntilUtcMs: Date.parse('2026-12-14T06:00:00Z'),
+    };
+    const parse = (alerts: unknown[]) => {
+      const parsed = parseBackup(
+        JSON.stringify({ app: BACKUP_APP, version: 1, preferences: { alerts } }),
+      );
+      if (!parsed.ok) {
+        throw new Error('sauvegarde illisible');
+      }
+      return parsed.backup;
+    };
+
+    // Une sauvegarde d'avant ces champs se relit comme avant.
+    expect(parse([FROST]).preferences.alerts).toEqual([FROST]);
+    expect(parse([scheduled]).preferences.alerts).toEqual([scheduled]);
+
+    // Une plage ou une pause illisible est retiree ; la regle reste, et ne compte pas comme perdue.
+    const damaged = parse([
+      { ...scheduled, id: 'plage', hours: { fromHour: 5, toHour: 5 } },
+      { ...scheduled, id: 'pause', pausedUntilUtcMs: 'demain' },
+    ]);
+    const [noHours, noPause] = damaged.preferences.alerts;
+    expect(noHours).toEqual({
+      ...FROST,
+      id: 'plage',
+      pausedUntilUtcMs: scheduled.pausedUntilUtcMs,
+    });
+    expect(noPause).toEqual({ ...FROST, id: 'pause', hours: scheduled.hours });
+    expect(damaged.dropped).toBe(0);
+  });
+
   it('tolere un fichier sans reglages', () => {
     const parsed = parseBackup(JSON.stringify({ app: BACKUP_APP, version: 1 }));
     expect(parsed.ok && parsed.backup.preferences.favourites).toEqual([]);

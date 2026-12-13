@@ -1,3 +1,4 @@
+import { hoursInclude, isLive } from './alertSchedule';
 import { ALERT_HORIZON_HOURS, isWeatherRule } from './alerts';
 import { leadHoursFrom } from './time';
 import type { EnsembleHourly } from './ensemble';
@@ -104,11 +105,13 @@ export function evaluateProbabilityAlerts(input: {
   });
   return input.rules
     .filter(isProbabilityRule)
-    .filter((rule) => rule.enabled && rule.placeId === input.placeId)
+    .filter((rule) => isLive(rule, input.now) && rule.placeId === input.placeId)
     .flatMap((rule): ProbabilityHit[] => {
       const members = membersOf(ensemble, rule.variable);
       const wanted = rule.probability;
-      const hours = upcoming.flatMap(
+      // Une regle a plage horaire ne compte que ses heures, pour la part comme pour le « au moins une fois ».
+      const inHours = upcoming.filter(({ time }) => hoursInclude(rule, time));
+      const hours = inHours.flatMap(
         ({ time, index }): (ProbabilityCrossing & { atLeast: boolean })[] => {
           const { crossing, known } = countAt(
             members.map((member) => member[index] ?? null),
@@ -128,7 +131,7 @@ export function evaluateProbabilityAlerts(input: {
       const peak = reached.reduce((best, hour) => (hour.share > best.share ? hour : best), first);
       const memberCount = members.filter((member) => member.some((v) => v !== null)).length;
       const crossingMembers = members.filter((member) =>
-        upcoming.some(({ index }) => {
+        inHours.some(({ index }) => {
           const value = member[index] ?? null;
           return value !== null && crosses(value, rule);
         }),

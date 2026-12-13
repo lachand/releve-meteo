@@ -1,11 +1,15 @@
 import type { AirHit } from '../domain/airAlerts';
+import { isValidHours } from '../domain/alertSchedule';
+import type { PauseChoice } from '../domain/alertSchedule';
 import type { AlertHit } from '../domain/alerts';
 import { ALERT_HORIZON_HOURS } from '../domain/alerts';
 import type { ProbabilityHit } from '../domain/probabilityAlerts';
 import type { SpreadHit } from '../domain/spreadAlerts';
+import { localIsoFromUtc } from '../domain/time';
 import type {
   AirAlertRule,
   AirVariable,
+  AlertHours,
   AlertRule,
   Preferences,
   WeatherVariable,
@@ -106,8 +110,39 @@ function percent(points: number): string {
   return `${Math.round(points)}\u00a0%`;
 }
 
-/** « Rafales au-dessus de 60 km/h », ou « Modèles en désaccord de plus de 3 °C sur la température ». */
+/** « de 22 h à 7 h », « de minuit à 7 h » : les heures de prevision qui comptent pour une regle. */
+/** « minuit », « 7 h » : une heure entiere, comme on la dit. */
+export function hourName(hour: number): string {
+  return hour === 0 ? 'minuit' : `${hour}\u00a0h`;
+}
+
+export function hoursPhrase(hours: AlertHours): string {
+  return `de ${hourName(hours.fromHour)} à ${hourName(hours.toHour)}`;
+}
+
+/** « En pause jusqu'à jeudi 07h » : la fin de la pause, à l'heure du lieu. */
+export function pauseSentence(untilUtcMs: number): string {
+  return `En pause jusqu’à ${formatDayHour(localIsoFromUtc(untilUtcMs))}`;
+}
+
+/** Les trois durees de pause proposees, dans l'ordre du menu. */
+export const PAUSE_CHOICE_LABELS: Readonly<Record<PauseChoice, string>> = {
+  day: '24 heures',
+  tomorrow: 'Jusqu’à demain matin',
+  week: 'Une semaine',
+};
+
+/**
+ * « Rafales au-dessus de 60 km/h », ou « Modèles en désaccord de plus de 3 °C sur la température »,
+ * suivie de la plage d'heures quand la regle en a une : « …, de 22 h à 7 h ».
+ */
 export function ruleSentence(rule: AlertRule, windUnit: WindUnit): string {
+  const base = baseRuleSentence(rule, windUnit);
+  // Deux bornes egales ne limitent rien (l'evaluation compte alors toutes les heures) : rien a dire.
+  return isValidHours(rule.hours) ? `${base}, ${hoursPhrase(rule.hours)}` : base;
+}
+
+function baseRuleSentence(rule: AlertRule, windUnit: WindUnit): string {
   if (rule.kind === 'air') {
     return airRuleSentence(rule);
   }

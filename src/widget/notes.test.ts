@@ -165,6 +165,37 @@ describe('widgetNotes', () => {
     expect(notes.length).toBeLessThanOrEqual(WIDGET_NOTES_MAX);
   });
 
+  it('ne note pas une alerte en pause ni hors de sa plage, comme la page et la veille', async () => {
+    const always = {
+      id: 'toujours',
+      placeId: LYON.place.id,
+      variable: 'temperature' as const,
+      comparator: 'gt' as const,
+      threshold: -50,
+      enabled: true,
+    };
+    const alertKinds = async (rule: object) => {
+      const entry: WatchEntry = { ...LYON, rules: [{ ...always, ...rule }] };
+      const notes = widgetNotes({
+        entry,
+        forecast: await forecastOf(entry),
+        now: NOW,
+        windUnit: 'kmh',
+        vigilance: [],
+      });
+      return notes.filter((note) => note.kind === 'alert');
+    };
+    expect(await alertKinds({})).toHaveLength(1);
+    // En pause jusqu'apres maintenant : rien. Pause finie a l'instant meme : l'alerte revient.
+    expect(await alertKinds({ pausedUntilUtcMs: NOW.getTime() + 1 })).toEqual([]);
+    expect(await alertKinds({ pausedUntilUtcMs: NOW.getTime() })).toHaveLength(1);
+    // Une plage dit la regle dans la note, et l'exclut quand aucune heure de l'horizon n'en fait partie.
+    const [windowed] = await alertKinds({ hours: { fromHour: 6, toHour: 23 } });
+    expect(windowed?.short).toBe(
+      'Alerte : température au-dessus de -50\u00a0°C, de 6\u00a0h à 23\u00a0h',
+    );
+  });
+
   it('ne retient que l orange et le rouge, et seulement avec un departement connu', async () => {
     const forecast = await forecastOf(LYON);
     const yellow: VigilanceWarning = { ...ORANGE_STORMS, level: 2 };

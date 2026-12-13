@@ -239,3 +239,34 @@ describe('evaluateProbabilityAlerts', () => {
     ).toEqual([]);
   });
 });
+
+describe('evaluateProbabilityAlerts, pause et plage horaire', () => {
+  const evaluate = (r: WeatherAlertRule) =>
+    evaluateProbabilityAlerts({
+      rules: [r],
+      placeId: TEST_PLACE.id,
+      ensemble: ensemble(FROST_AT_HOUR_2),
+      now: NOW,
+    });
+
+  it('ne dit rien d’une règle en pause', () => {
+    expect(evaluate(rule({ pausedUntilUtcMs: NOW.getTime() + 1 }))).toEqual([]);
+    expect(evaluate(rule({ pausedUntilUtcMs: NOW.getTime() }))).toHaveLength(1);
+  });
+
+  it('ne compte que les heures de la plage', () => {
+    // Le gel est à 17 h (heure d'index 2) : la plage 7 h à 12 h ne le voit pas.
+    expect(evaluate(rule({ hours: { fromHour: 7, toHour: 12 } }))).toEqual([]);
+    // La plage 16 h à 18 h le voit.
+    const [hit] = evaluate(rule({ hours: { fromHour: 16, toHour: 18 } }));
+    expect(hit?.first.time).toBe('2026-09-28T17:00');
+  });
+
+  it('« au moins une fois » se mesure sur les heures de la plage seulement', () => {
+    // Sans plage, quatre membres sur dix descendent sous 0 °C au moins une fois ; hors de leur heure,
+    // aucun.
+    const [all] = evaluate(rule());
+    expect(all?.anyTime).toBeCloseTo(0.4);
+    expect(evaluate(rule({ hours: { fromHour: 15, toHour: 17 } }))).toEqual([]);
+  });
+});

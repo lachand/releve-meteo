@@ -487,6 +487,35 @@ Un feuillet de l'onglet Modèles, entre « Votre choix » et « Comparaison » :
 - **Aucune cause météorologique** : pas de « parce que », de « à cause de », de « en raison de ». Le feuillet donne où, de combien, qui, la maille et l'erreur passée ; il laisse conclure et le dit (« Un écart ne dit pas lequel des modèles a raison »).
 - **Le vent** suit l'unité choisie (km/h ou nœuds), valeurs, écart et erreur passée convertis ensemble ; c'est le vent moyen, pas les rafales.
 
+### 6.9 Alertes : plage d'heures et pause (J3)
+
+Dans « Me signaler, pour ce lieu » (onglet Aujourd'hui). Deux gestes de plus par règle : les heures qui comptent, et une pause.
+
+```
+┌────────────────────────────────────────────────────────────────────────────┐
+│ ALERTES PERSONNELLES · Me signaler, pour ce lieu                           │
+│ ☑ Température sous 2 °C, de 22 h à 7 h                      [ SUPPRIMER ]  │
+│   En pause jusqu'à mardi 07h   [ Reprendre ]                               │
+│ ──────────────────────────────────────────────────────────────────────────  │
+│ ☑ Rafales au-dessus de 60 km/h                              [ SUPPRIMER ]  │
+│   ▸ Mettre en pause                                                        │
+│     [ 24 heures ] [ Jusqu'à demain matin ] [ Une semaine ]  (ouvert)       │
+│ ──────────────────────────────────────────────────────────────────────────  │
+│ Type  Grandeur  Sens  Seuil  Heures concernées ▾          [ AJOUTER ]       │
+│                       Toute la journée | Journée (de 7 h à 22 h)            │
+│                       Nuit (de 22 h à 7 h) | Autres heures                  │
+│                       Autres heures : Heure de début ▾  Heure de fin ▾      │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **La plage dit quelles heures de prévision comptent**, pas à quelle heure on est prévenu. Une règle « sous 2 °C, de 22 h à 7 h » ignore le froid de 15 h. La note de l'éditeur le dit. Les bornes sont des heures murales du lieu : de `fromHour` (comprise) à `toHour` (exclue) ; `fromHour` plus grand que `toHour` passe minuit (22 h à 7 h) ; `toHour` à 0 se dit « minuit » et va jusqu'à minuit (de 18 h à minuit).
+- **La plage entre dans la phrase de la règle** (« Température sous 2 °C, de 22 h à 7 h »), donc partout où la règle est nommée : bandeau d'alerte, liste, noms accessibles, titre des notifications, notes du widget. Une règle sans plage garde sa phrase d'avant, mot pour mot.
+- **« Autres heures » refuse deux heures identiques** : la liste de fin porte `aria-invalid`, la phrase « Choisissez deux heures différentes. » la décrit (`aria-describedby`) et « Ajouter » est inactif.
+- **La pause est repliée** sous « Mettre en pause » (un `details` : clavier natif, cible de 44 px), avec trois durées dans un groupe nommé par la règle : 24 heures, jusqu'à demain matin (7 h à Paris, le jour suivant même passé minuit), une semaine. Une règle en pause montre à la place « En pause jusqu'à lundi 15h » et « Reprendre » : l'instant de reprise est dit, jamais « quelques heures ». Une règle désactivée ne propose pas de pause (elle est déjà muette) mais montre une pause en cours.
+- **Le focus suit le geste** : le bouton activé disparaît avec le changement d'état, donc « Reprendre » prend le focus après une pause et « Mettre en pause » après une reprise. Aucun état n'est posé dans un effet : le focus est demandé au clic et honoré au rendu qui suit.
+- **Une pause finie reprend d'elle-même** à l'instant dit (la pause d'une règle est « jusqu'à », pas « tant qu'on ne l'a pas levée »). Le champ reste dans le stockage jusqu'à la prochaine pause ou la reprise, et ne fait plus rien.
+- **Une seule décision** : la page à l'ouverture, la veille en arrière-plan et les notifications d'Android jugent la plage et la pause par `domain/alertSchedule.ts`. Aucune des trois ne refait le calcul.
+
 ## 7. Rédaction de l'interface
 
 - Nommer les choses par ce que l'utilisateur reconnaît. « Relevé du 17/08 à 14h », pas « cache hit, TTL expired ».

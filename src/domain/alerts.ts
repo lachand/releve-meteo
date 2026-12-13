@@ -1,3 +1,4 @@
+import { hoursInclude, isLive } from './alertSchedule';
 import { leadHoursFrom } from './time';
 import type {
   AlertRule,
@@ -65,9 +66,10 @@ function crosses(value: number, rule: WeatherAlertRule): boolean {
 }
 
 /**
- * Regles de valeur actives de ce lieu franchies dans l'horizon, dans l'ordre
- * des regles (les regles d'ecart entre modeles sont dans spreadAlerts.ts).
- * Une valeur absente ne declenche jamais rien.
+ * Regles de valeur actives de ce lieu (activees, hors pause) franchies dans
+ * l'horizon, dans l'ordre des regles (les regles d'ecart entre modeles sont dans
+ * spreadAlerts.ts). Une regle a plage horaire ne compte que ses heures. Une
+ * valeur absente ne declenche jamais rien.
  */
 export function evaluateAlerts(input: {
   readonly rules: readonly AlertRule[];
@@ -81,10 +83,15 @@ export function evaluateAlerts(input: {
   });
   return input.rules
     .filter(isWeatherRule)
-    .filter((rule) => rule.enabled && rule.placeId === input.placeId && isValueRule(rule))
+    .filter(
+      (rule) => isLive(rule, input.now) && rule.placeId === input.placeId && isValueRule(rule),
+    )
     .flatMap((rule): AlertHit[] => {
       const field = FIELD[rule.variable];
       const crossings = upcoming.flatMap((point): AlertCrossing[] => {
+        if (!hoursInclude(rule, point.time)) {
+          return [];
+        }
         const value = point[field].value;
         // Le modele nomme est celui qui a fourni la valeur, complement compris.
         const model = point.filledFrom?.[field] ?? point.model;

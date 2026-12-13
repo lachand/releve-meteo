@@ -1,3 +1,4 @@
+import { isValidHours } from '../../domain/alertSchedule';
 import type { AlertRule, Place, Preferences } from '../../domain/types';
 
 const STORAGE_KEY = 'meteo-fr:prefs';
@@ -60,6 +61,33 @@ export function isAlertRule(value: unknown): value is AlertRule {
   );
 }
 
+/**
+ * Une regle lisible, ses champs facultatifs nettoyes : une plage ou une pause mal formee est
+ * retiree, jamais gardee (une plage illisible ferait taire la regle, une pause illisible aussi) ;
+ * la regle, elle, reste. Une regle d'avant ces champs passe telle quelle.
+ */
+function cleanedRule(rule: AlertRule): AlertRule {
+  const raw = rule as { hours?: unknown; pausedUntilUtcMs?: unknown };
+  const hoursOk = raw.hours === undefined || isValidHours(raw.hours);
+  const pauseOk =
+    raw.pausedUntilUtcMs === undefined ||
+    (typeof raw.pausedUntilUtcMs === 'number' && Number.isFinite(raw.pausedUntilUtcMs));
+  if (hoursOk && pauseOk) {
+    return rule;
+  }
+  const { hours, pausedUntilUtcMs, ...rest } = rule;
+  return {
+    ...rest,
+    ...(hoursOk && hours !== undefined ? { hours } : {}),
+    ...(pauseOk && pausedUntilUtcMs !== undefined ? { pausedUntilUtcMs } : {}),
+  };
+}
+
+/** Les regles lisibles d'une liste lue du stockage ou d'une sauvegarde, champs facultatifs nettoyes. */
+export function readAlertRules(values: readonly unknown[]): AlertRule[] {
+  return values.filter(isAlertRule).map(cleanedRule);
+}
+
 /** Puissance crete maximale acceptee, kWc : au-dela, c'est une faute de frappe. */
 export const PEAK_KWP_MAX = 100;
 
@@ -79,7 +107,7 @@ function normalize(preferences: Preferences): Preferences {
     ...preferences,
     // Un enregistrement d'avant la lecture rapide n'a pas de `display` : lecture complete.
     display: { quick: (preferences as { display?: { quick?: unknown } }).display?.quick === true },
-    alerts: Array.isArray(alerts) ? alerts.filter(isAlertRule) : [],
+    alerts: Array.isArray(alerts) ? readAlertRules(alerts) : [],
     solar: { peakKwp: validPeakKwp(solar?.peakKwp) },
   };
 }
@@ -205,6 +233,30 @@ export function toggleAlert(preferences: Preferences, id: string): Preferences {
   return setAlerts(
     preferences,
     preferences.alerts.map((rule) => (rule.id === id ? { ...rule, enabled: !rule.enabled } : rule)),
+  );
+}
+
+/**
+ * Met une regle en pause jusqu'a cet instant (epoch ms), ou la reprend (null). Une regle inconnue ne
+ * change rien. Reprendre retire le champ : une regle sans pause est la meme qu'avant les pauses.
+ */
+export function setAlertPause(
+  preferences: Preferences,
+  id: string,
+  untilUtcMs: number | null,
+): Preferences {
+  return setAlerts(
+    preferences,
+    preferences.alerts.map((rule) => {
+      if (rule.id !== id) {
+        return rule;
+      }
+      if (untilUtcMs === null) {
+        const { pausedUntilUtcMs: _paused, ...rest } = rule;
+        return rest;
+      }
+      return { ...rule, pausedUntilUtcMs: untilUtcMs };
+    }),
   );
 }
 
