@@ -49,8 +49,11 @@ jobs:
         if: always()
         run: |
           if [ -f observations-out/latest.json ]; then
+            newest="$(jq '[.stations[].obsTime] | max' observations-out/latest.json)"
+            generated="$(jq '.generatedAt' observations-out/latest.json)"
             {
               echo "Fichier construit : $(wc -c < observations-out/latest.json) octets, $(jq '.stations | length' observations-out/latest.json) aérodromes."
+              echo "Bulletin le plus récent : $(date -u -d "@$newest" +%H:%M) UTC, soit $(( (generated - newest) / 60 )) min avant la construction du fichier."
               if [ "$GITHUB_REF" != "refs/heads/${{ github.event.repository.default_branch }}" ]; then
                 echo "Essai à blanc : seule la branche par défaut publie."
               fi
