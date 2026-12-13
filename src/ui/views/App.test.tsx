@@ -283,6 +283,31 @@ describe('App', { timeout: 30000 }, () => {
     expect(within(when).getByRole('slider')).toHaveAttribute('max', '72');
   });
 
+  it('propose de noter ce que l’on voit dehors, garde ce que les modèles prévoyaient, et se laisse annuler', async () => {
+    server.use(...liveHandlers({ failVerification: true }));
+    await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+
+    const bar = screen
+      .getByRole('heading', { name: 'Qu’y a-t-il dehors ?' })
+      .closest('section') as HTMLElement;
+    const group = within(bar).getByRole('group', { name: 'Ce que vous voyez dehors' });
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Il pleut', 'Sec', 'Brouillard', 'Neige']);
+    await userEvent.click(within(group).getByRole('button', { name: 'Il pleut' }));
+    // La confirmation dit ce que chaque modele prevoyait pour l'heure, nomme.
+    const status = within(bar).getByRole('status');
+    expect(status).toHaveTextContent(/^Noté\s: il pleut\./);
+    expect(status).toHaveTextContent(/AROME\s: /);
+    // Le geste est garde sur l'appareil ; « Annuler » le retire.
+    expect(JSON.parse(localStorage.getItem('meteo-fr:quick-observations') ?? '[]')).toHaveLength(1);
+    await userEvent.click(within(bar).getByRole('button', { name: 'Annuler' }));
+    expect(JSON.parse(localStorage.getItem('meteo-fr:quick-observations') ?? '[]')).toHaveLength(0);
+  });
+
   it("affiche un etat d'erreur avec une action de reprise quand la prevision echoue", async () => {
     server.use(...liveHandlers({ failForecast: true }));
     await openLyon();

@@ -38,6 +38,13 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   La réponse est la phrase du bulletin pour cette heure, avec le modèle
   retenu à ce moment-là ; quand il change, la bascule est dite avec sa
   raison, et sans couverture il n'y a pas de valeur.
+- **Juger les modèles chez vous.** « Qu'y a-t-il dehors ? », sous
+  « Maintenant » : un geste (il pleut, sec, brouillard, neige) fige ce que
+  chaque modèle prévoyait pour l'heure, et le dit tout de suite. Dans
+  Fiabilité, « Vos observations rapides face aux modèles » compte combien de
+  fois chacun avait raison, sans rien conclure avant 8 observations ; une
+  valeur absente est « non noté », jamais « sec ». Gardé sur l'appareil et
+  dans la sauvegarde.
 - **Cartographie** : radar observé sur les deux dernières heures, carte
   de prévision sur 48 h (pluie et température du modèle retenu, une case
   tous les 12,5 km sur 100 km autour du lieu, valeurs écrites dans les

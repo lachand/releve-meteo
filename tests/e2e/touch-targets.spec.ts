@@ -61,9 +61,9 @@ test('a 380 px, le coup d’œil et le sommaire de Fiabilité ont des cibles d�
     timeout: 15000,
   });
   const nav = page.getByRole('navigation', { name: 'Sections de la fiabilité' });
-  // Le sommaire ouvert montre ses dix boutons ; fermé, il n'a que son titre.
+  // Le sommaire ouvert montre ses onze boutons ; fermé, il n'a que son titre.
   await nav.getByText('Aller à une section').click();
-  await expect(nav.getByRole('button')).toHaveCount(10);
+  await expect(nav.getByRole('button')).toHaveCount(11);
 
   const tooSmall = [...(await tooSmallIn(glance)), ...(await tooSmallIn(nav))];
   expect(tooSmall, `cibles trop petites : ${tooSmall.join(' ; ')}`).toEqual([]);
@@ -89,6 +89,30 @@ test('a 380 px, les pastilles et le curseur de « Quand ? » ont des cibles d’
   const chips = sheet.getByRole('group', { name: 'Heures proposées' }).getByRole('button');
   expect(await chips.count()).toBeGreaterThanOrEqual(4);
   await expect(sheet.getByRole('slider')).toHaveCount(1);
+
+  const tooSmall = await tooSmallIn(sheet);
+  expect(tooSmall, `cibles trop petites : ${tooSmall.join(' ; ')}`).toEqual([]);
+});
+
+test('a 380 px, les gestes d’observation rapide et « Annuler » ont des cibles d’au moins 44 px', async ({
+  page,
+}) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 0) > 500,
+    'Cibles tactiles : verifiees sur le profil mobile seulement',
+  );
+  await stubApis(page);
+  await openLyon(page);
+  const sheet = page
+    .getByRole('heading', { name: 'Qu’y a-t-il dehors ?' })
+    .locator('xpath=ancestor::section');
+  await expect(sheet).toBeVisible();
+  // Garde du garde-fou : les quatre gestes sont bien mesures, puis « Annuler » une fois un geste fait.
+  await expect(
+    sheet.getByRole('group', { name: 'Ce que vous voyez dehors' }).getByRole('button'),
+  ).toHaveCount(4);
+  await sheet.getByRole('button', { name: 'Il pleut', exact: true }).click();
+  await expect(sheet.getByRole('button', { name: 'Annuler' })).toBeVisible();
 
   const tooSmall = await tooSmallIn(sheet);
   expect(tooSmall, `cibles trop petites : ${tooSmall.join(' ; ')}`).toEqual([]);

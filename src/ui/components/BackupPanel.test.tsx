@@ -122,6 +122,40 @@ describe('BackupPanel', () => {
     expect(await screen.findByRole('group')).not.toHaveTextContent('réuni');
   });
 
+  it('annonce les observations rapides contenues, et qu elles sont reunies a celles de l appareil', async () => {
+    const withObservations = JSON.stringify({
+      ...JSON.parse(VALID),
+      quickObservations: [
+        {
+          id: 'lyon|2026-10-03T16:00',
+          placeId: 'lyon',
+          takenAt: 10,
+          hour: '2026-10-03T16:00',
+          nature: 'rain',
+          models: [
+            {
+              model: 'arome',
+              precipitation: 0.8,
+              snowfall: null,
+              visibility: null,
+              weatherCode: 61,
+            },
+          ],
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    render(<BackupPanel onRestored={vi.fn()} />);
+    await user.upload(screen.getByLabelText('Restaurer une sauvegarde'), file(withObservations));
+    const group = await screen.findByRole('group', { name: 'Sauvegarde à restaurer' });
+    expect(group).toHaveTextContent('Elle porte aussi 1 observation rapide');
+    expect(group).toHaveTextContent(
+      'Les observations rapides sont réunies à celles de cet appareil, qui l’emporte heure par heure',
+    );
+    // Sans historique de fiabilite dans le fichier, on ne parle pas de sa fusion.
+    expect(group).not.toHaveTextContent('L’historique de fiabilité est réuni');
+  });
+
   it('dit, avant l export, que l historique de fiabilite en fait partie', () => {
     render(<BackupPanel onRestored={vi.fn()} />);
     expect(screen.getByText(/historique de fiabilité/)).toBeInTheDocument();

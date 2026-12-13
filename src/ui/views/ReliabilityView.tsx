@@ -7,6 +7,7 @@ import { CalibrationPanel } from '../components/CalibrationPanel';
 import { JournalPanel } from '../components/JournalPanel';
 import { LeadScoresPanel } from '../components/LeadScoresPanel';
 import { OwnReadingsPanel } from '../components/OwnReadingsPanel';
+import { QuickObservationsPanel } from '../components/QuickObservationsPanel';
 import { RainCheckPanel } from '../components/RainCheckPanel';
 import { ReliabilityGlance } from '../components/ReliabilityGlance';
 import type { GlanceShare } from '../components/ReliabilityGlance';
@@ -20,6 +21,7 @@ import { bilanFileName } from '../bilanImage';
 import { formatLongDate } from '../format';
 import { glanceBilanContent, glanceItems, glanceShareText } from '../glancePresentation';
 import { useOwnReadings } from '../hooks/useOwnReadings';
+import { useQuickObservations } from '../hooks/useQuickObservations';
 import { useCalibration, useJournal } from '../hooks/useStoredHistory';
 import { reliabilitySections } from '../reliabilitySections';
 import { sharedPlaceSearch } from '../sharedPlace';
@@ -30,6 +32,7 @@ import type { ForecastViewModel } from './viewModel';
 
 export function ReliabilityView({ vm }: { readonly vm: ForecastViewModel }) {
   const ownReadings = useOwnReadings();
+  const quickObservations = useQuickObservations();
   // Les modeles dont on dispose ici : ceux dont on compare la prevision de la veille a vos mesures.
   const models = MODEL_ORDER.filter((model) => vm.bundle.series[model] !== undefined);
   // Change quand un nouveau bilan a pu etre enregistre : le journal et la confiance verifiee sont relus.
@@ -124,6 +127,7 @@ export function ReliabilityView({ vm }: { readonly vm: ForecastViewModel }) {
     'mon-releve': (
       <OwnReadingsPanel place={vm.place} models={models} today={vm.today} store={ownReadings} />
     ),
+    observations: <QuickObservationsPanel place={vm.place} store={quickObservations} />,
     journal: <JournalPanel placeId={vm.place.id} refreshKey={refreshKey} />,
     confiance: <CalibrationPanel placeId={vm.place.id} refreshKey={refreshKey} />,
     choix: <SelectionAuditPanel audit={audit} loading={loading} />,

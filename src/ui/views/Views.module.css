@@ -128,7 +128,8 @@
 
 /* Un outil a manipuler : sur papier il ne montrerait que son heure de depart, sans objet. */
 @media print {
-  .whenSheet {
+  .whenSheet,
+  .observeSheet {
     display: none;
   }
 }

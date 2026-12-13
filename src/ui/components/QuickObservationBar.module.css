@@ -1,0 +1,51 @@
+/* Observation rapide : quatre boutons, puis ce que chaque modele prevoyait, dit tout de suite. */
+
+.bar {
+  display: grid;
+  gap: var(--esp-3);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--pas-s);
+  color: var(--encre-faible);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+.button,
+.undo {
+  min-height: 44px;
+  padding: 0 var(--esp-4);
+  border: var(--filet);
+  border-radius: var(--rayon);
+  background: var(--papier-haut);
+  color: var(--encre);
+  font: inherit;
+  font-size: var(--pas-s);
+  cursor: pointer;
+}
+
+.button:focus-visible,
+.undo:focus-visible {
+  outline: 2px solid var(--encre);
+  outline-offset: 2px;
+}
+
+.feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--esp-2) var(--esp-4);
+}
+
+/* La region reste dans la page, meme vide : une region vivante qui n'existe pas encore n'annonce rien. */
+.saved {
+  flex: 1 1 18rem;
+  margin: 0;
+  font-size: var(--pas-s);
+}

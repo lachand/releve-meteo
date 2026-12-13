@@ -211,6 +211,63 @@ Feuillet de l'onglet Aujourd'hui, juste sous « Maintenant », absent de la lect
 - **Pluie de l'ensemble** : la part des scénarios de l'ensemble qui annoncent de la pluie à cette heure, seulement quand l'ensemble la donne ; sinon la phrase dit qu'il n'y a pas de scénario d'ensemble pour cette heure (jamais « 0 % » par défaut).
 - **Hauteur réservée** : la zone de réponse garde une hauteur minimale (une phrase de bulletin et la ligne de pluie) : passer d'une heure à une autre sans bascule de modèle ne fait pas sauter la page. Une bascule ajoute sa note et sa liste : la page s'allonge alors, sur un geste de la personne et jamais d'elle-même (la garde de repos de `idle.spec.ts` vérifie que rien ne bouge seul).
 
+#### 6.1.2 « Qu'y a-t-il dehors ? », l'observation rapide (I7)
+
+Feuillet de l'onglet Aujourd'hui, entre « Maintenant » et « Quand ? », absent de la lecture rapide et de l'impression (une commande, pas une mesure). Un geste dit ce que l'on voit dehors ; Relevé **fige à cet instant ce que chaque modèle disait de l'heure de « Maintenant »** et le dit tout de suite. C'est la matière première d'un jugement des modèles chez soi, que seul un appareil posé au même endroit peut recueillir.
+
+```
+┌──────────────────────────────────┐
+│ CHEZ VOUS                        │
+│ Qu'y a-t-il dehors ?             │
+│ Notez ce que vous voyez dehors : │
+│ Relevé garde ce que chaque       │
+│ modèle prévoyait pour cette      │
+│ heure, et s'en sert pour juger   │
+│ les modèles chez vous.           │
+│ [ Il pleut ] [ Sec ]             │  boutons de 44 px
+│ [ Brouillard ] [ Neige ]         │
+│ ┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈  │
+│ Noté : il pleut. Ce que les      │  la confirmation (role="status")
+│ modèles prévoyaient pour 16h :   │
+│ AROME : de la pluie (0,8 mm) ;   │
+│ ARPEGE : pas de pluie (0 mm) ;   │
+│ ECMWF IFS : non noté.            │
+│ [ Annuler ]                      │
+└──────────────────────────────────┘
+```
+
+- **Quatre gestes, une heure** : « Il pleut », « Sec », « Brouillard », « Neige ». Une observation par lieu et par heure : le geste suivant dans la même heure remplace le précédent, « Annuler » le retire. Les cibles font 44 px de haut.
+- **Une seule annonce** : la confirmation est le seul `role="status"` du feuillet ; elle reste dans le document même vide (une région vivante qui n'existe pas encore n'annonce rien). « Annuler » est hors de la zone annoncée : un lecteur d'écran ne le lit pas à chaque confirmation.
+- **Les mots disent la provenance** : ce que vous avez vu est « noté » (observé, par vous) ; ce que chaque modèle disait est « prévoyait » (prévu), avec la valeur (« 0,8 mm », « visibilité 400 m »). Les deux ne sont jamais mêlés dans une même phrase sans leur étiquette.
+- **Une valeur absente se dit « non noté »**, jamais « sec », jamais « 0 », jamais « faux » : un modèle qui n'a pas de visibilité ne peut être jugé sur le brouillard. Il compte à part.
+- **Le jugement tient à des seuils nommés** (`QUICK_OBSERVATIONS`) : pluie dès 0,1 mm dans l'heure, brouillard sous 1 000 m ou code météo 45 ou 48, neige dès 0,1 cm ou code 71 à 77, 85 ou 86. Pour « sec », voir de la pluie est une erreur ; pour les trois autres, ne pas l'annoncer en est une.
+
+Dans l'onglet Fiabilité, la section repliée « Vos observations rapides face aux modèles » (surtitre « Vu dehors ») lit ces observations :
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ VU DEHORS                                              ▾ │
+│ Vos observations rapides face aux modèles                │
+│ 3 observations sur 8 avant de comparer les modèles :     │
+│ rien n'est conclu d'ici là.                              │
+│ Combien de fois chaque modèle avait raison, sur ce que   │
+│ vous avez vu (observé), d'après ce qu'il prévoyait       │
+│ pour cette heure (prévu).                                │
+│ MODÈLE      PLUIE   SEC     BROUILLARD NEIGE  NON NOTÉ   │
+│ AROME       2 sur 2 1 sur 1 –          –      0          │
+│ ARPEGE      1 sur 2 1 sur 1 –          –      0          │
+│ « Non noté » : le modèle n'avait pas de valeur lisible…  │
+│ VOS DERNIÈRES OBSERVATIONS                               │
+│ samedi 3 octobre, 16h : il pleut     [ Supprimer ]       │
+│ AROME : juste ; ARPEGE : faux                            │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **« n sur 8 » avant toute conclusion** : tant que l'on n'a pas huit observations pour ce lieu, la phrase dit où l'on en est et que rien n'est conclu. Après, un modèle n'est classé que s'il a huit observations comparables (une valeur « non notée » n'en est pas une) ; les égalités sont dites, jamais départagées au hasard ; si aucun modèle n'a assez de valeurs lisibles, la phrase le dit.
+- **Le tableau compte, il ne classe pas** : chaque cellule est « k sur n » ou un tiret quand rien de cette nature n'a été noté pour ce modèle. Les colonnes « Pluie », « Brouillard » et « Neige » disent si un modèle voit venir ce qui arrive ; « Sec » seule flatte un modèle qui annonce toujours « sec », et la page le dit.
+- **Une ligne par observation** (les dix dernières), avec ce que valait chaque modèle en mots (« juste », « faux », « non noté »), et un bouton « Supprimer » de 44 px nommé par son heure (« Supprimer l'observation du samedi 3 octobre, 16h : il pleut »).
+- **Garde sur l'appareil et dans la sauvegarde** : la section le dit en pied ; chaque geste fige ce que les modèles disaient et cela ne se relit pas après coup.
+
 ### 6.2 Modèles, desktop (largeur 1180)
 
 ```
@@ -281,7 +338,7 @@ Le meilleur modèle de chaque colonne est souligné d'un trait de marge.
 
 #### 6.4.1 La fiabilité en un coup d'œil (I5)
 
-L'onglet Fiabilité ouvre sur un feuillet de cinq lignes, puis un sommaire, puis les dix feuillets de détail, **repliables** (`Collapsible`).
+L'onglet Fiabilité ouvre sur un feuillet de cinq lignes, puis un sommaire, puis les onze feuillets de détail, **repliables** (`Collapsible`).
 
 ```
 ┌──────────────────────────────────────────────────────────┐
@@ -309,7 +366,7 @@ L'onglet Fiabilité ouvre sur un feuillet de cinq lignes, puis un sommaire, puis
 - **Pas de note globale**, pas de score, pas de pastille verte ou rouge : additionner une erreur de température, une confiance et un audit de choix n'a pas de sens. Aucune ligne n'est une alerte ni une région vivante (`role="alert"` est réservé à la vérification en panne).
 - **« Voir le détail »** (44 px) ouvre le feuillet de la ligne, y défile (sans animation si le système demande de réduire les animations) et donne le focus à son titre. L'ouverture n'est pas un choix : elle n'est pas retenue sur l'appareil, contrairement à un clic sur le titre. Le lien « Voir l'audit du choix » de l'onglet Modèles passe par le même chemin et tombe sur le feuillet ouvert, même quand l'onglet se charge à la demande.
 - **Sommaire** : une déclaration fermée d'office (« Aller à une section »), dans une navigation nommée ; un bouton de 44 px par feuillet, qui ferme la liste après le clic. Masqué à l'impression, comme les boutons.
-- **Feuillets repliables** : le contrôle au réel et la vérification locale sont ouverts d'office, les huit autres repliés ; chaque choix est retenu par appareil. Replié, le contenu reste dans le document (il compte pour le sommaire de titres et se charge quand même) ; à l'impression, tout s'ouvre.
+- **Feuillets repliables** : le contrôle au réel et la vérification locale sont ouverts d'office, les neuf autres repliés ; chaque choix est retenu par appareil. Replié, le contenu reste dans le document (il compte pour le sommaire de titres et se charge quand même) ; à l'impression, tout s'ouvre.
 - **Bilan partagé** : le texte reprend les lignes qui disent quelque chose (jamais une ligne en attente) et finit par l'adresse du lieu sur cet onglet, avec le modèle choisi s'il y en a un : le destinataire voit alors « Choix manuel ».
 - **Bilan en image** : « Enregistrer l'image » dessine les mêmes lignes et la même légende en PNG de 1 080 px de large, sur le papier et à l'encre du **thème clair**, quel que soit le thème de l'écran (l'image part dans une messagerie : elle ne suit pas l'appareil qui la fabrique), avec les polices du carnet et le filet de marge rouge. Les lignes en attente n'y figurent pas, la provenance est dans les mots, l'adresse du lieu est écrite en pied (elle ne se clique pas : le texte partagé, lui, la porte). Le navigateur la partage comme fichier quand il le sait, sinon elle se télécharge ; une confirmation est dite (« Image enregistrée. », « Image partagée. »), et un échec aussi. Le texte reste proposé à côté : une image ne se copie pas et ne se lit pas à voix haute.
 

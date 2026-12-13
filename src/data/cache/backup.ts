@@ -2,6 +2,8 @@ import { mergeCalibrations } from '../../domain/calibration';
 import { mergeJournals } from '../../domain/journal';
 import { isOwnReading } from '../../domain/ownReadings';
 import type { OwnReading } from '../../domain/ownReadings';
+import { isQuickObservation, mergeObservations } from '../../domain/quickObservation';
+import type { QuickObservation } from '../../domain/quickObservation';
 import { isWithinMetropolitanFrance } from '../../domain/terrain';
 import type { AlertRule, ModelId, Place, Preferences } from '../../domain/types';
 import { normalizeNotify } from '../../domain/weatherNotices';
@@ -19,6 +21,7 @@ import {
   writePreferences,
 } from './preferences';
 import { readOwnReadings, writeOwnReadings } from './ownReadingsStore';
+import { readQuickObservations, writeQuickObservations } from './quickObservationsStore';
 import { readWatchState, saveWatchDigest, saveWatchNotify } from './watchStore';
 
 /*
@@ -43,6 +46,8 @@ export interface BackupFile {
   readonly watch: { readonly digest: boolean; readonly notify: NotifyPrefs };
   /** Vos mesures saisies (Mon relevé) : rien ne peut les recalculer. */
   readonly ownReadings: readonly OwnReading[];
+  /** Vos observations rapides, avec ce que disaient les modeles a l'instant du geste : rien ne le relit. */
+  readonly quickObservations: readonly QuickObservation[];
   /**
    * Le journal des previsions et les jours verifies de chaque lieu : au-dela de la
    * fenetre de 30 jours de la verification, rien ne peut les recalculer.
@@ -56,6 +61,7 @@ export function buildBackup(input: {
   readonly modelChoices: Readonly<Record<string, ModelId>>;
   readonly watch: { readonly digest: boolean; readonly notify: NotifyPrefs };
   readonly ownReadings?: readonly OwnReading[];
+  readonly quickObservations?: readonly QuickObservation[];
   readonly journal?: JournalsByPlace;
   readonly calibration?: CalibrationsByPlace;
   readonly now: Date;
@@ -69,6 +75,7 @@ export function buildBackup(input: {
     modelChoices: input.modelChoices,
     watch: input.watch,
     ownReadings: input.ownReadings ?? [],
+    quickObservations: input.quickObservations ?? [],
     journal: input.journal ?? {},
     calibration: input.calibration ?? {},
   };
@@ -81,6 +88,7 @@ export interface ParsedBackup {
   readonly modelChoices: Readonly<Record<string, ModelId>>;
   readonly watch: { readonly digest: boolean; readonly notify: NotifyPrefs };
   readonly ownReadings: readonly OwnReading[];
+  readonly quickObservations: readonly QuickObservation[];
   readonly journal: JournalsByPlace;
   readonly calibration: CalibrationsByPlace;
   /** Elements du fichier ecartes parce qu'invalides (lieux, alertes, choix, jours d'historique). */
@@ -218,6 +226,13 @@ export function parseBackup(
   const ownReadings = rawReadings.filter(isOwnReading);
   dropped += rawReadings.length - ownReadings.length;
 
+  // Meme chose pour les observations rapides, venues plus tard : un ancien fichier n'en a pas.
+  const rawObservations: unknown[] = Array.isArray(file.quickObservations)
+    ? file.quickObservations
+    : [];
+  const quickObservations = rawObservations.filter(isQuickObservation);
+  dropped += rawObservations.length - quickObservations.length;
+
   // Un fichier d'avant l'historique n'a pas ces champs : rien n'est ecarte.
   const journal = readHistory(file.journal, (list) => mergeJournals([], list));
   const calibration = readHistory(file.calibration, (list) => mergeCalibrations([], list));
@@ -231,6 +246,7 @@ export function parseBackup(
       modelChoices,
       watch: { digest: watch?.digest === true, notify: normalizeNotify(watch?.notify) },
       ownReadings,
+      quickObservations,
       journal: journal.histories,
       calibration: calibration.histories,
       dropped,
@@ -243,6 +259,7 @@ export interface BackupSummary {
   readonly alerts: number;
   readonly modelChoices: number;
   readonly ownReadings: number;
+  readonly quickObservations: number;
   /** Jours de journal et jours verifies, tous lieux confondus. */
   readonly journalDays: number;
   readonly calibrationDays: number;
@@ -258,6 +275,7 @@ export function summarizeBackup(backup: ParsedBackup): BackupSummary {
     alerts: backup.preferences.alerts.length,
     modelChoices: Object.keys(backup.modelChoices).length,
     ownReadings: backup.ownReadings.length,
+    quickObservations: backup.quickObservations.length,
     journalDays: countDays(backup.journal),
     calibrationDays: countDays(backup.calibration),
   };
@@ -271,6 +289,7 @@ export async function collectBackup(now: Date): Promise<BackupFile> {
     modelChoices: readAllModelChoices(),
     watch: { digest: state.digest, notify: state.notify },
     ownReadings: readOwnReadings(),
+    quickObservations: readQuickObservations(),
     journal: await loadAllJournals(),
     calibration: await loadAllCalibrations(),
     now,
@@ -280,15 +299,18 @@ export async function collectBackup(now: Date): Promise<BackupFile> {
 /**
  * Applique une sauvegarde lue : remplace favoris, alertes, reglages, choix de
  * modele et notifications voulues. Les cles d'API de cet appareil sont gardees.
- * L'historique de fiabilite, lui, est reuni avec celui de l'appareil (le jour
- * de l'appareil l'emporte) : restaurer ne fait pas perdre les jours gardes
- * depuis la sauvegarde.
+ * L'historique de fiabilite et les observations rapides, eux, sont reunis avec
+ * ceux de l'appareil (celui de l'appareil l'emporte) : restaurer ne fait pas
+ * perdre ce qui a ete garde depuis la sauvegarde.
  */
 export async function restoreBackup(backup: ParsedBackup, now: Date): Promise<void> {
   const current = readPreferences();
   writePreferences({ ...backup.preferences, apiKeys: current.apiKeys });
   writeAllModelChoices(backup.modelChoices);
   writeOwnReadings(backup.ownReadings);
+  // Les observations rapides sont reunies a celles de l'appareil, qui l'emportent : un geste fait
+  // depuis la sauvegarde ne se perd pas (comme l'historique de fiabilite, juste dessous).
+  writeQuickObservations(mergeObservations(backup.quickObservations, readQuickObservations()));
   await restoreJournals(backup.journal, now);
   await restoreCalibrations(backup.calibration, now);
   await saveWatchDigest(backup.watch.digest, now);

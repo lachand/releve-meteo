@@ -18,6 +18,8 @@ import { resetMemoryDatasetStore, setDataset } from './datasetStore';
 import { loadAllJournals, loadJournal, recordJournal } from './journalStore';
 import { clearModelChoices, readAllModelChoices, writeModelChoice } from './modelChoice';
 import { readOwnReadings, writeOwnReadings } from './ownReadingsStore';
+import { readQuickObservations, writeQuickObservations } from './quickObservationsStore';
+import type { QuickObservation } from '../../domain/quickObservation';
 import {
   addAlert,
   addFavourite,
@@ -109,6 +111,7 @@ describe('parseBackup', () => {
       alerts: 1,
       modelChoices: 1,
       ownReadings: 0,
+      quickObservations: 0,
       journalDays: 0,
       calibrationDays: 0,
     });
@@ -200,6 +203,70 @@ describe('parseBackup, Mon relevé', () => {
     const old = parseBackup(JSON.stringify(legacy));
     expect(old.ok && old.backup.ownReadings).toEqual([]);
     expect(old.ok && old.backup.dropped).toBe(0);
+  });
+});
+
+function quickObservation(
+  hour: string,
+  nature: QuickObservation['nature'],
+  takenAt: number,
+): QuickObservation {
+  return {
+    id: `lyon|${hour}`,
+    placeId: 'lyon',
+    takenAt,
+    hour,
+    nature,
+    models: [
+      { model: 'arome', precipitation: 0.8, snowfall: null, visibility: null, weatherCode: 61 },
+    ],
+  };
+}
+
+describe('parseBackup, observations rapides', () => {
+  it('relit les observations valides et ecarte les autres, un ancien fichier n en a pas', () => {
+    const good = quickObservation('2026-10-03T16:00', 'rain', 10);
+    const text = JSON.stringify({
+      ...JSON.parse(fullBackupText()),
+      quickObservations: [good, { id: 'x', nature: 'pluie' }, null],
+    });
+    const parsed = parseBackup(text);
+    expect(parsed.ok && parsed.backup.quickObservations).toEqual([good]);
+    expect(parsed.ok && parsed.backup.dropped).toBe(2);
+    expect(parsed.ok && summarizeBackup(parsed.backup).quickObservations).toBe(1);
+
+    const { quickObservations: _removed, ...legacy } = JSON.parse(fullBackupText()) as Record<
+      string,
+      unknown
+    >;
+    const old = parseBackup(JSON.stringify(legacy));
+    expect(old.ok && old.backup.quickObservations).toEqual([]);
+    expect(old.ok && old.backup.dropped).toBe(0);
+  });
+});
+
+describe('collectBackup et restoreBackup, observations rapides', () => {
+  it('les observations suivent la sauvegarde et sont reunies a celles de l appareil, qui l emportent', async () => {
+    const fromBackup = quickObservation('2026-10-03T16:00', 'rain', 10);
+    const shared = quickObservation('2026-10-03T18:00', 'dry', 20);
+    writeQuickObservations([fromBackup, shared]);
+    const text = JSON.stringify(await collectBackup(NOW));
+
+    // L'appareil a depuis corrige l'observation de 18 h et en a note une autre.
+    const corrected = quickObservation('2026-10-03T18:00', 'fog', 30);
+    const newer = quickObservation('2026-10-04T09:00', 'snow', 40);
+    writeQuickObservations([newer, corrected]);
+
+    const parsed = parseBackup(text);
+    if (!parsed.ok) {
+      throw new Error('sauvegarde illisible');
+    }
+    await restoreBackup(parsed.backup, NOW);
+    expect(readQuickObservations().map((entry) => `${entry.hour}:${entry.nature}`)).toEqual([
+      '2026-10-04T09:00:snow',
+      '2026-10-03T18:00:fog',
+      '2026-10-03T16:00:rain',
+    ]);
   });
 });
 

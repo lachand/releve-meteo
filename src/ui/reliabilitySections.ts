@@ -49,6 +49,12 @@ export function reliabilitySections(
       defaultOpen: false,
     },
     {
+      id: 'observations',
+      eyebrow: 'Vu dehors',
+      title: 'Vos observations rapides face aux modèles',
+      defaultOpen: false,
+    },
+    {
       id: 'journal',
       eyebrow: 'Carnet de bord',
       title: 'Journal des prévisions',

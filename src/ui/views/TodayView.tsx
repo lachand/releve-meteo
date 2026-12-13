@@ -6,6 +6,7 @@ import { mountainOutlook } from '../../domain/mountainOutlook';
 import { anomalyAgainst } from '../../domain/normals';
 import { lastCoveredIndex, whenWindow } from '../../domain/whenPicks';
 import { briefingSentence } from '../briefingPresentation';
+import { useQuickObservations } from '../hooks/useQuickObservations';
 import { NORMALS_CAVEAT, normalSentence } from '../normalsPresentation';
 import { AirQualityPanel } from '../components/AirQualityPanel';
 import { AlertBanner, AlertRulesEditor } from '../components/Alerts';
@@ -19,6 +20,7 @@ import { HourlyStrip } from '../components/HourlyStrip';
 import { NowcastPanel } from '../components/NowcastPanel';
 import { NowPanel } from '../components/NowPanel';
 import { PhenomenaPanel } from '../components/PhenomenaPanel';
+import { QuickObservationBar } from '../components/QuickObservationBar';
 import { StationLine } from '../components/StationCheck';
 import { VigilanceBanner, VigilanceLine } from '../components/Vigilance';
 import { WhenPanel } from '../components/WhenPanel';
@@ -36,6 +38,8 @@ export const PHENOMENA_HORIZON_HOURS = 72;
 
 export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
   const { cascade } = vm;
+  // Lu une fois au montage, ecrit a chaque geste : l'objet rendu est stable (voir le hook).
+  const observations = useQuickObservations();
   const nowPoint = cascade.nowIndex === -1 ? null : (cascade.points[cascade.nowIndex] ?? null);
   const confidenceNow =
     cascade.nowIndex === -1 ? null : (vm.confidence?.[cascade.nowIndex] ?? null);
@@ -114,6 +118,17 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
           />
         </NowPanel>
       </Section>
+
+      {!vm.quick && cascade.nowIndex !== -1 && (
+        <Section eyebrow="Chez vous" title="Qu’y a-t-il dehors ?" className={styles.observeSheet}>
+          <QuickObservationBar
+            bundle={vm.bundle}
+            nowIndex={cascade.nowIndex}
+            now={vm.now}
+            store={observations}
+          />
+        </Section>
+      )}
 
       {!vm.quick && hasWhen && (
         <Section

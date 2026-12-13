@@ -449,6 +449,43 @@ Catalogue déclaratif, seule source de connaissance par modèle : libellé, prod
 
 « Quand ? » (I6). `whenWindow({ nowIndex, lastIndex, horizonHours? })` donne les index que l'on peut demander : de l'heure qui suit l'heure courante à 72 h plus tard, sans dépasser la dernière heure couverte par la cascade (`lastCoveredIndex(points)`) ; `null` sans heure courante ou sans heure future. `whenPicks({ timeline, nowIndex, lastIndex, horizonHours? })` en tire les pastilles, 8 h, 14 h et 20 h de chaque jour de la fenêtre, dans l'ordre du temps, chacune avec son index et son décalage en jours civils (`calendarDaysBetween`). Le calcul porte sur les heures murales de la chronologie de Paris : une heure répétée par le changement d'heure d'automne n'est proposée qu'une fois, une heure que le printemps supprime n'est pas inventée. Aucune valeur météo n'entre ici : la réponse est composée par `briefingAt` (voir plus haut) côté `ui/`.
 
+### 3.13 `quickObservation.ts`
+
+Observation rapide « il pleut ici » (I7). Pur : aucun accès au temps ni au stockage, l'instant du geste est un paramètre.
+
+```ts
+export type ObservedNature = 'rain' | 'dry' | 'fog' | 'snow';
+export interface ModelSnapshot {
+  readonly model: ModelId;
+  readonly precipitation: number | null; // mm dans l'heure
+  readonly snowfall: number | null;      // cm dans l'heure
+  readonly visibility: number | null;    // m
+  readonly weatherCode: number | null;
+}
+export interface QuickObservation {
+  readonly id: string;        // `lieu|heure` : un geste par lieu et par heure
+  readonly placeId: string;
+  readonly takenAt: number;   // epoch ms
+  readonly hour: LocalIsoHour; // l'heure de « Maintenant », figée
+  readonly nature: ObservedNature;
+  readonly models: readonly ModelSnapshot[];
+}
+export function makeObservation(input: { bundle; nowIndex; nature; now }): QuickObservation | null;
+export function modelSaid(snapshot: ModelSnapshot, nature: ObservedNature): 'yes' | 'no' | 'unknown';
+export function verdictOf(snapshot: ModelSnapshot, nature: ObservedNature): 'right' | 'wrong' | 'not_noted';
+export function summarizeObservations(list: readonly QuickObservation[], placeId: string): ObservationsSummary;
+export function upsertObservation(list, observation): readonly QuickObservation[];
+export function removeObservation(list, id): readonly QuickObservation[];
+export function mergeObservations(base, preferred): readonly QuickObservation[];
+export function isQuickObservation(value: unknown): value is QuickObservation;
+```
+
+- **Figé à la prise** : `snapshotModels` copie, pour chaque modèle du catalogue qui a l'heure, les quatre valeurs de `bundle.series[modèle].hourly[nowIndex]`. Une valeur absente reste `null` (règle 3 d'AGENTS.md) ; rien n'est relu ensuite, ce qui rend l'observation indépendante des mises à jour de prévision.
+- **Les seuils sont nommés** (`QUICK_OBSERVATIONS`) : pluie dès 0,1 mm dans l'heure, brouillard sous 1 000 m ou code 45 ou 48, neige dès 0,1 cm ou code 71 à 77, 85 ou 86. Pluie et « sec » ne lisent que le cumul ; brouillard et neige lisent deux valeurs (l'une suffit). **Sans valeur lisible, `modelSaid` répond `unknown` et `verdictOf` répond `not_noted` : jamais « sec », jamais « faux ».**
+- **Le bilan ne conclut pas trop tôt** : `summarizeObservations` compte (par modèle et par nature : juste, faux, non noté) et ne classe (`ranked`) que les modèles ayant 8 observations comparables ; `remaining` dit combien il en manque avant de comparer.
+- **Réunion** : `mergeObservations(base, preferred)` garde une observation par identifiant, celle de `preferred` l'emporte, la plus récente en tête, 400 au plus. La restauration d'une sauvegarde l'appelle avec les observations de l'appareil comme `preferred` : restaurer ne fait jamais perdre une observation déjà gardée.
+- Le magasin (`data/cache/quickObservationsStore.ts`, clé `meteo-fr:quick-observations`, repli mémoire), le hook (`ui/hooks/useQuickObservations.ts`, objet à identité stable) et le fichier de sauvegarde (champ optionnel `quickObservations`, `isQuickObservation` pour chaque enregistrement) sont dans leurs couches ; la couche `domain/` n'en connaît rien.
+
 ## 4. Couche données
 
 ### 4.1 Correspondance des identifiants de modèle
@@ -643,6 +680,8 @@ export interface AlertRule {
 ```
 
 Lecture défensive : un JSON corrompu ou d'une version inconnue retourne les préférences par défaut sans faire planter l'application.
+
+Autres clés `localStorage` de l'appareil, chacune avec son magasin et son repli mémoire : `meteo-fr:own-readings` (« Mon relevé », H10), `meteo-fr:section:<id>` (le choix d'ouvrir ou de replier un feuillet de Fiabilité, par appareil) et `meteo-fr:quick-observations` (observations rapides, I7 : 400 au plus, tous lieux, un enregistrement par lieu et par heure). « Mon relevé » et les observations rapides entrent dans la sauvegarde (champs optionnels `ownReadings` et `quickObservations`) ; le choix des feuillets n'y entre pas, ce n'est pas une donnée. À la restauration, les observations rapides sont **réunies** à celles de l'appareil, qui l'emportent heure par heure.
 
 ### 4.7 Repository
 

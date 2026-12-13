@@ -35,6 +35,8 @@ test("l'impression retire « Quand ? », qui est une commande", async ({ page })
   await page.emulateMedia({ media: 'print' });
   await expect(title).toBeHidden();
   await expect(page.getByRole('slider', { name: /^Une autre heure/ })).toBeHidden();
+  // Les gestes d'observation sont des commandes aussi : ils ne s'impriment pas.
+  await expect(page.getByRole('heading', { name: 'Qu’y a-t-il dehors ?' })).toBeHidden();
   // Le bulletin du moment reste : sans lui la feuille ne dirait rien du modele.
   await expect(page.getByText('Modèle retenu', { exact: true })).toBeVisible();
 });

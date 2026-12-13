@@ -43,6 +43,7 @@ test('lecture rapide : l essentiel seulement, et les autres vues restent a un on
   await expect(
     page.getByRole('heading', { name: 'Le bulletin à l’heure de votre choix' }),
   ).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Qu’y a-t-il dehors ?' })).toHaveCount(0);
   // Les onglets restent.
   await page.getByRole('tab', { name: 'Modèles' }).click();
   await expect(page.getByRole('tabpanel')).toBeVisible();
