@@ -20,6 +20,13 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   sept jours avant sont comparées, sur 30 jours, aux mesures de la station
   la plus proche (Meteostat), à défaut à la réanalyse ERA5, signalée comme
   estimation. Ces scores alimentent directement le choix du modèle.
+- **Montre où les modèles se contredisent.** Dans l'onglet Modèles, le
+  feuillet « Désaccord » donne, pour la température, le vent et la pluie,
+  l'heure des 24 prochaines où les modèles s'écartent le plus, les deux modèles
+  qui s'opposent avec leur valeur, la maille de chacun et ce que chacun a
+  mesuré ici la veille (mesure de la station ou estimation ERA5, dite). Il dit
+  où et de combien, jamais pourquoi : aucune cause météorologique n'est
+  inventée.
 - **Confronte le modèle au dernier relevé.** Sous la valeur du moment, la
   dernière mesure de la station représentative du lieu et l'écart du
   modèle retenu ; dans l'onglet Fiabilité, chaque modèle face à cette
@@ -33,11 +40,52 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   critères), ruban horaire sur 72 h puis toutes les 3 h jusqu'à 10 jours,
   10 jours avec le modèle retenu chaque jour, éventail de l'ensemble ECMWF
   sur 15 jours, pression, rose des vents, qualité de l'air et pollens.
-- **Cartographie** : radar observé sur les deux dernières heures, carte
-  de prévision sur 48 h (pluie et température du modèle retenu, une case
-  tous les 12,5 km sur 100 km autour du lieu, valeurs écrites dans les
-  cases) et carte des favoris en étiquettes de station, sur un fond de
-  carte sépia.
+- **Le bulletin à l'heure de votre choix.** « Quand ? », sous « Maintenant » :
+  des pastilles (ce soir, demain 8 h, 14 h, 20 h...) et un curseur sur 72 h.
+  La réponse est la phrase du bulletin pour cette heure, avec le modèle
+  retenu à ce moment-là ; quand il change, la bascule est dite avec sa
+  raison, et sans couverture il n'y a pas de valeur.
+- **Juger les modèles chez vous.** « Qu'y a-t-il dehors ? », sous
+  « Maintenant » : un geste (il pleut, sec, brouillard, neige) fige ce que
+  chaque modèle prévoyait pour l'heure, et le dit tout de suite. Dans
+  Fiabilité, « Vos observations rapides face aux modèles » compte combien de
+  fois chacun avait raison, sans rien conclure avant 8 observations ; une
+  valeur absente est « non noté », jamais « sec ». Gardé sur l'appareil et
+  dans la sauvegarde.
+- **Ouvrir un point de la carte.** Sur la carte radar et la carte de
+  prévision, un clic droit, un appui long ou le bouton « Ouvrir le point au
+  centre de la carte » (un réticule, les flèches du clavier déplacent la
+  carte) ouvre le relevé de ce point, arrondi à 1 km environ et nommé par ses
+  coordonnées. Hors de la France métropolitaine, la carte dit qu'il n'y a pas
+  de prévision.
+- **Comparer mes lieux.** Dans l'onglet Cartes, un tableau met côte à côte les
+  favoris et le lieu ouvert (marqué « hors favoris » quand il n'en est pas un) :
+  temps, valeur du moment, extrêmes, pluie et rafales sur 24 h, et **le modèle de
+  chaque ligne**, nommé : deux lieux peuvent suivre deux modèles différents.
+  Aucun classement ; les colonnes se trient au clic. Au plus quatre prévisions se
+  chargent à la fois ; un lieu en échec se redemande seul, sans toucher aux autres.
+- **Retrouver les lieux ouverts ces derniers temps.** Quand la recherche a le
+  focus et qu'on n'a rien tapé, elle propose les cinq derniers lieux ouverts
+  (sans les favoris, déjà dans la barre, ni le lieu ouvert) ; un bouton efface
+  la liste. Gardée sur l'appareil seulement, hors de la sauvegarde ; « Purger
+  les données locales » l'efface, avec le dernier lieu.
+- **Cartographie** : radar observé sur les deux dernières heures, satellite
+  observé sur les deux dernières heures (images de Meteosat toutes les dix
+  minutes : l'infrarouge, de jour comme de nuit, et le type de nuage, de jour
+  seulement ; le type de nuage dit pourquoi il ne montre rien quand le soleil
+  est trop bas, au lieu d'une image noire), éclairs observés, carte de
+  prévision sur 48 h (pluie et température du modèle retenu, une case tous
+  les 12,5 km sur 100 km autour du lieu, valeurs écrites dans les cases) et
+  carte des favoris en étiquettes de station, sur un fond de carte sépia.
+- **Mer et houle** pour les lieux du littoral seulement : hauteur, période et
+  origine des vagues, **houle** (vagues venues de loin) et **clapot** (levé par
+  le vent sur place) séparés, température de l'eau en surface, et niveau de la
+  mer avec les prochaines pleines et basses mers quand il varie d'au moins
+  0,5 m (sinon l'écart est dit, et rien n'est annoncé : « pas de marée sensible
+  ici »). Tout est une prévision de modèle, dite telle : ni mesure de bouée ni
+  marégraphe, ni avis de navigation (le SHOM et la vigilance « vagues-submersion »
+  restent la référence). Une grandeur que le service ne donne pas est dite, jamais
+  remplacée par un zéro.
 - **Vigilance Météo-France officielle** du département, sans clé : bandeau
   en tête du relevé dès le jaune, avec période, heure du bulletin et lien
   vers la carte officielle ; distincte des phénomènes calculés par Relevé.
@@ -51,9 +99,13 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   si vous saisissez la puissance crête (une estimation, sans orientation ni
   masques), feuille de registre imprimable. Pas de verdicts d'usage (vélo,
   linge...) : trop subjectifs.
-- **Alertes personnelles** : un seuil par lieu (gel, chaleur, pluie,
-  rafales), vérifié à chaque ouverture sur 72 h, avec le modèle qui le
-  franchit.
+- **Alertes personnelles** : des seuils par lieu (gel, chaleur, pluie,
+  rafales), vérifiés à chaque ouverture sur 72 h, avec le modèle qui les
+  franchit. Chaque règle peut ne compter que certaines heures de
+  prévision (de 22 h à 7 h par exemple) et se mettre en pause (24 heures,
+  jusqu'à demain 7 h, une semaine) ; la pause reprend d'elle-même et dit
+  jusqu'à quand. La page, la veille en arrière-plan et les notifications
+  d'Android jugent la plage et la pause par la même fonction.
 - **Veille en arrière-plan**, sans serveur : là où le navigateur le permet
   (Chrome ou Edge, application installée), le service worker recharge de
   temps en temps la prévision des favoris et des lieux à alertes, avec la
@@ -82,6 +134,7 @@ dépôt GitHub : build `npm run build`, puis `npx wrangler versions upload`
 npm install
 npm run dev       # serveur de développement
 npm run verify    # lint, format, typecheck, tests, build, e2e
+npm run contract  # appelle les vrais services (réseau) : leur forme n'a-t-elle pas changé ?
 python3 scripts/generate-stations.py   # rafraichir la liste des stations
 ```
 
@@ -100,8 +153,9 @@ navigateur avant toute autre investigation, ou lancer `npm run sw:reset`
 ## Application Android et widgets
 
 Un habillage Android (dossier `android/`) embarque le build web dans une
-WebView et ajoute deux widgets (petit et moyen) qui disent le modèle retenu,
-la confiance et l'âge de leur contenu. Le contenu est calculé par la même
+WebView et ajoute trois widgets (une vignette 1×1, un petit et un moyen) qui
+disent le modèle retenu, la confiance (hors vignette, qui la dit à l'oreille)
+et l'âge de leur contenu. Le contenu est calculé par la même
 logique TypeScript que la page, dans une WebView sans interface lancée par
 WorkManager : rien n'est récrit en Kotlin. APK de test : artefact
 `releve-debug-apk` du workflow « Android ». Détails, limites et suite dans
@@ -137,12 +191,19 @@ Toutes gratuites et sans clé :
 
 - [Open-Meteo](https://open-meteo.com/) (CC BY 4.0) : les sept modèles
   déterministes, l'ensemble ECMWF, les prévisions passées (Previous Runs),
-  la réanalyse ERA5, la qualité de l'air et les pollens CAMS, le géocodage ;
+  la réanalyse ERA5, la qualité de l'air et les pollens CAMS, la mer (vagues,
+  houle, température de l'eau, niveau de la mer), le géocodage ;
 - [Meteostat](https://meteostat.net/) (CC BY-NC 4.0) : relevés horaires
   des stations, seules les sources d'observation étant retenues ;
+- [NOAA Aviation Weather Center](https://aviationweather.gov/) : bulletins METAR
+  des aérodromes français, relayés toutes les demi-heures par une tâche
+  planifiée du dépôt qui publie un fichier statique (aucun serveur n'est
+  exploité, voir [ARCHITECTURE.md](ARCHITECTURE.md), section 4.9) : la mesure
+  d'un aérodrome voisin sous « Maintenant » ;
 - [RainViewer](https://www.rainviewer.com/) : radar ;
 - [EUMETSAT](https://view.eumetsat.int/) (EUMETView) : éclairs observés par
-  l'imageur d'éclairs du satellite MTG ;
+  l'imageur d'éclairs du satellite MTG, et images des nuages (infrarouge et
+  type de nuage) de son imageur FCI ;
 - [Vigilance Météo-France](https://vigilance.meteofrance.fr/fr) (Licence
   Ouverte) : vigilance départementale, lue sans clé sur le jeu public
   d'[Opendatasoft](https://public.opendatasoft.com/explore/dataset/weatherref-france-vigilance-meteo-departement/)

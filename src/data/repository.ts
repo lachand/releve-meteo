@@ -4,6 +4,7 @@ import { fetchClimate } from './clients/climate';
 import type { ClimateDaily } from '../domain/normals';
 import { recordDiagnostic } from './cache/diagnostics';
 import type { DiagnosticSource } from './cache/diagnostics';
+import type { AerodromeReport } from '../domain/aerodromes';
 import { CACHE_TTL_MS } from '../domain/constants';
 import { departmentAt } from '../domain/departments';
 import type { Department } from '../domain/departments';
@@ -15,15 +16,21 @@ import { takeSnapshot } from '../domain/leadScores';
 import type { ForecastSnapshot } from '../domain/leadScores';
 import type { StationModelSeries, StationRecord } from '../domain/stationCheck';
 import type { StationMatch } from '../domain/stations';
+import type { PreviousDaySeries } from '../domain/ownReadings';
 import { yesterdayReview } from '../domain/yesterdayReview';
 import type { ForecastBundle, ModelId, Place } from '../domain/types';
 import type { VigilanceBulletin } from '../domain/vigilance';
+import type { SatelliteProductId } from '../domain/satellite';
 import { fetchAirQuality } from './clients/airQuality';
+import { fetchPreviousDay } from './clients/previousDay';
 import type { AirQualitySeries } from './clients/airQuality';
 import { fetchEnsemble } from './clients/ensemble';
 import { fetchForecastGrid } from './clients/forecastGrid';
 import { fetchLightningFrames } from './clients/lightning';
+import { fetchSatelliteFrames } from './clients/satellite';
+import { fetchObservations } from './clients/observations';
 import type { LightningFrames } from './clients/lightning';
+import type { SatelliteFrames } from './clients/satellite';
 import { fetchPlaces } from './clients/geocoding';
 import { request } from './clients/http';
 import type { HttpResult } from './clients/http';
@@ -42,6 +49,7 @@ import { getDataset, setDataset } from './cache/datasetStore';
 import type { DatasetKind } from './cache/datasetStore';
 import { getCachedPlaces, normalizeQuery, setCachedPlaces } from './cache/geocodingStore';
 import { getCachedForecast, setCachedForecast } from './cache/forecastStore';
+import { recordCalibration } from './cache/calibrationStore';
 import { recordJournal } from './cache/journalStore';
 import { loadSnapshots, recordSnapshot } from './cache/snapshotStore';
 import { mapNowcast } from './mappers/nowcastMapper';
@@ -215,6 +223,25 @@ export function getEnsemble(place: Place): Promise<HttpResult<DatasetResult<Ense
   });
 }
 
+/** Ce que chaque modele annoncait la veille au point du lieu, 30 jours : la reference de Mon relevé. */
+export function getPreviousDay(
+  place: Place,
+  models: readonly ModelId[],
+): Promise<HttpResult<DatasetResult<PreviousDaySeries>>> {
+  return throughCache({
+    kind: 'previousDay',
+    placeId: `${place.id}|${[...models].sort().join(',')}`,
+    ttlMs: CACHE_TTL_MS.previousDay,
+    fetcher: () =>
+      fetchPreviousDay({
+        latitude: place.latitude,
+        longitude: place.longitude,
+        elevation: place.elevation,
+        models,
+      }),
+  });
+}
+
 export { loadStations, resetStationsForTests } from './clients/stations';
 
 export async function getVerifications(
@@ -253,11 +280,15 @@ export async function peekVerifications(
   return cached?.value ?? null;
 }
 
-/** Normales 1991-2020 du lieu (maxima et minima quotidiens, ERA5), gardees un mois. */
+/**
+ * Normales 1991-2020 du lieu (maxima et minima quotidiens, ERA5), gardees un mois. La cle porte
+ * l'altitude : la normale d'un lieu a 0 m (altitude pas encore resolue) n'est pas celle du meme lieu
+ * a 161 m, et ne doit jamais lui servir.
+ */
 export function getClimate(place: Place): Promise<HttpResult<DatasetResult<ClimateDaily>>> {
   return throughCache({
     kind: 'normals',
-    placeId: place.id,
+    placeId: `${place.id}|${Math.round(place.elevation)}`,
     ttlMs: CACHE_TTL_MS.normals,
     fetcher: () =>
       fetchClimate({
@@ -400,7 +431,10 @@ export async function getStationReport(
         now: new Date(now),
       });
       if (review !== null) {
-        await recordJournal(place.id, journalEntryFrom(review, match.station.name), new Date(now));
+        const entry = journalEntryFrom(review, match.station.name);
+        await recordJournal(place.id, entry, new Date(now));
+        // La confiance dite la veille face a l'erreur mesuree : la confiance s'audite.
+        await recordCalibration(place.id, entry, new Date(now));
       }
       return {
         ok: true,
@@ -480,6 +514,23 @@ export async function getLightning(
   return result;
 }
 
+/**
+ * Images satellite d'un produit autour du lieu (imageur FCI du satellite MTG, EUMETSAT). Meme regle
+ * que la foudre : une lecture sans cache, car ces images n'ont de sens que fraiches, et une lecture
+ * interrompue par l'utilisateur n'est pas une panne et n'entre pas au journal.
+ */
+export async function getSatellite(
+  product: SatelliteProductId,
+  center: { readonly latitude: number; readonly longitude: number },
+  signal?: AbortSignal,
+): Promise<HttpResult<SatelliteFrames>> {
+  const result = await fetchSatelliteFrames(product, center, signal);
+  if (result.ok || result.failure.kind !== 'aborted') {
+    recordDiagnostic('satellite', result, Date.now());
+  }
+  return result;
+}
+
 let departmentsPromise: Promise<readonly Department[]> | null = null;
 
 /**
@@ -497,6 +548,21 @@ export function loadDepartments(): Promise<readonly Department[]> {
 /** Reinitialise les contours memorises. Utilise par les tests. */
 export function resetDepartmentsForTests(): void {
   departmentsPromise = null;
+}
+
+/**
+ * Bulletins METAR des aerodromes francais, un seul jeu national : le fichier du relais est le meme pour
+ * tous les lieux, et le choix de l'aerodrome se fait sur l'appareil (domain/aerodromes.ts).
+ */
+export function getAerodromeReports(): Promise<
+  HttpResult<DatasetResult<readonly AerodromeReport[]>>
+> {
+  return throughCache({
+    kind: 'observations',
+    placeId: 'france',
+    ttlMs: CACHE_TTL_MS.observations,
+    fetcher: fetchObservations,
+  });
 }
 
 /** Vigilance Meteo-France du departement du lieu. */

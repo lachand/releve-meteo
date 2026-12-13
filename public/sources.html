@@ -238,7 +238,9 @@
         <dl>
           <dt>Open-Meteo</dt>
           <dd>
-            Prévisions, ensemble, prévisions passées, réanalyse, qualité de l’air et géocodage, via
+            Prévisions, ensemble, prévisions passées, réanalyse, qualité de l’air, mer (vagues,
+            houle, température de l’eau et niveau de la mer, pour les lieux du littoral) et
+            géocodage, via
             <a href="https://open-meteo.com/">open-meteo.com</a>, sous licence
             <a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons BY 4.0</a>.
             L’accès gratuit à l’API est réservé à un usage non commercial.
@@ -277,6 +279,21 @@
             <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> (usage non
             commercial).
           </dd>
+          <dt>Bulletins METAR des aérodromes (NOAA)</dt>
+          <dd>
+            Observations des aérodromes français (codes OACI commençant par LF), émises par le
+            service météorologique de chaque aérodrome et diffusées dans le monde entier. Relevé les
+            lit sur le service de données de l’<a href="https://aviationweather.gov/data/api/"
+              >Aviation Weather Center</a
+            >
+            de NOAA, sans clé. Un navigateur ne peut pas les lire directement (le service n’envoie
+            pas l’autorisation que les navigateurs exigent) : un petit programme du projet, lancé
+            toutes les demi-heures par GitHub, les lit à sa place et publie un fichier unique sur le
+            dépôt, que l’application lit. Il n’en change que la forme (tri, unités, noms). Ce sont
+            des bulletins d’aérodrome, arrondis au degré, et non l’ensemble des stations de
+            Météo-France : Relevé ne les présente jamais comme une mesure de Météo-France. Chaque
+            bulletin est daté, son âge est dit, et passé trois heures il n’est plus montré.
+          </dd>
           <dt>RainViewer</dt>
           <dd>
             Images radar de précipitations, via
@@ -289,6 +306,20 @@
             <a href="https://view.eumetsat.int/">EUMETView</a> d’EUMETSAT, sans clé. Le satellite
             voit la lumière des éclairs vue d’en haut, dans les nuages comme vers le sol : ce ne
             sont pas des impacts localisés au sol.
+          </dd>
+          <dt>EUMETSAT, images des nuages</dt>
+          <dd>
+            Images de l’imageur FCI du satellite Meteosat (MTG), par le même service
+            <a href="https://view.eumetsat.int/">EUMETView</a>, sans clé : l’infrarouge à 10,5 µm,
+            de jour comme de nuit, et le « type de nuage » (Cloud Type RGB), de jour seulement. Une
+            image toutes les dix minutes, la dernière publiée avec 20 à 30 minutes de retard ;
+            Relevé en demande treize, sur 800 km de côté, autour d’un centre arrondi au demi-degré :
+            la position exacte du lieu n’est jamais envoyée. La légende de l’infrarouge est celle du
+            service ; celle du type de nuage vient du
+            <a href="https://eumetrain.org/sites/default/files/2021-05/CloudTypeRGB.pdf"
+              >guide rapide d’EUMETRAIN</a
+            >, le service n’en publie pas. Le satellite voit le dessus des nuages : ni la pluie, ni
+            le temps au sol.
           </dd>
           <dt>Blitzortung</dt>
           <dd>
@@ -316,6 +347,19 @@
             viennent de Meteostat.
           </dd>
         </dl>
+      </section>
+
+      <section>
+        <h2>Si une source change</h2>
+        <p>
+          Ces services sont gratuits et ne s’engagent pas sur leur disponibilité. Chaque lundi, un
+          contrôle appelle chacun d’eux avec le code même de Relevé et compare la forme de sa
+          réponse à une capture : une clé qui disparaît, une série devenue vide ou un jeu qui n’est
+          plus rafraîchi ouvre un ticket sur la page des signalements du projet. Le fichier des
+          bulletins d’aérodromes y est aussi vérifié : un fichier qui n’est plus renouvelé depuis
+          plus de quatre heures ouvre un ticket. Il ne compare pas les valeurs et ne dit rien de
+          leur justesse : c’est le rôle de la vérification contre le réel, plus haut.
+        </p>
       </section>
 
       <section>

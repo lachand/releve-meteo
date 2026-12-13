@@ -4,7 +4,10 @@ import { leadHoursFrom } from '../../domain/time';
 import { formatHour } from '../format';
 import { nowcastSentence } from '../nowcastPresentation';
 import type { DatasetState } from '../hooks/useDataset';
+import { nowcastValues } from '../valuesTables';
+import { ChartValues } from './ChartValues';
 import styles from './NowcastPanel.module.css';
+import { ValuesTable } from './ValuesTable';
 
 interface NowcastPanelProps {
   readonly state: DatasetState<Nowcast>;
@@ -51,6 +54,9 @@ export function NowcastPanel({ state, now }: NowcastPanelProps) {
           );
         })}
       </div>
+      <ChartValues label="Pluie au quart d’heure sur deux heures">
+        <ValuesTable data={nowcastValues(steps)} />
+      </ChartValues>
       <p className={styles.source}>AROME 1,3 km, pas de 15 min</p>
     </div>
   );

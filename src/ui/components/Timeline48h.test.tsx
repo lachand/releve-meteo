@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { ForecastBundle, HourlyPoint, ModelId, Place } from '../../domain/types';
+import { openValues } from '../../../tests/chartValues';
 import { hourlyPoint as makePoint } from '../../../tests/factories';
 import { useCascadeView } from '../hooks/useCascadeView';
 import { useConfidenceView } from '../hooks/useConfidenceView';
@@ -48,32 +49,38 @@ function CascadeHarness({ bundle }: { readonly bundle: ForecastBundle }) {
 }
 
 describe('Timeline48h', () => {
-  it("expose une table de donnees equivalente pour les lecteurs d'ecran", () => {
+  it('garde son tableau fermé, puis le montre sous « Voir les valeurs », en prévu', async () => {
     const bundle = buildBundle();
     render(<CascadeHarness bundle={bundle} />);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    await openValues();
     const table = screen.getByRole('table');
-    expect(table).toHaveAccessibleName(/Temperature horaire/);
+    expect(table).toHaveAccessibleName(/Température horaire sur 48 heures \(prévue\)/);
     expect(screen.getAllByText('AROME').length).toBeGreaterThan(0);
+    // Des heures lisibles, pas la date technique.
+    expect(screen.getByRole('rowheader', { name: 'lundi 00h' })).toBeInTheDocument();
   });
 
-  it('inclut la condition meteo dans la table accessible', () => {
+  it('inclut la condition météo dans le tableau des valeurs', async () => {
     const bundle = buildBundle();
     render(<CascadeHarness bundle={bundle} />);
+    await openValues();
     expect(screen.getByText('Condition')).toBeInTheDocument();
     expect(screen.getAllByText('Peu nuageux').length).toBeGreaterThan(0);
   });
 
-  it("inclut la confiance et l'ecart inter-modeles dans la table accessible", () => {
+  it("inclut la confiance et l'écart entre modèles dans le tableau des valeurs", async () => {
     const bundle = buildBundle(['arome', 'arpege']);
     render(<CascadeHarness bundle={bundle} />);
+    await openValues();
     expect(screen.getByText('Confiance')).toBeInTheDocument();
-    expect(screen.getByText('Ecart inter-modeles')).toBeInTheDocument();
+    expect(screen.getByText('Écart entre modèles')).toBeInTheDocument();
   });
 
   it('rend un canvas avec un libelle accessible', () => {
     const bundle = buildBundle();
     render(<CascadeHarness bundle={bundle} />);
-    expect(screen.getByRole('img', { name: /Temperature sur 48 heures/ })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Température sur 48 heures/ })).toBeInTheDocument();
   });
 
   it('affiche la legende permanente de texture et de hachure', () => {

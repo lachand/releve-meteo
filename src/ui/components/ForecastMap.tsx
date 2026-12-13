@@ -10,6 +10,7 @@ import { hoursBetween, localIsoFromUtc } from '../../domain/time';
 import type { LocalIsoHour, ModelId, Place } from '../../domain/types';
 import { formatCompact, formatDayHour, formatTemperature } from '../format';
 import type { DatasetState } from '../hooks/useDataset';
+import { useMapPicker } from '../hooks/useMapPicker';
 import { addPaperBaseLayer, removeMap } from '../mapBase';
 import {
   RAIN_COLORS,
@@ -25,6 +26,8 @@ import {
 } from '../mapScales';
 import { MODEL_LABELS, cssVar } from '../modelPresentation';
 import styles from './ForecastMap.module.css';
+import { MapCells } from './MapCells';
+import { MapFrame, MapPickerBar } from './MapPicker';
 
 type MapLayer = 'pluie' | 'temperature' | 'orage';
 
@@ -57,6 +60,11 @@ interface ForecastMapProps {
    * valeurs. Couleurs et textes changent ; la mecanique reste celle de la carte.
    */
   readonly spread?: { readonly models: readonly ModelId[] };
+  /**
+   * Ouvre le lieu d'un point de la carte (appui long, clic droit, ou bouton au centre). Absente : la
+   * carte ne propose rien de tel (la carte du desaccord, par exemple).
+   */
+  readonly onOpenPoint?: (place: Place) => void;
 }
 
 function currentHourIso(now: Date): LocalIsoHour {
@@ -130,8 +138,10 @@ function frameSummary(
  * App monte ce composant avec `key={place.id}` : changer de lieu recree
  * l'instance.
  */
-export function ForecastMap({ place, model, state, now, spread }: ForecastMapProps) {
+export function ForecastMap({ place, model, state, now, spread, onOpenPoint }: ForecastMapProps) {
   const isSpread = spread !== undefined;
+  const picker = useMapPicker(onOpenPoint);
+  const attachPicker = picker.attach;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const cellsRef = useRef<Cell[]>([]);
@@ -202,13 +212,15 @@ export function ForecastMap({ place, model, state, now, spread }: ForecastMapPro
     };
     map.on('zoomend', updateDensity);
     mapRef.current = map;
+    const detachPicker = attachPicker(map);
     return () => {
+      detachPicker();
       map.off('zoomend', updateDensity);
       removeMap(map);
       mapRef.current = null;
       cellsRef.current = [];
     };
-  }, [place.latitude, place.longitude, place.alias, place.name]);
+  }, [place.latitude, place.longitude, place.alias, place.name, attachPicker]);
 
   // Cases de la grille, creees une fois par grille.
   useEffect(() => {
@@ -394,15 +406,24 @@ export function ForecastMap({ place, model, state, now, spread }: ForecastMapPro
         </div>
       )}
 
-      <div
-        ref={containerRef}
-        className={styles.map}
-        aria-label={
-          isSpread
-            ? `Carte du désaccord entre modèles autour de ${place.name}`
-            : `Carte de prévision ${modelLabel} autour de ${place.name}`
-        }
-      />
+      <MapFrame reticle={picker.enabled}>
+        <div
+          ref={containerRef}
+          className={styles.map}
+          aria-label={
+            isSpread
+              ? `Carte du désaccord entre modèles autour de ${place.name}`
+              : `Carte de prévision ${modelLabel} autour de ${place.name}`
+          }
+        />
+      </MapFrame>
+      {picker.enabled && (
+        <MapPickerBar
+          label="Ouvrir le point au centre de la carte de prévision"
+          onOpenCenter={picker.openCenter}
+          message={picker.message}
+        />
+      )}
 
       {state.status === 'loading' && (
         <p className={styles.caption}>
@@ -453,6 +474,15 @@ export function ForecastMap({ place, model, state, now, spread }: ForecastMapPro
           </div>
 
           <p className={styles.summary}>{frameSummary(grid, index, layer, isSpread)}</p>
+
+          <MapCells
+            grid={grid}
+            index={index}
+            layer={layer}
+            isSpread={isSpread}
+            rainMinMm={RAIN_MIN_MM}
+            spreadMin={SPREAD_THRESHOLDS[layer === 'pluie' ? 'rain' : 'temperature'][0]}
+          />
 
           {isSpread ? (
             <ul

@@ -4,6 +4,7 @@ import { expect } from '@playwright/test';
 import type { BrowserContext, Page, Worker } from '@playwright/test';
 import { test } from './fixtures';
 import { LYON_URL, stubApis } from './apiStub';
+import { DAY_MS, daysSinceFixture } from './fixtureDays';
 
 /*
  * Veille en arriere-plan, de bout en bout dans Chromium : un vrai
@@ -12,11 +13,9 @@ import { LYON_URL, stubApis } from './apiStub';
  *
  * L'horloge du service worker n'est pas figee (celle de la page seule
  * l'est) : les reponses enregistrees sont decalees d'autant de jours
- * qu'il en separe aujourd'hui, pour rester a venir.
+ * qu'il en separe aujourd'hui, comptes en jours de Paris (voir fixtureDays.ts),
+ * pour rester a venir.
  */
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-const FIXTURE_DAY = Date.parse('2026-09-28T00:00:00Z');
 
 function live(name: string): unknown {
   return JSON.parse(readFileSync(`tests/fixtures/live/${name}`, 'utf8')) as unknown;
@@ -228,7 +227,7 @@ test('la veille notifie une alerte franchie et une vigilance orange, une seule f
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'Periodic Background Sync et DevTools : Chromium seul');
-  const days = Math.floor((Date.now() - FIXTURE_DAY) / DAY_MS);
+  const days = daysSinceFixture();
   await stubApis(page);
   await stubWorkerApis(context, days);
   await context.grantPermissions(['notifications']);
@@ -418,7 +417,7 @@ test('la veille notifie des eclairs vus pres d un favori, sans permission groupe
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'Periodic Background Sync et DevTools : Chromium seul');
-  const days = Math.floor((Date.now() - FIXTURE_DAY) / DAY_MS);
+  const days = daysSinceFixture();
   await stubApis(page);
   await stubWorkerApis(context, days);
   const requested: string[] = [];

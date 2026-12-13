@@ -114,4 +114,66 @@ describe('RadarMap', () => {
     }
     spy.mockRestore();
   });
+
+  describe('ouvrir un point de la carte (I8)', () => {
+    it('sans fonction d’ouverture, ne propose ni bouton ni réticule', () => {
+      vi.mocked(rainviewer.fetchRadarFrames).mockResolvedValue({ ok: true, value: [] });
+      const { container } = render(<RadarMap place={place} />);
+      expect(screen.queryByRole('button', { name: /Ouvrir le point/ })).not.toBeInTheDocument();
+      // Leaflet pose ses propres svg (le point du lieu) : on cherche le viseur, decoratif et sans focus.
+      expect(container.querySelector('svg[aria-hidden="true"][focusable="false"]')).toBeNull();
+    });
+
+    it('ouvre le point au centre de la carte au bouton, sans altitude (la réponse du modèle la donne)', async () => {
+      vi.mocked(rainviewer.fetchRadarFrames).mockResolvedValue({ ok: true, value: [] });
+      const onOpenPoint = vi.fn();
+      const user = userEvent.setup();
+      render(<RadarMap place={place} onOpenPoint={onOpenPoint} />);
+
+      await user.click(
+        screen.getByRole('button', { name: 'Ouvrir le point au centre de la carte radar' }),
+      );
+      expect(onOpenPoint).toHaveBeenCalledTimes(1);
+      expect(onOpenPoint).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: '45.4900:5.4700',
+          name: 'Point 45,49° N, 5,47° E',
+          latitude: 45.49,
+          longitude: 5.47,
+          elevation: 0,
+        }),
+      );
+    });
+
+    it('ouvre le point d’un clic droit ou d’un appui long (contextmenu de Leaflet)', () => {
+      vi.mocked(rainviewer.fetchRadarFrames).mockResolvedValue({ ok: true, value: [] });
+      const onOpenPoint = vi.fn();
+      render(<RadarMap place={place} onOpenPoint={onOpenPoint} />);
+
+      // jsdom n'a pas de taille : le coin de la carte est son centre.
+      fireEvent.contextMenu(screen.getByLabelText(`Carte radar autour de ${place.name}`), {
+        clientX: 0,
+        clientY: 0,
+      });
+      expect(onOpenPoint).toHaveBeenCalledTimes(1);
+      expect(onOpenPoint.mock.calls[0]?.[0]).toMatchObject({ id: '45.4900:5.4700' });
+    });
+
+    it('dit qu’un centre hors de la France métropolitaine n’a pas de prévision', async () => {
+      vi.mocked(rainviewer.fetchRadarFrames).mockResolvedValue({ ok: true, value: [] });
+      const onOpenPoint = vi.fn();
+      const user = userEvent.setup();
+      render(
+        <RadarMap
+          place={{ ...place, id: '51.5000:-0.1200', latitude: 51.5, longitude: -0.12 }}
+          onOpenPoint={onOpenPoint}
+        />,
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Ouvrir le point au centre de la carte radar' }),
+      );
+      expect(onOpenPoint).not.toHaveBeenCalled();
+      expect(screen.getByRole('status')).toHaveTextContent(/hors de la France métropolitaine/);
+    });
+  });
 });

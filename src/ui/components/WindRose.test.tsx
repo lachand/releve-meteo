@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { openValues } from '../../../tests/chartValues';
 import type { ForecastBundle, HourlyPoint, Place } from '../../domain/types';
 import { useCascadeView } from '../hooks/useCascadeView';
 import { WindRose } from './WindRose';
@@ -110,8 +111,9 @@ describe('WindRose', () => {
     expect(legend.getByText('très fort, 32 kt et plus')).toBeInTheDocument();
   });
 
-  it('expose une table equivalente, par direction et par force', () => {
+  it('expose une table équivalente, par direction et par force, sous « Voir les valeurs »', async () => {
     render(<Harness bundle={buildBundle()} />);
+    await openValues();
     const table = screen.getByRole('table', { name: /Répartition de la direction du vent/ });
     const row = within(table).getByRole('rowheader', { name: 'E' }).closest('tr');
     expect(row?.textContent).toBe('E40004');

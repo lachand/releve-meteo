@@ -3,10 +3,15 @@ import type { AlertHit } from '../domain/alerts';
 import type { SpreadCrossing, SpreadHit } from '../domain/spreadAlerts';
 import type { AlertRule } from '../domain/types';
 import type { AirHit } from '../domain/airAlerts';
+import type { ProbabilityHit } from '../domain/probabilityAlerts';
 import {
+  PAUSE_CHOICE_LABELS,
   airHitSentence,
   alertUnit,
   hitSentence,
+  hoursPhrase,
+  pauseSentence,
+  probabilityHitSentence,
   ruleSentence,
   spreadHitSentence,
 } from './alertPresentation';
@@ -173,5 +178,127 @@ describe('regles et phrases d air, de pollens et d UV', () => {
         hours: 1,
       }),
     ).toContain('(cypres)');
+  });
+});
+
+describe('alerte en probabilite', () => {
+  const frostRule: AlertRule = {
+    id: 'proba',
+    placeId: 'lyon',
+    variable: 'temperature',
+    comparator: 'lt',
+    threshold: 0,
+    enabled: true,
+    kind: 'probability',
+    probability: 40,
+  };
+
+  it('dit la regle avec le pourcentage de scenarios, dans l unite choisie', () => {
+    expect(ruleSentence(frostRule, 'kmh')).toBe(
+      'Température sous 0\u00a0°C pour au moins 40\u00a0% des scénarios de l’ensemble',
+    );
+    expect(
+      ruleSentence(
+        { ...frostRule, variable: 'wind', comparator: 'gt', threshold: 60, probability: 25 },
+        'kt',
+      ),
+    ).toBe('Rafales au-dessus de 32,4\u00a0kt pour au moins 25\u00a0% des scénarios de l’ensemble');
+  });
+
+  const hit: ProbabilityHit = {
+    rule: frostRule,
+    first: { time: '2026-09-29T04:00', share: 0.41 },
+    peak: { time: '2026-09-29T06:00', share: 0.62 },
+    hours: 3,
+    anyTime: 0.82,
+    memberCount: 51,
+  };
+
+  it('dit quand, la part des scenarios, le pic, la duree et la part sur tout l horizon', () => {
+    expect(probabilityHitSentence(hit)).toBe(
+      'dès mardi 04h, jusqu’à 62\u00a0% des 51 scénarios de l’ensemble ECMWF mardi 06h, 3\u00a0h au total, et 82\u00a0% des scénarios au moins une fois sur 72\u00a0h',
+    );
+  });
+
+  it('abrege quand le pic est la premiere heure, et dit une heure seule', () => {
+    expect(
+      probabilityHitSentence({
+        ...hit,
+        peak: { time: hit.first.time, share: 0.41 },
+        hours: 1,
+        anyTime: 0.41,
+      }),
+    ).toBe(
+      'dès mardi 04h, 41\u00a0% des 51 scénarios de l’ensemble ECMWF, une heure, et 41\u00a0% des scénarios au moins une fois sur 72\u00a0h',
+    );
+  });
+});
+
+describe('hoursPhrase', () => {
+  it('dit la plage en heures, minuit en toutes lettres', () => {
+    expect(hoursPhrase({ fromHour: 7, toHour: 22 })).toBe('de 7\u00a0h à 22\u00a0h');
+    expect(hoursPhrase({ fromHour: 22, toHour: 7 })).toBe('de 22\u00a0h à 7\u00a0h');
+    expect(hoursPhrase({ fromHour: 0, toHour: 7 })).toBe('de minuit à 7\u00a0h');
+    expect(hoursPhrase({ fromHour: 18, toHour: 0 })).toBe('de 18\u00a0h à minuit');
+  });
+});
+
+describe('ruleSentence, plage d heures', () => {
+  it('ajoute la plage a la phrase de la regle, pour chaque type de regle', () => {
+    const hours = { fromHour: 22, toHour: 7 };
+    expect(ruleSentence({ ...gusts, hours }, 'kmh')).toBe(
+      'Rafales au-dessus de 60\u00a0km/h, de 22\u00a0h à 7\u00a0h',
+    );
+    expect(
+      ruleSentence(
+        { ...gusts, kind: 'spread', variable: 'temperature', threshold: 3, hours },
+        'kmh',
+      ),
+    ).toBe('Modèles en désaccord de plus de 3\u00a0°C sur la température, de 22\u00a0h à 7\u00a0h');
+    expect(
+      ruleSentence(
+        {
+          ...gusts,
+          kind: 'probability',
+          variable: 'temperature',
+          threshold: 0,
+          probability: 40,
+          hours,
+        },
+        'kmh',
+      ),
+    ).toBe(
+      'Température au-dessus de 0\u00a0°C pour au moins 40\u00a0% des scénarios de l’ensemble, de 22\u00a0h à 7\u00a0h',
+    );
+    expect(
+      ruleSentence(
+        { ...gusts, kind: 'air', variable: 'uv', comparator: 'gt', threshold: 6, hours },
+        'kmh',
+      ),
+    ).toBe('Indice UV au-dessus de 6, de 22\u00a0h à 7\u00a0h');
+  });
+
+  it('ne change rien pour une regle sans plage, ni pour deux bornes egales (toutes les heures)', () => {
+    expect(ruleSentence(gusts, 'kmh')).toBe('Rafales au-dessus de 60\u00a0km/h');
+    expect(ruleSentence({ ...gusts, hours: { fromHour: 5, toHour: 5 } }, 'kmh')).toBe(
+      'Rafales au-dessus de 60\u00a0km/h',
+    );
+  });
+});
+
+describe('pauseSentence', () => {
+  it('dit jusqu a quand, a l heure du lieu', () => {
+    // 2026-12-17 06:00 UTC = jeudi 07h a Paris (heure d'hiver).
+    expect(pauseSentence(Date.parse('2026-12-17T06:00:00Z'))).toBe('En pause jusqu’à jeudi 07h');
+    // En ete, la meme heure UTC tombe une heure plus tard.
+    expect(pauseSentence(Date.parse('2026-07-16T06:00:00Z'))).toBe('En pause jusqu’à jeudi 08h');
+  });
+
+  it('nomme les trois durees proposees', () => {
+    expect(PAUSE_CHOICE_LABELS).toEqual({
+      day: '24 heures',
+      tomorrow: 'Jusqu’à demain matin',
+      week: 'Une semaine',
+    });
   });
 });

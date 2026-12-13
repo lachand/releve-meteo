@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { openValues } from '../../../tests/chartValues';
 import type { ComparisonHour } from '../../domain/dayDigest';
 import type { ModelId, Place } from '../../domain/types';
 import type { FavouriteSnapshot } from '../hooks/useFavouriteSnapshots';
@@ -52,18 +53,14 @@ describe('PlaceComparison', () => {
         activePlaceId="Lyon"
       />,
     );
-    expect(
-      screen.getByText(/dès que la prévision de deux favoris est chargée/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/dès que la prévision de deux lieux est chargée/)).toBeInTheDocument();
     rerender(
       <PlaceComparison
         snapshots={[LYON, { place: place('Pau'), status: 'error' }, { ...NICE, hours: [] }]}
         activePlaceId="Lyon"
       />,
     );
-    expect(
-      screen.getByText(/dès que la prévision de deux favoris est chargée/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/dès que la prévision de deux lieux est chargée/)).toBeInTheDocument();
   });
 
   it('compare le lieu ouvert au suivant, et nomme le modele de chacun, sans le cacher', () => {
@@ -84,6 +81,28 @@ describe('PlaceComparison', () => {
     expect(
       screen.getByText(/une partie de l’écart peut venir de deux modèles différents/),
     ).toBeInTheDocument();
+  });
+
+  it('donne, sous « Voir les valeurs » de chaque graphique, les deux lieux et le modèle de chacun', async () => {
+    render(<PlaceComparison snapshots={[LYON, BREST]} activePlaceId="Lyon" />);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    await openValues('Température');
+    const table = screen.getByRole('table', {
+      name: /Température, Lyon et Chez nous, 48 heures \(prévue\)/,
+    });
+    const second = within(table).getAllByRole('row')[2] as HTMLElement;
+    // 11 h : Lyon 16 °C selon AROME, Chez nous 16 °C selon ARPEGE (le modèle change d'une heure à l'autre).
+    expect(
+      within(second)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent?.replace(/\u00a0/g, ' ')),
+    ).toEqual(['16,0 °C', 'AROME', '16,0 °C', 'ARPEGE']);
+    // La pluie a son propre tableau, et une heure sans valeur y reste un tiret.
+    await openValues('Pluie');
+    const rain = screen.getByRole('table', { name: /Pluie par heure, Lyon et Chez nous/ });
+    expect(
+      within(within(rain).getAllByRole('row')[2] as HTMLElement).getAllByRole('cell')[0],
+    ).toHaveTextContent('–');
   });
 
   it('laisse choisir les deux lieux, sans jamais comparer un lieu a lui-meme', async () => {

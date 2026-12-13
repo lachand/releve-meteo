@@ -63,6 +63,84 @@ describe('ShareButton', () => {
     expect(await screen.findByText('Lien copié.')).toBeInTheDocument();
   });
 
+  describe('bilan en texte', () => {
+    const TEXT =
+      'Fiabilité à Lyon, dimanche 27 septembre 2026 (Relevé)\n\nHier : prévu 14 °C.\n\nhttps://releve.example/?lat=45.7578';
+
+    it('partage le texte entier au partage natif, sans répéter l’adresse déjà dans le texte', async () => {
+      const share = vi.fn().mockResolvedValue(undefined);
+      const writeText = vi.fn();
+      const user = userEvent.setup();
+      stubNavigator({ share, writeText });
+      render(
+        <ShareButton
+          url={URL}
+          title="Lyon"
+          text={TEXT}
+          noun="Bilan"
+          visibleLabel="Partager ce bilan"
+        />,
+      );
+      await user.click(screen.getByRole('button', { name: 'Partager ce bilan' }));
+      expect(share).toHaveBeenCalledWith({ title: 'Lyon', text: TEXT });
+      expect(writeText).not.toHaveBeenCalled();
+      expect(await screen.findByText('Bilan partagé.')).toBeInTheDocument();
+    });
+
+    it('copie le texte entier, pas le seul lien, quand le partage natif manque', async () => {
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      const user = userEvent.setup();
+      stubNavigator({ writeText });
+      render(
+        <ShareButton
+          url={URL}
+          title="Lyon"
+          text={TEXT}
+          noun="Bilan"
+          visibleLabel="Partager ce bilan"
+        />,
+      );
+      await user.click(screen.getByRole('button', { name: 'Partager ce bilan' }));
+      expect(writeText).toHaveBeenCalledWith(TEXT);
+      expect(await screen.findByText('Bilan copié.')).toBeInTheDocument();
+    });
+
+    it('se rabat sur le texte copié quand le partage natif échoue', async () => {
+      const share = vi.fn().mockRejectedValue(new Error('indisponible'));
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      const user = userEvent.setup();
+      stubNavigator({ share, writeText });
+      render(
+        <ShareButton url={URL} title="Lyon" text={TEXT} noun="Bilan" visibleLabel="Partager" />,
+      );
+      await user.click(screen.getByRole('button'));
+      expect(writeText).toHaveBeenCalledWith(TEXT);
+    });
+
+    it('prend pour nom son intitulé visible, sans infobulle qui en dirait un autre', () => {
+      stubNavigator({ writeText: vi.fn() });
+      render(
+        <ShareButton
+          url={URL}
+          title="Lyon"
+          text={TEXT}
+          noun="Bilan"
+          visibleLabel="Partager ce bilan"
+        />,
+      );
+      const button = screen.getByRole('button', { name: 'Partager ce bilan' });
+      expect(button).not.toHaveAttribute('aria-label');
+      expect(button).not.toHaveAttribute('title');
+    });
+
+    it('reste une icône nommée quand aucun intitulé visible n’est donné', () => {
+      stubNavigator({ writeText: vi.fn() });
+      render(<ShareButton url={URL} title="Lyon" label="Copier le bilan" />);
+      const button = screen.getByRole('button', { name: 'Copier le bilan' });
+      expect(button).toHaveAttribute('title', 'Copier le bilan');
+    });
+  });
+
   it('dit quand rien ne marche, puis efface le message', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });

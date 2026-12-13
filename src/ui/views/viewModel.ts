@@ -2,14 +2,16 @@ import type { AirQualitySeries } from '../../data/clients/airQuality';
 import type { VerificationReport } from '../../data/clients/verification';
 import type { Nowcast } from '../../data/mappers/nowcastMapper';
 import type { StationReport, VigilanceReport } from '../../data/repository';
+import type { AerodromeObservation } from '../../domain/aerodromes';
 import type { AlertHit } from '../../domain/alerts';
 import type { AirHit } from '../../domain/airAlerts';
+import type { ProbabilityHit } from '../../domain/probabilityAlerts';
 import type { SpreadHit } from '../../domain/spreadAlerts';
 import type { ConfidenceVerdict } from '../../domain/confidence';
 import type { BlendedDay } from '../../domain/dailyBlend';
 import type { EnsembleDay, RainOutlookHour, TemperatureSpaghetti } from '../../domain/ensemble';
 import type { PhenomenonEpisode } from '../../domain/phenomena';
-import type { MarineHourly, WaveOutlook } from '../../domain/marine';
+import type { MarineHourly, SeaLevelOutlook, WaveOutlook } from '../../domain/marine';
 import type { DayNormal } from '../../domain/normals';
 import type { RainCheck } from '../../domain/rainCheck';
 import type { StationCheck } from '../../domain/stationCheck';
@@ -60,12 +62,19 @@ export interface ForecastViewModel {
   readonly marine: {
     readonly state: DatasetState<MarineHourly>;
     readonly outlook: WaveOutlook | null;
+    /** Niveau de la mer et marée ; null sans deux niveaux connus. */
+    readonly seaLevel: SeaLevelOutlook | null;
   } | null;
   readonly ensembleMembers: number;
   readonly ensembleState: DatasetState<unknown>['status'];
   readonly verification: DatasetState<VerificationReport>;
   readonly airQuality: DatasetState<AirQualitySeries>;
   readonly nowcast: DatasetState<Nowcast>;
+  /**
+   * Dernier bulletin de l'aerodrome voisin le plus proche (METAR, via le relais des observations) ;
+   * null tant que le relais n'est pas lu ou s'il est injoignable : la page se tait alors.
+   */
+  readonly aerodrome: AerodromeObservation | null;
   /** Releves recents de la station representative du lieu. */
   readonly station: DatasetState<StationReport>;
   /** Dernier releve face aux modeles, null tant qu'il n'existe pas. */
@@ -93,20 +102,34 @@ export interface ForecastViewModel {
   readonly currentHour: string;
   readonly preferred: ModelId | null;
   readonly setPreferred: (model: ModelId | null) => void;
-  readonly navigate: (view: ViewKey) => void;
+  /**
+   * Change d'onglet. Avec `sectionId`, ouvre ce feuillet repliable de l'onglet d'arrivee et defile
+   * jusqu'a lui (au lieu de revenir en haut de page).
+   */
+  readonly navigate: (view: ViewKey, sectionId?: string) => void;
   /** Lieux favoris, dans l'ordre choisi. */
   readonly favourites: readonly Place[];
   /** Ouvre le releve d'un autre lieu, dans la vue courante. */
   readonly openPlace: (place: Place) => void;
+  /**
+   * Ouvre le releve d'un point de la carte (appui long, clic droit, bouton au centre). Comme
+   * `openPlace`, puis le titre du lieu prend le focus : le point n'a pas de nom de commune, c'est
+   * le titre qui le dit, et la carte qui portait le bouton disparait avec l'ancien lieu.
+   */
+  readonly openPoint: (place: Place) => void;
   /** Alertes personnelles de ce lieu, et celles que la prevision franchit. */
   /** Lecture rapide : l'accueil ne garde que l'essentiel. */
   readonly quick: boolean;
   readonly alertRules: readonly AlertRule[];
   readonly alertHits: readonly AlertHit[];
   readonly spreadHits: readonly SpreadHit[];
+  /** Regles en probabilite (part des membres de l'ensemble) atteintes. */
+  readonly probabilityHits: readonly ProbabilityHit[];
   /** Regles d'air, de pollens et d'UV depassees (prevision CAMS). */
   readonly airHits: readonly AirHit[];
   readonly addAlert: (rule: NewAlertRule) => void;
   readonly toggleAlert: (id: string) => void;
   readonly removeAlert: (id: string) => void;
+  /** Met une regle en pause jusqu'a cet instant (epoch ms), ou la reprend (null). */
+  readonly pauseAlert: (id: string, untilUtcMs: number | null) => void;
 }

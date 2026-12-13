@@ -6,10 +6,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { server } from '../../../tests/msw';
 import { deleteDbForTests } from '../../data/cache/db';
 import { resetMemoryDatasetStore } from '../../data/cache/datasetStore';
+import { readDiagnostics } from '../../data/cache/diagnostics';
 import { resetMemoryForecastStore } from '../../data/cache/forecastStore';
 import { resetMemoryGeocodingStore } from '../../data/cache/geocodingStore';
 import { clearModelChoices } from '../../data/cache/modelChoice';
-import { resetMemoryPreferencesForTests } from '../../data/cache/preferences';
+import {
+  readLastPlace,
+  resetMemoryLastPlaceForTests,
+  writeLastPlace,
+} from '../../data/cache/lastPlace';
+import {
+  defaultPreferences,
+  readPreferences,
+  resetMemoryPreferencesForTests,
+  writePreferences,
+} from '../../data/cache/preferences';
+import { recordOutlook } from '../../data/cache/outlookStore';
 import { recordSnapshot } from '../../data/cache/snapshotStore';
 import type { ForecastSnapshot } from '../../domain/leadScores';
 import type { LocalIsoHour } from '../../domain/types';
@@ -25,7 +37,10 @@ import meteostatDataUrl from '../../../tests/fixtures/live/meteostat-07480-2026.
 import nowcastRaw from '../../../tests/fixtures/live/nowcast-lyon.json?raw';
 import previousRunsRaw from '../../../tests/fixtures/live/previous-runs-bron.json?raw';
 import vigilanceRaw from '../../../tests/fixtures/live/vigilance-rhone.json?raw';
+import relayFrance from '../../../tests/fixtures/live/relay-france.json';
+import { shiftedRelay } from '../../../tests/fixtures/relay';
 import { stationPointPayload } from '../../../tests/fixtures/stationPoint';
+import { OBSERVATIONS_URL } from '../../data/clients/observations';
 import { App } from './App';
 
 /*
@@ -50,7 +65,9 @@ function meteostatBytes(): ArrayBuffer {
 const VIGILANCE_URL =
   'https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/weatherref-france-vigilance-meteo-departement/records';
 
-function liveHandlers(options: { failForecast?: boolean; failVerification?: boolean } = {}) {
+function liveHandlers(
+  options: { failForecast?: boolean; failVerification?: boolean; relay?: object } = {},
+) {
   return [
     http.get('https://geocoding-api.open-meteo.com/v1/search', () =>
       HttpResponse.json(live(geocodingRaw)),
@@ -94,6 +111,13 @@ function liveHandlers(options: { failForecast?: boolean; failVerification?: bool
       }),
     ),
     http.get(VIGILANCE_URL, () => HttpResponse.json(live(vigilanceRaw))),
+    // Par defaut le relais des observations n'est pas publie (l'etat des lieux avant la premiere
+    // publication) ; les tests de l'aerodrome lui donnent un fichier.
+    http.get(OBSERVATIONS_URL, () =>
+      options.relay === undefined
+        ? new HttpResponse(null, { status: 404 })
+        : HttpResponse.json(options.relay),
+    ),
     http.get('*/data/departements-fr.json', () => HttpResponse.json(departments)),
     http.get('*/data/stations-fr.json', () =>
       HttpResponse.json([
@@ -123,6 +147,7 @@ beforeEach(async () => {
   clearModelChoices();
   localStorage.clear();
   resetMemoryPreferencesForTests();
+  resetMemoryLastPlaceForTests();
   window.history.replaceState(null, '', '/');
 });
 
@@ -136,6 +161,54 @@ describe('App', { timeout: 30000 }, () => {
     render(<App />);
     expect(screen.getByText('Aucun lieu au carnet.')).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  });
+
+  it('retient le lieu ouvert et le rouvre au lancement suivant, sans adresse', async () => {
+    server.use(...liveHandlers({ failVerification: true }));
+    await openLyon();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lyon' })).toBeInTheDocument();
+    expect(readLastPlace()?.name).toBe('Lyon');
+
+    // L'application est relancee : plus d'adresse, plus d'etat, seul le stockage reste.
+    cleanup();
+    window.history.replaceState(null, '', '/');
+    render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lyon' })).toBeInTheDocument();
+    expect(screen.queryByText('Aucun lieu au carnet.')).not.toBeInTheDocument();
+  });
+
+  it('ouvre le premier favori quand aucun lieu n a encore ete ouvert', async () => {
+    server.use(...liveHandlers({ failVerification: true }));
+    const lyon = {
+      id: '45.7578:4.8320',
+      name: 'Lyon',
+      latitude: 45.7578,
+      longitude: 4.832,
+      elevation: 170,
+      admin: 'Rhône',
+      alias: null,
+    };
+    writePreferences({ ...defaultPreferences(), favourites: [lyon] });
+    render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lyon' })).toBeInTheDocument();
+  });
+
+  it('laisse l adresse l emporter sur le dernier lieu : lien partage, clic sur un widget', async () => {
+    server.use(...liveHandlers({ failVerification: true }));
+    writeLastPlace({
+      id: '48.8566:2.3522',
+      name: 'Paris',
+      latitude: 48.8566,
+      longitude: 2.3522,
+      elevation: 35,
+      admin: 'Paris',
+      alias: null,
+    });
+    window.history.replaceState(null, '', '/?lat=45.7578&lon=4.832&nom=Lyon&alt=170');
+    render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lyon' })).toBeInTheDocument();
+    // Et le lieu de l'adresse devient le dernier lieu.
+    expect(readLastPlace()?.name).toBe('Lyon');
   });
 
   it('explique en trois lignes, avant tout lieu, d ou vient chaque valeur', () => {
@@ -187,11 +260,66 @@ describe('App', { timeout: 30000 }, () => {
       screen.queryByRole('heading', { name: 'Neige et isotherme 0 °C' }),
     ).not.toBeInTheDocument();
     // Bulletin : le modele, sa valeur, l'ecart chiffre des autres et la confiance.
+    // (« Quand ? » redit un bulletin pour une autre heure : on cherche celui de « Maintenant ».)
+    const now = screen.getByText('Maintenant', { selector: 'p' }).closest('section');
+    expect(now).not.toBeNull();
     expect(
-      screen.getByText(
+      within(now as HTMLElement).getByText(
         /^AROME prévoit \d+\s°C\. Les \d autres modèles s’en écartent de .*\s: confiance /,
       ),
     ).toBeInTheDocument();
+  });
+
+  it('propose le bulletin à une autre heure sous « Maintenant », avec le modèle retenu à ce moment-là', async () => {
+    server.use(...liveHandlers({ failVerification: true }));
+    await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+
+    const when = screen
+      .getByRole('heading', { name: 'Le bulletin à l’heure de votre choix' })
+      .closest('section') as HTMLElement;
+    // Les pastilles proposent les heures des trois jours qui viennent ; la premiere est deja lue.
+    const chips = within(
+      within(when).getByRole('group', { name: 'Heures proposées' }),
+    ).getAllByRole('button');
+    expect(chips.length).toBeGreaterThan(3);
+    expect(chips.filter((chip) => chip.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
+    expect(within(when).getByRole('status')).toHaveTextContent(/AROME prévoit \d+\s°C\./);
+    // Un appui sur une autre pastille change l'heure lue, sans attendre.
+    const other = chips.find((chip) => chip.getAttribute('aria-pressed') === 'false');
+    expect(other).toBeDefined();
+    await userEvent.click(other as HTMLElement);
+    expect(other).toHaveAttribute('aria-pressed', 'true');
+    expect(within(when).getByRole('status')).toHaveTextContent(
+      new RegExp(`^${(other as HTMLElement).textContent}`),
+    );
+    // Le curseur couvre les 72 prochaines heures.
+    expect(within(when).getByRole('slider')).toHaveAttribute('max', '72');
+  });
+
+  it('propose de noter ce que l’on voit dehors, garde ce que les modèles prévoyaient, et se laisse annuler', async () => {
+    server.use(...liveHandlers({ failVerification: true }));
+    await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+
+    const bar = screen
+      .getByRole('heading', { name: 'Qu’y a-t-il dehors ?' })
+      .closest('section') as HTMLElement;
+    const group = within(bar).getByRole('group', { name: 'Ce que vous voyez dehors' });
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Il pleut', 'Sec', 'Brouillard', 'Neige']);
+    await userEvent.click(within(group).getByRole('button', { name: 'Il pleut' }));
+    // La confirmation dit ce que chaque modele prevoyait pour l'heure, nomme.
+    const status = within(bar).getByRole('status');
+    expect(status).toHaveTextContent(/^Noté\s: il pleut\./);
+    expect(status).toHaveTextContent(/AROME\s: /);
+    // Le geste est garde sur l'appareil ; « Annuler » le retire.
+    expect(JSON.parse(localStorage.getItem('meteo-fr:quick-observations') ?? '[]')).toHaveLength(1);
+    await userEvent.click(within(bar).getByRole('button', { name: 'Annuler' }));
+    expect(JSON.parse(localStorage.getItem('meteo-fr:quick-observations') ?? '[]')).toHaveLength(0);
   });
 
   it("affiche un etat d'erreur avec une action de reprise quand la prevision echoue", async () => {
@@ -274,6 +402,40 @@ describe('App', { timeout: 30000 }, () => {
     expect(screen.getByRole('tab', { name: 'Cartes' })).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('garde la prevision sur l appareil et dit qu elle compare des demain', async () => {
+    server.use(...liveHandlers());
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await user.click(screen.getByRole('tab', { name: '15 jours' }));
+    expect(
+      await screen.findByText(/la comparaison apparaîtra dès qu’une prévision aura été gardée/),
+    ).toBeInTheDocument();
+  });
+
+  it('dit ce que la prevision a change depuis hier, d apres la prevision gardee', async () => {
+    server.use(...liveHandlers());
+    // Hier a la meme heure, Relevé annoncait un tout autre temps pour demain.
+    await recordOutlook(
+      '45.7485:4.8467',
+      {
+        issuedAt: FIXTURE_NOW.getTime() - 24 * 60 * 60 * 1000,
+        days: [{ date: '2026-09-29', model: 'arome', tempMax: -20, tempMin: -30, rain: 0 }],
+      },
+      FIXTURE_NOW,
+    );
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await user.click(screen.getByRole('tab', { name: '15 jours' }));
+    const section = (await screen.findByText('La prévision a bougé')).closest('section');
+    expect(section).not.toBeNull();
+    expect(
+      await within(section as HTMLElement).findByText(
+        /(a|ont) bougé depuis la prévision gardée hier/,
+      ),
+    ).toBeInTheDocument();
+    expect(within(section as HTMLElement).getByText(/mardi : maximum/)).toBeInTheDocument();
+  });
+
   it('ouvre les cartes : radar observe et prevision du modele retenu sur la grille', async () => {
     // Sans mesure locale, le choix tient a la maille seule : AROME, a coup sur.
     server.use(...liveHandlers({ failVerification: true }));
@@ -309,9 +471,51 @@ describe('App', { timeout: 30000 }, () => {
     expect(await favourites.findByText(/selon AROME$/)).toBeInTheDocument();
   });
 
+  it('enregistre en favori l altitude lue dans la prevision, pas le 0 d un lieu ouvert sans altitude', async () => {
+    server.use(...liveHandlers({ failVerification: true }));
+    // Un lien sans `alt` ouvre le lieu a 0 m ; le modele repond a 161 m et c'est cette altitude
+    // qui sert au terrain et au choix de la station : l'etoile doit garder la meme.
+    window.history.replaceState(null, '', '/?lat=45.76&lon=4.84&nom=Lyon');
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    expect(screen.getByText(/161 m/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ajouter aux favoris' }));
+    const [saved] = readPreferences().favourites;
+    expect(saved?.id).toBe('45.7600:4.8400');
+    expect(saved?.elevation).toBe(161);
+  });
+
+  it('ouvre un point de la carte radar : le titre du lieu le nomme et prend le focus, le point est retenu', async () => {
+    server.use(...liveHandlers({ failVerification: true }));
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await user.click(screen.getByRole('tab', { name: 'Cartes' }));
+    const button = await screen.findByRole('button', {
+      name: 'Ouvrir le point au centre de la carte radar',
+    });
+
+    await user.click(button);
+    // Le point n'a pas de nom de commune : ses coordonnees arrondies le nomment.
+    const title = await screen.findByRole('heading', {
+      level: 1,
+      name: /^Point \d{2},\d{2}° N, \d,\d{2}° E$/,
+    });
+    // Le bouton disparait avec la carte : le titre prend le focus, et le lecteur d'ecran le lit.
+    expect(title).toHaveFocus();
+    expect(readLastPlace()?.name).toBe(title.textContent);
+    // La prevision de ce point arrive : l'onglet reste sur les cartes, recentrees sur lui, et l'altitude
+    // vient du modele (le point est ouvert a 0 m).
+    expect(
+      await screen.findByLabelText(/^Carte radar autour de Point /, {}, { timeout: 4000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/161 m/)).toBeInTheDocument();
+  });
+
   it('compare deux favoris dans un tableau : valeur, extremes, pluie, rafales et modele', async () => {
     // Sans mesure locale, le choix tient a la maille seule : AROME, a coup sur.
     server.use(...liveHandlers({ failVerification: true }));
+    // Lyon est le lieu ouvert (meme identifiant que la geolocalisation) : deux favoris, deux lignes.
     const favourite = (name: string, latitude: number, longitude: number) => ({
       id: `${latitude.toFixed(4)}:${longitude.toFixed(4)}`,
       name,
@@ -325,7 +529,10 @@ describe('App', { timeout: 30000 }, () => {
       'meteo-fr:prefs',
       JSON.stringify({
         version: 1,
-        favourites: [favourite('Lyon', 45.7578, 4.832), favourite('Villeurbanne', 45.7719, 4.8902)],
+        favourites: [
+          favourite('Lyon', 45.74846, 4.84671),
+          favourite('Villeurbanne', 45.7719, 4.8902),
+        ],
         units: { temperature: 'C', wind: 'kmh' },
         theme: 'auto',
         solar: { peakKwp: null },
@@ -338,7 +545,7 @@ describe('App', { timeout: 30000 }, () => {
     await user.click(screen.getByRole('tab', { name: 'Cartes' }));
     const table = await screen.findByRole(
       'table',
-      { name: /Comparaison des lieux favoris/ },
+      { name: /Comparaison de mes lieux/ },
       { timeout: 8000 },
     );
     const rows = within(table).getAllByRole('row').slice(1);
@@ -346,6 +553,58 @@ describe('App', { timeout: 30000 }, () => {
     // Les deux lieux recoivent la meme prevision enregistree : modele nomme, valeurs chiffrees.
     await within(table).findAllByText('AROME', {}, { timeout: 8000 });
     expect(within(rows[0] as HTMLElement).getAllByRole('cell')[1]?.textContent).toMatch(/^\d+$/);
+  });
+
+  it('ajoute a la comparaison le lieu ouvert quand il n est pas un favori, et le dit', async () => {
+    server.use(...liveHandlers({ failVerification: true }));
+    // Un seul favori (Villeurbanne) ; Lyon, ouvert, n'en est pas un : la comparaison le compte quand meme.
+    localStorage.setItem(
+      'meteo-fr:prefs',
+      JSON.stringify({
+        version: 1,
+        favourites: [
+          {
+            id: '45.7719:4.8902',
+            name: 'Villeurbanne',
+            latitude: 45.7719,
+            longitude: 4.8902,
+            elevation: 170,
+            admin: null,
+            alias: null,
+          },
+        ],
+        units: { temperature: 'C', wind: 'kmh' },
+        theme: 'auto',
+        solar: { peakKwp: null },
+        apiKeys: { vigilance: null, infoclimat: null },
+        alerts: [],
+      }),
+    );
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await user.click(screen.getByRole('tab', { name: 'Cartes' }));
+    const table = await screen.findByRole(
+      'table',
+      { name: /Comparaison de mes lieux/ },
+      { timeout: 8000 },
+    );
+
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(2);
+    // Le lieu ouvert vient en premier, marque hors favoris ; le favori suit, sans marque.
+    expect(within(rows[0] as HTMLElement).getByRole('button', { name: 'Lyon' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    expect(rows[0]).toHaveTextContent(/hors favoris/);
+    expect(rows[1]).toHaveTextContent(/Villeurbanne/);
+    expect(rows[1]).not.toHaveTextContent(/hors favoris/);
+    // Sa ligne est celle de la cascade de la page : un modele nomme, des valeurs chiffrees.
+    expect(await within(rows[0] as HTMLElement).findByText('AROME')).toBeInTheDocument();
+    expect(within(rows[0] as HTMLElement).getAllByRole('cell')[1]?.textContent).toMatch(/^\d+$/);
+    // La carte "Mes lieux, en ce moment" ne compte que les favoris.
+    const marks = within(screen.getByRole('list', { name: 'Mes lieux, valeurs du moment' }));
+    expect(marks.getAllByRole('listitem')).toHaveLength(1);
   });
 
   it('signale une alerte personnelle franchie par la prevision', async () => {
@@ -472,6 +731,27 @@ describe('App', { timeout: 30000 }, () => {
     expect(line.textContent).toContain('réanalyse ERA5');
   }, 20000);
 
+  it('demande les normales a l altitude lue dans la prevision, pas au 0 m d un lieu ouvert sans altitude', async () => {
+    // Un lien sans `alt`, une position ou un point de carte ouvrent un lieu a 0 m, que la reponse du modele
+    // remplace par 161 m : les normales du niveau de la mer, gardees un mois, fausseraient l'ecart annonce.
+    const elevations: string[] = [];
+    server.use(...liveHandlers());
+    server.use(
+      http.get('https://archive-api.open-meteo.com/v1/archive', ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        if (!params.has('daily')) {
+          return HttpResponse.json(live(archiveRaw));
+        }
+        elevations.push(params.get('elevation') ?? 'absent');
+        return HttpResponse.json(climateBody());
+      }),
+    );
+    window.history.replaceState(null, '', '/?lat=45.76&lon=4.84&nom=Lyon');
+    render(<App />);
+    await screen.findByText(/au-dessus de la normale 1991-2020 \(18/, {}, { timeout: 10000 });
+    expect(elevations).toEqual(['161']);
+  }, 20000);
+
   it('montre mer et houle pour un lieu du littoral, et rien pour un lieu a l interieur', async () => {
     const hours = Array.from({ length: 72 }, (_, i) => {
       const day = 28 + Math.floor(i / 24);
@@ -486,6 +766,18 @@ describe('App', { timeout: 30000 }, () => {
             wave_height: hours.map(() => 1.6),
             wave_period: hours.map(() => 9),
             wave_direction: hours.map(() => 300),
+            swell_wave_height: hours.map(() => 1.2),
+            swell_wave_period: hours.map(() => 12),
+            swell_wave_direction: hours.map(() => 290),
+            wind_wave_height: hours.map(() => 0.9),
+            wind_wave_period: hours.map(() => 5),
+            wind_wave_direction: hours.map(() => 310),
+            sea_surface_temperature: hours.map(() => 16.4),
+            // Une maree de 3 m d'amplitude qui monte a 15h (l'heure figee de l'essai) : la mer monte,
+            // et ses pleines et basses mers a venir sont dites.
+            sea_level_height_msl: hours.map(
+              (_, i) => Math.round(Math.sin((2 * Math.PI * (i - 14.9)) / 12.4) * 300) / 100,
+            ),
           },
         }),
       ),
@@ -498,6 +790,17 @@ describe('App', { timeout: 30000 }, () => {
     expect(
       await screen.findByText(/^Mer agitée : vagues de 1,6/, {}, { timeout: 10000 }),
     ).toBeInTheDocument();
+    // Houle, clapot, eau et niveau de la mer arrivent jusqu'a la page, marques comme previsions.
+    expect(
+      screen.getByText(/^Houle de 1,2 m, période 12 s, venant du O ; clapot de 0,9 m/),
+    ).toHaveAttribute('data-provenance', 'forecast');
+    expect(screen.getByText(/^Température de l’eau en surface : 16/)).toBeInTheDocument();
+    expect(screen.getByText(/^La mer monte : niveau actuel \+0,\d m\./)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('list', { name: 'Prochaines pleines et basses mers' })).getAllByRole(
+        'listitem',
+      ).length,
+    ).toBeGreaterThan(0);
   }, 30000);
 
   it('ne montre pas de mer pour un lieu a l interieur des terres', async () => {
@@ -525,6 +828,96 @@ describe('App', { timeout: 30000 }, () => {
         { timeout: 15000 },
       ),
     ).toBeInTheDocument();
+  }, 30000);
+
+  it('renvoie de l’onglet Modèles à l’audit du choix, qui attend ses premiers jours comparés', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    server.use(...liveHandlers());
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await user.click(screen.getByRole('tab', { name: 'Modèles' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Voir l’audit du choix, dans Fiabilité' }),
+    );
+    const heading = await screen.findByRole('heading', {
+      name: 'Le choix automatique était-il le bon ?',
+    });
+    const section = heading.closest('section') as HTMLElement;
+    // Le feuillet est replié d'office : le lien l'ouvre (il n'existait pas encore quand la demande
+    // est partie : l'onglet se charge à la demande), la page y défile et son titre prend le focus.
+    expect(section.querySelector('details')).toHaveAttribute('open');
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
+    expect(section.querySelector('summary')).toHaveFocus();
+    // Une ouverture par lien n'est pas un choix : rien n'est retenu sur l'appareil.
+    expect(localStorage.getItem('meteo-fr:section:choix')).toBeNull();
+    // Rien n'est gardé sur cet appareil neuf : l'audit dit ce qui lui manque, sans conclure.
+    expect(
+      await within(section).findByText(/L’audit commence quand un jour est à la fois au journal/),
+    ).toBeInTheDocument();
+  }, 30000);
+
+  it('résume la fiabilité en cinq lignes en tête de l’onglet, chacune menant à son feuillet', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    server.use(...liveHandlers());
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await user.click(screen.getByRole('tab', { name: 'Fiabilité' }));
+
+    const heading = await screen.findByRole('heading', { name: 'La fiabilité en un coup d’œil' });
+    const glance = heading.closest('section') as HTMLElement;
+    // Cinq questions, toujours présentes et dans le même ordre, avec ou sans données.
+    const rows = within(glance).getAllByRole('listitem');
+    expect(rows).toHaveLength(5);
+    expect(rows.map((row) => row.querySelector('.eyebrow')?.textContent)).toEqual([
+      'Dernier relevé',
+      'Qui a vu juste',
+      'Hier',
+      'Confiance annoncée',
+      'Choix du modèle',
+    ]);
+    // La première ligne dit d'où vient la mesure et ce que le modèle retenu donnait au même endroit.
+    expect(
+      await within(rows[0]!).findByText(/Mesuré à Lyon \/ Bron/, {}, { timeout: 12000 }),
+    ).toHaveTextContent(/ICON-D2 donnait 25,9\s°C au même endroit/);
+    // Un appareil neuf : la confiance et l'audit attendent, et le disent en mots.
+    expect(await within(rows[3]!).findByText('En collecte')).toBeInTheDocument();
+    expect(within(rows[4]!).getByText('En collecte')).toBeInTheDocument();
+
+    // « Voir le détail » ouvre le feuillet de la ligne, replié d'office, et y mène.
+    const journal = screen
+      .getByRole('heading', { name: 'Journal des prévisions' })
+      .closest('details') as HTMLElement;
+    expect(journal).not.toHaveAttribute('open');
+    await user.click(
+      within(rows[3]!).getByRole('button', { name: 'Voir le détail : Confiance annoncée' }),
+    );
+    const confidence = screen
+      .getByRole('heading', { name: 'La confiance annoncée a-t-elle été juste ?' })
+      .closest('details') as HTMLElement;
+    expect(confidence).toHaveAttribute('open');
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
+    expect(journal).not.toHaveAttribute('open');
+  }, 30000);
+
+  it('ouvre un feuillet de Fiabilité depuis le sommaire, et le ferme', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    server.use(...liveHandlers());
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await user.click(screen.getByRole('tab', { name: 'Fiabilité' }));
+
+    const nav = await screen.findByRole('navigation', { name: 'Sections de la fiabilité' });
+    await user.click(within(nav).getByText('Aller à une section'));
+    await user.click(within(nav).getByRole('button', { name: 'Journal des prévisions' }));
+    const journal = screen
+      .getByRole('heading', { name: 'Journal des prévisions' })
+      .closest('details') as HTMLElement;
+    expect(journal).toHaveAttribute('open');
+    expect(nav.querySelector('details')).not.toHaveAttribute('open');
+    await waitFor(() => expect(scroll).toHaveBeenCalled());
   }, 30000);
 
   it('verifie les modeles contre la station la plus proche', async () => {
@@ -587,10 +980,18 @@ describe('App', { timeout: 30000 }, () => {
       { timeout: 8000 },
     );
     const section = heading.closest('section') as HTMLElement;
+    // Le titre est la, le panneau non : il arrive avec son module (Chart.js compris), charge a la
+    // demande. Meme delai que le titre : la seconde par defaut echouait une fois sur trois, meme seul.
     expect(
-      await within(section).findByText(/Aujourd’hui : environ .* kWh estimés/),
+      await within(section).findByText(
+        /Aujourd’hui : environ .* kWh estimés/,
+        {},
+        { timeout: 8000 },
+      ),
     ).toBeInTheDocument();
-    expect(await within(section).findByText(/Estimation, pas une mesure/)).toBeInTheDocument();
+    expect(
+      await within(section).findByText(/Estimation, pas une mesure/, {}, { timeout: 8000 }),
+    ).toBeInTheDocument();
   }, 20000);
 
   it('imprime le releve en feuille de registre, avec sa date et ce que les valeurs sont', async () => {
@@ -717,7 +1118,7 @@ describe('App', { timeout: 30000 }, () => {
     // maille d'AROME) lue au point de la station (25,9 °C,
     // tests/fixtures/stationPoint.ts), pas celle du lieu.
     expect(line).toHaveTextContent(
-      'ICON-D2 donnait 25,9 °C au même endroit à la même heure (écart −0,1 °C).',
+      'ICON-D2 donnait 25,9 °C au même endroit à la même heure (écart \u22120,1 °C).',
     );
     expect(
       screen.getByRole('button', { name: 'Tous les modèles face à la mesure' }),
@@ -733,5 +1134,50 @@ describe('App', { timeout: 30000 }, () => {
     expect(await screen.findByRole('alert', {}, { timeout: 12000 })).toHaveTextContent(
       'Vérification indisponible',
     );
+  }, 20000);
+
+  it("dit la mesure de l'aerodrome voisin sous Maintenant, avec sa provenance et son age", async () => {
+    server.use(...liveHandlers({ relay: shiftedRelay(relayFrance, FIXTURE_NOW, 20) }));
+    await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+
+    const line = await screen.findByText(/Mesuré à l’aérodrome de/, {}, { timeout: 12000 });
+    expect(line).toHaveAttribute('data-provenance', 'observed');
+    // Le bulletin est de 13 h 07 UTC, soit 15 h 07 a Paris en septembre ; Lyon/St-Exupery est le plus
+    // proche aerodrome du fichier, a 18,1 km et 61 m plus haut que le lieu (173 m).
+    expect(line).toHaveTextContent(/Lyon\/St-Exupéry/);
+    expect(line).toHaveTextContent(/\(LFLL\) à 15h07 : 4\s°C \(il y a 20 min\)/);
+    expect(screen.getByText(/18,1 km du lieu, 61 m plus haut/)).toBeInTheDocument();
+    // Les deux mesures cohabitent : l'aerodrome ne remplace pas la station de controle.
+    await waitFor(
+      () => expect(document.body).toHaveTextContent('Mesuré à Lyon / Bron à 12h : 26 °C'),
+      { timeout: 12000 },
+    );
+  }, 20000);
+
+  it("se tait tant que le relais n'est pas publie, et le dit au journal des sources", async () => {
+    server.use(...liveHandlers());
+    await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await waitFor(
+      () => expect(document.body).toHaveTextContent('Mesuré à Lyon / Bron à 12h : 26 °C'),
+      { timeout: 12000 },
+    );
+
+    expect(screen.queryByText(/Mesuré à l’aérodrome de/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Le dernier bulletin de/)).not.toBeInTheDocument();
+    expect(readDiagnostics().observations.lastFailure).toMatchObject({ kind: 'malformed' });
+  }, 20000);
+
+  it("dit qu'un bulletin trop ancien ne decrit plus le temps, sans montrer sa temperature", async () => {
+    server.use(...liveHandlers({ relay: shiftedRelay(relayFrance, FIXTURE_NOW, 4 * 60) }));
+    await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+
+    const sentence = await screen.findByText(/Le dernier bulletin de/, {}, { timeout: 12000 });
+    expect(sentence).toHaveTextContent(
+      'Le dernier bulletin de Lyon/St-Exupéry (LFLL) date de 4 h : trop ancien pour dire le temps de maintenant.',
+    );
+    expect(screen.queryByText(/Mesuré à l’aérodrome de/)).not.toBeInTheDocument();
   }, 20000);
 });

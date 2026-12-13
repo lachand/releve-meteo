@@ -1,10 +1,17 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  PENDING_SECTION_MAX_AGE_MS,
+  openSection,
+  resetPendingSectionForTests,
+  sectionAnchor,
+} from '../sectionNav';
 import { Collapsible } from './Collapsible';
 
 beforeEach(() => {
   localStorage.clear();
+  resetPendingSectionForTests();
 });
 
 describe('Collapsible', () => {
@@ -127,5 +134,113 @@ describe('Collapsible', () => {
       Storage.prototype.getItem = original;
       Storage.prototype.setItem = setItem;
     }
+  });
+
+  describe('ouvert par un lien de la page', () => {
+    function renderTwo() {
+      return render(
+        <>
+          <Collapsible id="audit" eyebrow="Choix du modèle" title="Le choix était-il le bon ?">
+            <p>Audit</p>
+          </Collapsible>
+          <Collapsible id="journal" eyebrow="Carnet" title="Journal">
+            <p>Journal</p>
+          </Collapsible>
+        </>,
+      );
+    }
+    const detailsOf = (title: string) =>
+      screen.getByRole('heading', { name: title }).closest('details') as HTMLElement;
+
+    it('porte une ancre stable pour son feuillet', () => {
+      renderTwo();
+      expect(detailsOf('Journal').closest('section')).toHaveAttribute(
+        'id',
+        sectionAnchor('journal'),
+      );
+      expect(sectionAnchor('journal')).toBe('section-journal');
+    });
+
+    it('s’ouvre, défile jusqu’à lui et reçoit le focus, sans toucher au choix retenu ni aux autres', async () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      renderTwo();
+      act(() => openSection('audit'));
+      expect(detailsOf('Le choix était-il le bon ?')).toHaveAttribute('open');
+      await waitFor(() => expect(scroll).toHaveBeenCalledOnce());
+      // Le titre du feuillet (son résumé) prend le focus : le lecteur d'écran l'annonce.
+      expect(detailsOf('Le choix était-il le bon ?').querySelector('summary')).toHaveFocus();
+      // Une ouverture par lien n'est pas un choix : rien n'est retenu sur l'appareil.
+      expect(localStorage.getItem('meteo-fr:section:audit')).toBeNull();
+      expect(detailsOf('Journal')).not.toHaveAttribute('open');
+      expect(scroll).toHaveBeenCalledWith({
+        behavior: expect.stringMatching(/auto|smooth/),
+        block: 'start',
+      });
+    });
+
+    it('défile sans animation quand le système demande de réduire les animations', async () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({
+        matches: query.includes('prefers-reduced-motion'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia;
+      try {
+        renderTwo();
+        act(() => openSection('journal'));
+        await waitFor(() =>
+          expect(scroll).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' }),
+        );
+      } finally {
+        window.matchMedia = original;
+      }
+    });
+
+    it('ignore la demande d’une autre section', () => {
+      renderTwo();
+      act(() => openSection('inconnue'));
+      expect(detailsOf('Journal')).not.toHaveAttribute('open');
+      expect(detailsOf('Le choix était-il le bon ?')).not.toHaveAttribute('open');
+    });
+
+    it('s’ouvre à son montage quand la demande est partie avant lui (lien d’un autre onglet)', async () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      // L'onglet Fiabilité se charge à la demande : la demande part avant que le feuillet existe.
+      openSection('audit');
+      renderTwo();
+      expect(detailsOf('Le choix était-il le bon ?')).toHaveAttribute('open');
+      await waitFor(() => expect(scroll).toHaveBeenCalledOnce());
+      expect(detailsOf('Le choix était-il le bon ?').querySelector('summary')).toHaveFocus();
+      // Ni retenu sur l'appareil, ni ouvert pour les autres feuillets.
+      expect(localStorage.getItem('meteo-fr:section:audit')).toBeNull();
+      expect(detailsOf('Journal')).not.toHaveAttribute('open');
+    });
+
+    it('ne rouvre pas un feuillet monté bien après la demande', () => {
+      const now = vi.spyOn(Date, 'now');
+      try {
+        now.mockReturnValue(1_000_000);
+        openSection('audit');
+        now.mockReturnValue(1_000_000 + PENDING_SECTION_MAX_AGE_MS + 1);
+        renderTwo();
+        expect(detailsOf('Le choix était-il le bon ?')).not.toHaveAttribute('open');
+      } finally {
+        now.mockRestore();
+      }
+    });
+
+    it('ne rejoue pas une demande déjà servie quand le feuillet est remonté', () => {
+      const { unmount } = renderTwo();
+      act(() => openSection('audit'));
+      expect(detailsOf('Le choix était-il le bon ?')).toHaveAttribute('open');
+      unmount();
+      renderTwo();
+      expect(detailsOf('Le choix était-il le bon ?')).not.toHaveAttribute('open');
+    });
   });
 });

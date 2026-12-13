@@ -171,6 +171,103 @@ Seule la vue « Aujourd'hui » est dans le paquet initial ; les autres sont char
 └──────────────────────────────────┘
 ```
 
+#### 6.1.1 « Quand ? », le bulletin à l'heure de votre choix (I6)
+
+Feuillet de l'onglet Aujourd'hui, juste sous « Maintenant », absent de la lecture rapide et de l'impression (c'est une commande, pas une mesure). Il répond à la question que l'on se pose vraiment : « et ce soir ? demain à 14 h ? ». La réponse est **la phrase du bulletin** pour cette heure, celle de « Maintenant » : le modèle retenu à ce moment-là est nommé, l'écart des autres est chiffré, la confiance est dite. Rien d'autre n'est inventé.
+
+```
+┌──────────────────────────────────┐
+│ QUAND ?                          │
+│ Le bulletin à l'heure de votre   │
+│ choix                            │
+│ Choisissez une heure : le        │
+│ bulletin dit ce que prévoit le   │
+│ modèle retenu à ce moment-là.    │
+│ [Ce soir 20h] [Demain 08h]       │  pastilles de 44 px,
+│ [Demain 14h] [Demain 20h] …      │  l'heure choisie au trait
+│ UNE AUTRE HEURE, JUSQU'À 72 H    │  et au gras, pas à la couleur
+│ ├────────────────●─────────┤     │  curseur de 44 px, au clavier
+│ ┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈  │
+│ Jeudi 14h ECMWF IFS prévoit      │  la phrase du bulletin
+│ 20 °C. Les 3 autres modèles      │
+│ s'en écartent de 1,0 °C en       │
+│ moyenne : confiance faible.      │
+│┃ À cette heure, ce n'est plus    │  trait de marge : la bascule
+│┃ ICON-D2 qui est retenu, mais    │  est dite, avec sa raison
+│┃ ECMWF IFS.                      │
+│┃ • mer. 30 15h : ICON-D2 n'a     │
+│┃   plus de valeur à partir de    │
+│┃   là : ICON-EU prend le relais. │
+│ Pluie : 75 % des 51 scénarios de │
+│ l'ensemble annoncent de la pluie │
+└──────────────────────────────────┘
+```
+
+- **Pastilles** : 8 h, 14 h et 20 h de chacun des trois jours qui viennent, après l'heure courante et pas plus loin que la cascade. Aujourd'hui s'écrit « Ce matin », « Cet après-midi », « Ce soir » ; ensuite « Demain », « Après-demain », puis le jour de la semaine. La première est choisie d'office.
+- **Curseur** : de 1 h à 72 h plus tard, par pas d'une heure. Son nom dit sa borne (« Une autre heure, jusqu'à 72 h ») ; sa valeur lue (`aria-valuetext`) est l'heure en mots et la distance (« demain 14h, dans 27 h »). Le texte visible de l'heure est masqué aux lecteurs d'écran : il serait lu deux fois.
+- **Une seule annonce** : la réponse est le seul `role="status"` du feuillet. Une pastille répond tout de suite ; le curseur ne fait lire sa réponse qu'après 400 ms sans mouvement (un lecteur d'écran ne lit pas chaque cran).
+- **Bascule de modèle** : quand le modèle retenu à cette heure n'est pas celui d'aujourd'hui, la phrase le dit, puis liste chaque bascule entre maintenant et cette heure avec sa raison (les mêmes mots que la frise de la cascade). Jamais de raccord lissé (AGENTS.md, règle 6).
+- **Pas de couverture, pas de valeur** : si aucun modèle ne couvre l'heure, ou si le modèle retenu n'a pas de température à cette heure, la réponse le dit en toutes lettres. Une valeur absente n'est jamais remplacée par un 0 ni par un voisin.
+- **Pluie de l'ensemble** : la part des scénarios de l'ensemble qui annoncent de la pluie à cette heure, seulement quand l'ensemble la donne ; sinon la phrase dit qu'il n'y a pas de scénario d'ensemble pour cette heure (jamais « 0 % » par défaut).
+- **Hauteur réservée** : la zone de réponse garde une hauteur minimale (une phrase de bulletin et la ligne de pluie) : passer d'une heure à une autre sans bascule de modèle ne fait pas sauter la page. Une bascule ajoute sa note et sa liste : la page s'allonge alors, sur un geste de la personne et jamais d'elle-même (la garde de repos de `idle.spec.ts` vérifie que rien ne bouge seul).
+
+#### 6.1.2 « Qu'y a-t-il dehors ? », l'observation rapide (I7)
+
+Feuillet de l'onglet Aujourd'hui, entre « Maintenant » et « Quand ? », absent de la lecture rapide et de l'impression (une commande, pas une mesure). Un geste dit ce que l'on voit dehors ; Relevé **fige à cet instant ce que chaque modèle disait de l'heure de « Maintenant »** et le dit tout de suite. C'est la matière première d'un jugement des modèles chez soi, que seul un appareil posé au même endroit peut recueillir.
+
+```
+┌──────────────────────────────────┐
+│ CHEZ VOUS                        │
+│ Qu'y a-t-il dehors ?             │
+│ Notez ce que vous voyez dehors : │
+│ Relevé garde ce que chaque       │
+│ modèle prévoyait pour cette      │
+│ heure, et s'en sert pour juger   │
+│ les modèles chez vous.           │
+│ [ Il pleut ] [ Sec ]             │  boutons de 44 px
+│ [ Brouillard ] [ Neige ]         │
+│ ┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈  │
+│ Noté : il pleut. Ce que les      │  la confirmation (role="status")
+│ modèles prévoyaient pour 16h :   │
+│ AROME : de la pluie (0,8 mm) ;   │
+│ ARPEGE : pas de pluie (0 mm) ;   │
+│ ECMWF IFS : non noté.            │
+│ [ Annuler ]                      │
+└──────────────────────────────────┘
+```
+
+- **Quatre gestes, une heure** : « Il pleut », « Sec », « Brouillard », « Neige ». Une observation par lieu et par heure : le geste suivant dans la même heure remplace le précédent, « Annuler » le retire. Les cibles font 44 px de haut.
+- **Une seule annonce** : la confirmation est le seul `role="status"` du feuillet ; elle reste dans le document même vide (une région vivante qui n'existe pas encore n'annonce rien). « Annuler » est hors de la zone annoncée : un lecteur d'écran ne le lit pas à chaque confirmation.
+- **Les mots disent la provenance** : ce que vous avez vu est « noté » (observé, par vous) ; ce que chaque modèle disait est « prévoyait » (prévu), avec la valeur (« 0,8 mm », « visibilité 400 m »). Les deux ne sont jamais mêlés dans une même phrase sans leur étiquette.
+- **Une valeur absente se dit « non noté »**, jamais « sec », jamais « 0 », jamais « faux » : un modèle qui n'a pas de visibilité ne peut être jugé sur le brouillard. Il compte à part.
+- **Le jugement tient à des seuils nommés** (`QUICK_OBSERVATIONS`) : pluie dès 0,1 mm dans l'heure, brouillard sous 1 000 m ou code météo 45 ou 48, neige dès 0,1 cm ou code 71 à 77, 85 ou 86. Pour « sec », voir de la pluie est une erreur ; pour les trois autres, ne pas l'annoncer en est une.
+
+Dans l'onglet Fiabilité, la section repliée « Vos observations rapides face aux modèles » (surtitre « Vu dehors ») lit ces observations :
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ VU DEHORS                                              ▾ │
+│ Vos observations rapides face aux modèles                │
+│ 3 observations sur 8 avant de comparer les modèles :     │
+│ rien n'est conclu d'ici là.                              │
+│ Combien de fois chaque modèle avait raison, sur ce que   │
+│ vous avez vu (observé), d'après ce qu'il prévoyait       │
+│ pour cette heure (prévu).                                │
+│ MODÈLE      PLUIE   SEC     BROUILLARD NEIGE  NON NOTÉ   │
+│ AROME       2 sur 2 1 sur 1 –          –      0          │
+│ ARPEGE      1 sur 2 1 sur 1 –          –      0          │
+│ « Non noté » : le modèle n'avait pas de valeur lisible…  │
+│ VOS DERNIÈRES OBSERVATIONS                               │
+│ samedi 3 octobre, 16h : il pleut     [ Supprimer ]       │
+│ AROME : juste ; ARPEGE : faux                            │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **« n sur 8 » avant toute conclusion** : tant que l'on n'a pas huit observations pour ce lieu, la phrase dit où l'on en est et que rien n'est conclu. Après, un modèle n'est classé que s'il a huit observations comparables (une valeur « non notée » n'en est pas une) ; les égalités sont dites, jamais départagées au hasard ; si aucun modèle n'a assez de valeurs lisibles, la phrase le dit.
+- **Le tableau compte, il ne classe pas** : chaque cellule est « k sur n » ou un tiret quand rien de cette nature n'a été noté pour ce modèle. Les colonnes « Pluie », « Brouillard » et « Neige » disent si un modèle voit venir ce qui arrive ; « Sec » seule flatte un modèle qui annonce toujours « sec », et la page le dit.
+- **Une ligne par observation** (les dix dernières), avec ce que valait chaque modèle en mots (« juste », « faux », « non noté »), et un bouton « Supprimer » de 44 px nommé par son heure (« Supprimer l'observation du samedi 3 octobre, 16h : il pleut »).
+- **Garde sur l'appareil et dans la sauvegarde** : la section le dit en pied ; chaque geste fige ce que les modèles disaient et cela ne se relit pas après coup.
+
 ### 6.2 Modèles, desktop (largeur 1180)
 
 ```
@@ -239,6 +336,40 @@ En mode comparaison, la texture du trait sert à identifier le modèle en compl�
 
 Le meilleur modèle de chaque colonne est souligné d'un trait de marge.
 
+#### 6.4.1 La fiabilité en un coup d'œil (I5)
+
+L'onglet Fiabilité ouvre sur un feuillet de cinq lignes, puis un sommaire, puis les onze feuillets de détail, **repliables** (`Collapsible`).
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ BILAN · La fiabilité en un coup d'œil                    │
+│ DERNIER RELEVÉ                                           │
+│ Mesuré à Lyon / Bron à 12h : 26 °C (il y a 3 h 27).      │
+│ ICON-D2 donnait 25,9 °C au même endroit à la même heure  │
+│ (écart −0,1 °C).                                         │
+│ Voir le détail                                           │
+│ ························································ │
+│ CONFIANCE ANNONCÉE                       [ En collecte ] │
+│ Pas encore de jour vérifié : ouvrez ce lieu un jour, …   │
+│ Voir le détail                                           │
+│ ························································ │
+│ Chaque ligne met face à face ce que les modèles avaient  │
+│ prévu et ce que la station a mesuré.                     │
+│ [ ⤴ Partager ce bilan ] [ ▣ Enregistrer l'image ]        │
+└──────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────┐
+│ Aller à une section                                    ▾ │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **Cinq lignes, toujours présentes et dans le même ordre** (dernier relevé, qui a vu juste, hier, confiance annoncée, choix du modèle) : la page ne bouge pas quand les données arrivent. Chaque phrase met face à face une prévision et une mesure, avec sa provenance dans les mots (« mesuré », « donnait », « annoncé », « réanalyse (estimée, pas une mesure) »). Une ligne qui n'a pas de chiffre le dit **en mots** dans un cadre (« En collecte », « Indisponible »), jamais par la seule couleur, et ne dit jamais « tout va bien ».
+- **Pas de note globale**, pas de score, pas de pastille verte ou rouge : additionner une erreur de température, une confiance et un audit de choix n'a pas de sens. Aucune ligne n'est une alerte ni une région vivante (`role="alert"` est réservé à la vérification en panne).
+- **« Voir le détail »** (44 px) ouvre le feuillet de la ligne, y défile (sans animation si le système demande de réduire les animations) et donne le focus à son titre. L'ouverture n'est pas un choix : elle n'est pas retenue sur l'appareil, contrairement à un clic sur le titre. Le lien « Voir l'audit du choix » de l'onglet Modèles passe par le même chemin et tombe sur le feuillet ouvert, même quand l'onglet se charge à la demande.
+- **Sommaire** : une déclaration fermée d'office (« Aller à une section »), dans une navigation nommée ; un bouton de 44 px par feuillet, qui ferme la liste après le clic. Masqué à l'impression, comme les boutons.
+- **Feuillets repliables** : le contrôle au réel et la vérification locale sont ouverts d'office, les neuf autres repliés ; chaque choix est retenu par appareil. Replié, le contenu reste dans le document (il compte pour le sommaire de titres et se charge quand même) ; à l'impression, tout s'ouvre.
+- **Bilan partagé** : le texte reprend les lignes qui disent quelque chose (jamais une ligne en attente) et finit par l'adresse du lieu sur cet onglet, avec le modèle choisi s'il y en a un : le destinataire voit alors « Choix manuel ».
+- **Bilan en image** : « Enregistrer l'image » dessine les mêmes lignes et la même légende en PNG de 1 080 px de large, sur le papier et à l'encre du **thème clair**, quel que soit le thème de l'écran (l'image part dans une messagerie : elle ne suit pas l'appareil qui la fabrique), avec les polices du carnet et le filet de marge rouge. Les lignes en attente n'y figurent pas, la provenance est dans les mots, l'adresse du lieu est écrite en pied (elle ne se clique pas : le texte partagé, lui, la porte). Le navigateur la partage comme fichier quand il le sait, sinon elle se télécharge ; une confirmation est dite (« Image enregistrée. », « Image partagée. »), et un échec aussi. Le texte reste proposé à côté : une image ne se copie pas et ne se lit pas à voix haute. Dans l'application Android, qui ne télécharge rien, le bouton ouvre la feuille de partage d'Android (Drive, fichiers, messagerie) et dit « Choisissez où envoyer l'image. » : la page ignore ce que l'utilisateur en fera, elle ne dit donc ni « enregistrée » ni « partagée ».
+
 ### 6.5 États non nominaux
 
 ```
@@ -261,6 +392,263 @@ AUCUN LIEU                          VÉRIFICATION INDISPONIBLE
 ```
 
 Le contenu périmé n'est jamais grisé. Griser suggère « désactivé ». L'horodatage suffit à dire ce qu'il en est. Chaque jeu secondaire (ensemble, vérification, qualité de l'air, nowcast) a ses propres états : son absence ne bloque jamais la prévision principale.
+
+### 6.6 Cartes : ouvrir un point (I8)
+
+Sous la carte radar et sous la carte de prévision de l'onglet Cartes (pas sous celle du désaccord entre modèles : un troisième bouton identique ne dirait rien de plus). Un point de la carte devient un lieu, avec son relevé complet.
+
+```
+┌──────────────────────────────────────────────┐
+│ RADAR                                        │
+│ Pluie observée, deux dernières heures        │
+│ ┌────────────────────────────────────────┐   │
+│ │                   ┃                    │   │
+│ │                   ┃                    │   │
+│ │        ━━━━━━━         ━━━━━━━         │   │  le réticule, décoratif
+│ │                   ┃                    │   │
+│ │                   ┃                    │   │
+│ └────────────────────────────────────────┘   │
+│ [ Ouvrir le point au centre de la    ]       │  bouton de 44 px
+│ [ carte radar                        ]       │
+│ Un appui long ou un clic droit sur la        │
+│ carte en ouvre le point. Sans souris :       │
+│ déplacez la carte avec les flèches du        │
+│ clavier, puis ce bouton ouvre le point       │
+│ sous le réticule, au centre.                 │
+│ ┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈ │
+│ Ce point est hors de la France               │  la phrase du refus (role="status")
+│ métropolitaine : il n'y a pas de             │
+│ prévision pour lui.                          │
+└──────────────────────────────────────────────┘
+```
+
+- **Trois gestes, un résultat** : un clic droit, un appui long (l'événement `contextmenu` de Leaflet ; `TapHold` le simule sur Safari mobile) ou le bouton ouvrent le relevé du point. Le bouton est l'équivalent sans pointeur : le clavier déplace la carte avec les flèches, le bouton ouvre le point sous le réticule. Il fait 44 px et **nomme sa carte** (« Ouvrir le point au centre de la carte radar », « ... de la carte de prévision »), deux cartes cohabitant sur l'onglet. La phrase d'aide dit les trois gestes.
+- **Le réticule** : quatre traits fins au centre de la carte, de l'encre sur un trait de papier (lisible sur toutes les tuiles, en clair comme en sombre). Il est décoratif (`aria-hidden`, `pointer-events: none` : un clic au centre le traverse) et n'existe que sur les cartes qui savent ouvrir un point.
+- **Un point est nommé par ses coordonnées** : « Point 45,76° N, 4,84° E », au centième de degré (environ 1,1 km : la maille des modèles ne distingue rien de plus fin, deux appuis voisins rouvrent le même lieu). Pas de nom de commune : la pile gratuite n'a pas de géocodage inverse, et un nom deviné serait faux. L'altitude vient de la réponse du modèle, jamais d'une valeur inventée. Le lieu se met en favori et se renomme comme les autres.
+- **Hors de la France métropolitaine, rien ne s'ouvre et la carte le dit** : « Ce point est hors de la France métropolitaine : il n'y a pas de prévision pour lui. », dans un `role="status"` sous le bouton (toujours dans le document, même vide : une région vivante qui n'existe pas encore n'annonce rien). La phrase tombe dès que la carte bouge. Le lieu et l'adresse ne changent pas.
+- **Le titre du lieu prend le focus** : l'ancienne carte et son bouton disparaissent avec l'ancien lieu, le focus ne doit pas tomber dans le vide, et pour un lecteur d'écran c'est la phrase qui dit où l'on est arrivé. La page remonte en haut, là où le nouveau nom s'affiche. L'onglet reste celui des cartes (`vue=carte` dans l'adresse) et l'adresse du point se partage comme celle de tout lieu.
+
+### 6.7 Recherche : les lieux récents (J1)
+
+Sous le champ « Chercher une commune », quand il a le focus et que rien n'est tapé. Les lieux ouverts ces derniers temps se rouvrent d'un geste.
+
+```
+┌──────────────────────────────────┐
+│ [ Chercher une commune ]    ⌖    │  le focus est dans la recherche
+│ ┌──────────────────────────────┐ │
+│ │ Lieux récents                │ │  petit texte, encre faible
+│ │ Annecy, Haute-Savoie         │ │  boutons de 44 px
+│ │ ──────────────────────────── │ │
+│ │ Gap, Hautes-Alpes            │ │
+│ │ ──────────────────────────── │ │
+│ │ Effacer cette liste          │ │  encre faible, petit
+│ └──────────────────────────────┘ │
+└──────────────────────────────────┘
+```
+
+- **Quand** : la recherche a le focus et rien n'est tapé. Dès la première lettre, les résultats de la recherche prennent la place ; le focus qui sort de la recherche (clic ailleurs, Tab au-delà de la liste) ferme la liste ; un choix aussi. Tab depuis le champ passe par le bouton de position, puis par la liste.
+- **Quoi** : cinq lieux au plus, du plus récent au plus ancien, nommés comme les résultats de la recherche (« nom, département »). Un point de carte (I8) garde son nom de coordonnées. Ni les favoris (déjà dans la barre) ni le lieu ouvert. Dix sont gardés, pour que des favoris n'occupent pas la place des lieux que la barre ne montre pas.
+- **Pas dans la barre des favoris** : ce serait une seconde rangée en permanence à l'écran, pour une commodité. La liste n'apparaît que quand on cherche un lieu, c'est-à-dire quand elle sert.
+- **Où elle vit** : une clé à part dans le stockage du navigateur, comme le dernier lieu ; hors des préférences et hors de la sauvegarde (elle se reconstitue en quelques ouvertures). « Effacer cette liste » la vide ; « Purger les données locales » aussi, avec le dernier lieu.
+- **Ce que le lieu enregistré porte** : celui de la prévision, avec l'altitude lue, et non le lieu tel qu'on l'avait demandé (0 m pour une position, un lien sans altitude ou un point de carte).
+
+### 6.8 Modèles : le désaccord (J2)
+
+Un feuillet de l'onglet Modèles, entre « Votre choix » et « Comparaison » : où et de combien les modèles s'écartent sur les 24 prochaines heures. Il ne dit pas pourquoi.
+
+```
+┌────────────────────────────────────────────────────────────────────────────┐
+│ DÉSACCORD · Où les modèles s'écartent le plus                              │
+│ Pour chaque grandeur, l'heure des 24 prochaines où les modèles             │
+│ s'écartent le plus, et qui s'oppose à qui. Un écart ne dit pas lequel...   │
+│ ────────────────────────────────────────────────────────────────────────── │
+│ Température                                                                │
+│ Plus grand écart mardi 07h : 4,8 °C entre AROME (19,5 °C) et ECMWF IFS ... │
+│ MODÈLE          MAILLE            TEMPÉRATURE                              │
+│ ● AROME         1,3 km                 19,5 °C   gras : fait l'écart        │
+│ ● ARPEGE        10 km                  18,0 °C                              │
+│ ● ECMWF IFS     25 km                  14,7 °C   gras : fait l'écart        │
+│ Plus haute température annoncée sur 24 h : 29,0 °C, selon AROME.          │
+│ Ici, la prévision de la veille s'est écartée en moyenne de 1,2 °C pour     │
+│ AROME et de 1,4 °C pour ECMWF IFS, d'après les mesures de la station.      │
+│ ────────────────────────────────────────────────────────────────────────── │
+│ Vent · Précipitations (même forme)                                         │
+│ Voir qui a vu juste ici, dans Fiabilité                                    │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Une carte par grandeur** (température, vent, pluie, dans cet ordre), titrée par un `h3`, et dans une région nommée par la grandeur. Une grandeur que moins de deux modèles donnent n'a pas de carte ; si aucune n'en a, une phrase le dit (« Moins de deux modèles couvrent les prochaines heures ici : il n'y a rien à comparer. »).
+- **Chaque chiffre nomme son modèle** : l'écart est dit avec les deux modèles et leur valeur, la plus haute valeur de la fenêtre avec son modèle, l'erreur passée avec celui à qui elle appartient. Aucun chiffre sans modèle.
+- **Les chiffres se soustraient** : l'écart est calculé sur les valeurs arrondies à une décimale que l'on montre, jamais sur les valeurs brutes. Un lecteur qui refait la soustraction trouve le même résultat.
+- **Le tableau** donne tous les modèles qui répondent à l'heure de l'écart, du plus haut au plus bas, avec leur maille (un fait du catalogue, pas une explication). Les deux modèles qui font l'écart ont leur valeur en gras : le poids le dit, pas seulement la couleur du point. Sa légende, cachée à l'écran, nomme la grandeur et l'heure.
+- **Les modèles s'accordent** : quand l'écart affiché est nul, la carte le dit (« Les modèles s'accordent à moins de 0,1 °C sur 24 h. ») sans tableau ni erreur passée : une heure choisie au hasard parmi des heures identiques ne dirait rien.
+- **La pluie** ajoute, quand les modèles se partagent de part et d'autre du seuil de 0,2 mm, qui annonce de la pluie et qui n'en annonce pas, tous nommés.
+- **Provenance** : la phrase de l'écart, le tableau, la plus haute valeur et le partage de la pluie portent `data-provenance="forecast"`. L'erreur passée porte `observed` (mesures de la station) ou `estimated` (réanalyse ERA5, dite « une estimation et non une mesure », avec la mention qu'ERA5 vient de l'ECMWF et l'avantage quand il est l'un des deux). Une phrase sans chiffre (« pas encore assez de jours », « vérification en cours », « indisponible », le renvoi vers la colonne « Pluie ou sec J+1 ») ne porte aucune provenance : elle n'affirme rien.
+- **Aucune cause météorologique** : pas de « parce que », de « à cause de », de « en raison de ». Le feuillet donne où, de combien, qui, la maille et l'erreur passée ; il laisse conclure et le dit (« Un écart ne dit pas lequel des modèles a raison »).
+- **Le vent** suit l'unité choisie (km/h ou nœuds), valeurs, écart et erreur passée convertis ensemble ; c'est le vent moyen, pas les rafales.
+
+### 6.9 Alertes : plage d'heures et pause (J3)
+
+Dans « Me signaler, pour ce lieu » (onglet Aujourd'hui). Deux gestes de plus par règle : les heures qui comptent, et une pause.
+
+```
+┌────────────────────────────────────────────────────────────────────────────┐
+│ ALERTES PERSONNELLES · Me signaler, pour ce lieu                           │
+│ ☑ Température sous 2 °C, de 22 h à 7 h                      [ SUPPRIMER ]  │
+│   En pause jusqu'à mardi 07h   [ Reprendre ]                               │
+│ ──────────────────────────────────────────────────────────────────────────  │
+│ ☑ Rafales au-dessus de 60 km/h                              [ SUPPRIMER ]  │
+│   ▸ Mettre en pause                                                        │
+│     [ 24 heures ] [ Jusqu'à demain matin ] [ Une semaine ]  (ouvert)       │
+│ ──────────────────────────────────────────────────────────────────────────  │
+│ Type  Grandeur  Sens  Seuil  Heures concernées ▾          [ AJOUTER ]       │
+│                       Toute la journée | Journée (de 7 h à 22 h)            │
+│                       Nuit (de 22 h à 7 h) | Autres heures                  │
+│                       Autres heures : Heure de début ▾  Heure de fin ▾      │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **La plage dit quelles heures de prévision comptent**, pas à quelle heure on est prévenu. Une règle « sous 2 °C, de 22 h à 7 h » ignore le froid de 15 h. La note de l'éditeur le dit. Les bornes sont des heures murales du lieu : de `fromHour` (comprise) à `toHour` (exclue) ; `fromHour` plus grand que `toHour` passe minuit (22 h à 7 h) ; `toHour` à 0 se dit « minuit » et va jusqu'à minuit (de 18 h à minuit).
+- **La plage entre dans la phrase de la règle** (« Température sous 2 °C, de 22 h à 7 h »), donc partout où la règle est nommée : bandeau d'alerte, liste, noms accessibles, titre des notifications, notes du widget. Une règle sans plage garde sa phrase d'avant, mot pour mot.
+- **« Autres heures » refuse deux heures identiques** : la liste de fin porte `aria-invalid`, la phrase « Choisissez deux heures différentes. » la décrit (`aria-describedby`) et « Ajouter » est inactif.
+- **La pause est repliée** sous « Mettre en pause » (un `details` : clavier natif, cible de 44 px), avec trois durées dans un groupe nommé par la règle : 24 heures, jusqu'à demain matin (7 h à Paris, le jour suivant même passé minuit), une semaine. Une règle en pause montre à la place « En pause jusqu'à lundi 15h » et « Reprendre » : l'instant de reprise est dit, jamais « quelques heures ». Une règle désactivée ne propose pas de pause (elle est déjà muette) mais montre une pause en cours.
+- **Le focus suit le geste** : le bouton activé disparaît avec le changement d'état, donc « Reprendre » prend le focus après une pause et « Mettre en pause » après une reprise. Aucun état n'est posé dans un effet : le focus est demandé au clic et honoré au rendu qui suit.
+- **Une pause finie reprend d'elle-même** à l'instant dit (la pause d'une règle est « jusqu'à », pas « tant qu'on ne l'a pas levée »). Le champ reste dans le stockage jusqu'à la prochaine pause ou la reprise, et ne fait plus rien.
+- **Une seule décision** : la page à l'ouverture, la veille en arrière-plan et les notifications d'Android jugent la plage et la pause par `domain/alertSchedule.ts`. Aucune des trois ne refait le calcul.
+
+### 6.10 Cartes : comparer mes lieux (J4)
+
+Onglet Cartes, sous « Mes lieux, en ce moment ». Le tableau compare les favoris et le lieu ouvert, s'il n'en est pas un.
+
+```
+┌────────────────────────────────────────────────────────────────────────────┐
+│ MES LIEUX · Comparer mes lieux, 24 heures                                  │
+│ Vos favoris et le lieu ouvert, s'il n'en est pas un. Chaque ligne est la   │
+│ prévision du modèle que la page de ce lieu retiendrait, nommé dans la      │
+│ dernière colonne : deux lieux peuvent suivre deux modèles différents, et   │
+│ une partie de leur écart peut venir de là. Relevé ne classe pas vos lieux. │
+│                                                                            │
+│ LIEU                ACTUEL   SUR 24 H    PLUIE  RAFALES  MODÈLE            │
+│                     °C       °C          mm     km/h                       │
+│ ────────────────────────────────────────────────────────────────────────── │
+│ Lyon hors favoris      19    11° à 22°   0,2      41     AROME             │
+│ Couvert                                                                    │
+│ Villeurbanne           19    11° à 21°   0,2      39     AROME             │
+│ Couvert                                                                    │
+│ Brest                  14    12° à 15°   3,1      62     ARPEGE            │
+│ Pluie faible                                                               │
+│ Metz         prévision indisponible                                        │
+│                                                                            │
+│ [ Réessayer les lieux indisponibles ]                                      │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Qui entre** : les favoris, dans leur ordre, et le lieu ouvert en tête quand il n'en est pas un (« hors favoris » à côté de son nom). Sa ligne vient de la cascade de la page, pas d'une requête de plus : même modèle, même valeur que partout ailleurs. La carte « Mes lieux, en ce moment » reste celle des favoris. La comparaison sur 48 h reçoit aussi le lieu ouvert.
+- **Chaque ligne nomme son modèle**, dans la dernière colonne : deux lieux peuvent suivre deux modèles, et la phrase d'introduction le dit. Rien n'est classé, aucun lieu n'est dit « meilleur » : l'ordre est celui des favoris tant que la personne ne trie pas, l'en-tête trié porte `aria-sort`, et une valeur absente est un tiret qui passe en dernier.
+- **Le mot du temps se lit sous le nom**, sans colonne propre : à 380 px six colonnes tiennent dans la région (avec des noms courts), une septième la ferait défiler. Un tiret quand la prévision n'en donne pas à cette heure.
+- **Provenance** : les quatre cellules chiffrées et le mot du temps portent `data-provenance="forecast"`. Le nom et le modèle n'en portent pas ; une ligne en chargement ou en échec n'en porte aucune.
+- **Réseau** : au plus quatre lieux chargent à la fois, les suivants attendent dans l'ordre, et leur ligne dit « prévision en cours de chargement ». Dix favoris ne font pas dix requêtes d'un coup.
+- **Un lieu en échec** dit « prévision indisponible » sur sa ligne, sans effacer les autres. « Réessayer les lieux indisponibles » (cible de 44 px, sous le tableau, seulement quand une ligne a échoué) ne redemande que ces lieux. Le bouton disparaît avec l'échec : au clic, le focus passe à la région du tableau avant la reprise, il ne tombe pas sur la page.
+- **Cibles** : les boutons de tri et les noms de lieux mesurent 44 px au moins dans les deux sens (ils en faisaient 24 à 39 de large). Le tableau défile dans sa région nommée quand un nom est trop long pour tenir ; la page, elle, ne défile jamais de côté.
+
+### 6.11 Aujourd'hui : la mesure d'un aérodrome voisin (J5)
+
+Sous « Maintenant », au-dessus de la ligne de la station de contrôle, quand un aérodrome proche a publié un bulletin récent (30 km et 200 m d'altitude au plus, les limites de la station).
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ ● Mesuré à l'aérodrome de Lyon/St-Exupéry (LFLL) à 15h07 │
+│   : 4 °C (il y a 20 min). Vent 9 km/h du SE.             │
+│ À 18,1 km du lieu, 61 m plus haut. Bulletin METAR de     │
+│ l'aérodrome, relayé par NOAA.                            │
+│ Voir le bulletin                                         │
+│ ························································ │
+│ ● Mesuré à Lyon / Bron à 12h : 26 °C (il y a 3 h 27).    │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **Même gabarit que la station de contrôle** : filet pointillé, corps `--pas-s`, pastille pleine `--observe` (mesure). La phrase et le détail portent `data-provenance="observed"`.
+- **Trois choses toujours dites** : de quand (heure locale et « il y a ... »), d'où (distance et dénivelé, avec les mots de la station : `offsetPhrase`) et de qui (« Bulletin METAR de l'aérodrome, relayé par NOAA »). Jamais « Météo-France » (l'émetteur n'est pas vérifié), jamais « en direct » (le fichier est renouvelé environ toutes les demi-heures).
+- **L'âge change la phrase** : au-delà d'une heure et demie, une réserve en italique (« Bulletin ancien : l'aérodrome n'en a pas publié de plus récent depuis plus d'une heure et demie. ») ; au-delà de trois heures, plus aucune valeur, une phrase atténuée sans pastille (« Le dernier bulletin de ... (LFLL) date de 4 h : trop ancien pour dire le temps de maintenant. »).
+- **Rien quand il n'y a rien à dire** : relais non publié, injoignable ou aucun aérodrome à portée, la ligne n'existe pas (ni bandeau ni message d'erreur : c'est une aide en plus, pas une donnée attendue). L'état du relais se lit dans Réglages, au journal des sources.
+- **Le bulletin** : « Voir le bulletin » (élément natif `details`, cible de 44 px, au clavier), replié d'office. Huit lignes (température, point de rosée, vent, rafales, pression QNH, visibilité, temps présent, ciel), un tiret pour une valeur absente (jamais `0`), « aucun phénomène rapporté » quand le bulletin n'en rapporte pas, puis le texte METAR tel que publié, à la ligne, sans défilement horizontal.
+- **Deux mesures côte à côte** : l'aérodrome et la station de contrôle peuvent différer (deux sites, deux heures). Chacune dit son lieu, sa distance et son âge ; aucune ne corrige l'autre, et l'écart au modèle n'est calculé que pour la station.
+- **Place** : la ligne arrive après le reste de la page (le fichier du relais se lit à part) et décale ce qui est dessous, sans place réservée.
+
+### 6.12 Cartes : le satellite observé (J6)
+
+Onglet Cartes, entre le radar de pluie et les éclairs : une section à part, parce que ce n'est pas la même observation (le dessus des nuages, pas la pluie), pas le même pas (10 minutes) et pas la même provenance que les deux autres.
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ SATELLITE                                                │
+│ Nuages observés par satellite, deux dernières heures     │
+│ ──────────────────────────────────────────────────────── │
+│ Ce que le satellite européen Meteosat voit d'en haut ... │
+│ ┌────────────────┬────────────────┐                      │
+│ │ INFRAROUGE     │ TYPE DE NUAGE  │  deux boutons de 44 px│
+│ └────────────────┴────────────────┘                      │
+│ ┌──────────────────────────────────────────────────────┐ │
+│ │ carte : image à 80 % d'opacité, cadre pointillé de   │ │
+│ │ la zone couverte, point du lieu                      │ │
+│ └──────────────────────────────────────────────────────┘ │
+│ [ PAUSE ] ●───────────────────────────── 15:20 ● observé │
+│ -80 °C, blanc, très froid  ▓▓▓▒▒▒░░░  +30 °C, noir, chaud│  infrarouge
+│ Infrarouge à 10,5 µm : le satellite mesure la température│
+│ de ce qu'il voit, de jour comme de nuit. ...             │
+│ Image du satellite Meteosat (MTG, imageur FCI), EUMETSAT,│
+│ sur 800 km de côté ; dernière image de 15:20, il y a 7   │
+│ min. Le satellite voit le dessus des nuages, pas ce qu'il│
+│ y a dessous : ...                                        │
+└──────────────────────────────────────────────────────────┘
+```
+
+Au choix « Type de nuage », la barre de gris est remplacée par une **légende de huit pastilles** (liste `aria-label="Légende des couleurs du type de nuage"`) et la phrase de produit par celle du guide d'EUMETRAIN.
+
+- **Provenance** : tout est `observed`. L'étiquette de l'image courante (heure locale, « observé ») porte `data-provenance="observed"` et le curseur dit « 15:20, observé » (`aria-valuetext`). Jamais « en direct » : la dernière image est de 20 à 30 minutes en retard, et la légende le dit (« dernière image de 15:20, il y a 7 min »).
+- **L'image est posée à 80 % d'opacité** sur le fond de carte, pour que les noms de lieux restent devinables au travers ; un cadre pointillé dit où l'image s'arrête quand on s'éloigne. L'image est opaque (JPEG) : au-delà de la zone de 800 km, la carte reste la carte.
+- **L'infrarouge est le produit par défaut** : il vaut de jour comme de nuit. Sa légende est celle de la source (du blanc, très froid, à -80 °C, au noir, chaud, à +30 °C), dite **en mots à côté de la barre** (la barre est décorative, `aria-hidden`). Le texte dit ce que l'infrarouge ne sait pas faire : un nuage bas, le sol et la mer se ressemblent.
+- **Le type de nuage ne montre jamais une image noire** : de nuit ou soleil bas (moins de 10 ° au lieu), il n'y a pas d'image, une phrase `role="status"` dit pourquoi (« À Lyon, le soleil est sous l'horizon (hauteur à 17:30, dernière image publiée) : le type de nuage est fait de lumière du jour, ... Choisissez « Infrarouge », qui vaut de jour comme de nuit. »), et le produit reste choisi pour que le lecteur voie le choix qu'il a fait. En début ou fin de jour, les images où le soleil est trop bas sont écartées de la boucle, et une phrase dit combien. La couleur d'une pastille ne porte jamais seule l'information : chaque pastille a son texte.
+- **La boucle** : treize images à dix minutes, deux heures. Elle **ne démarre qu'une fois toutes les images arrivées** (« Chargement des images du satellite... » en attendant : une boucle qui saute des images est pire qu'une boucle qui attend), puis elle marque une pause de moins de deux secondes sur la dernière image avant de reprendre. Une image qui n'arrive pas est **écartée** de la boucle, du curseur et de l'âge annoncé, jamais montrée blanche. Avec « réduire les animations », elle ne démarre pas : le curseur et la pause donnent la main. Pause et curseur ont des cibles de 44 px.
+- **Indisponible** : « Satellite observé indisponible pour l'instant. », sans bandeau ; le radar et les éclairs n'en dépendent pas. Hors ligne, c'est la même phrase (réseau seulement).
+- **Attribution** : « © EUMETSAT » (lien) dans le coin de la carte, à côté de celle d'OpenStreetMap, et la source dite dans la légende : « Image du satellite Meteosat (MTG, imageur FCI), EUMETSAT, sur 800 km de côté ».
+
+### 6.13 Aujourd'hui : mer et houle (J7)
+
+Feuillet « Mer et houle » de la rubrique « Littoral », ouvert d'office, **pour les lieux du littoral seulement** (terrain côtier, à moins de 10 km du trait de côte). Un lieu à l'intérieur des terres ne montre rien de plus qu'avant : ni feuillet, ni requête.
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ LITTORAL                                                 │
+│ Mer et houle                                          ^  │
+│ ──────────────────────────────────────────────────────── │
+│ Mer agitée : vagues de 1,3 m, période 5 s, venant du NO. │  police de titre
+│ Houle de 0,6 m, période 5 s, venant du N ; clapot de     │
+│ 1,1 m, période 4 s, venant du NO.                        │
+│ Température de l'eau en surface : 9 °C.                  │
+│ Pic des 48 prochaines heures : 1,3 m lundi 15h, ...      │
+│ La mer descend : niveau actuel +2,3 m.                   │
+│  - Basse mer lundi vers 22h : -2,0 m                     │  liste nommée,
+│  - Pleine mer mardi vers 03h : +1,8 m                    │  quatre au plus
+│  - Basse mer mardi vers 10h : -2,6 m                     │
+│  - Pleine mer mardi vers 15h : +1,7 m                    │
+│ HEURE  VAGUES  PÉRIODE  DU  HOULE  CLAPOT  NIVEAU        │  region nommée,
+│ 15h    1,3 m    5 s     NO  0,6 m  1,1 m   +2,3 m        │  focalisable, defile
+│ 18h    1,2 m    5 s     NO  0,7 m  0,9 m   +0,3 m        │  a 380 px
+│ ...                                                      │
+│ Réserves, une par grandeur montrée : vagues, houle et    │  petit, ton faible
+│ clapot, température de l'eau, niveau de la mer           │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **Provenance** : tout est `forecast` (un modèle, jamais une bouée, une plage ni un marégraphe). Chaque phrase qui porte un chiffre, la liste des marées et chaque case du tableau portent `data-provenance="forecast"` ; une phrase sans chiffre (« Hauteur actuelle inconnue. », « Non fourni par le service... ») n'en porte pas.
+- **Houle et clapot, les deux mots** : la houle vient de loin (vagues longues et régulières), le clapot est levé par le vent sur place (vagues courtes et désordonnées), et la hauteur totale n'est pas la somme des deux. Le tableau ne donne que leurs hauteurs ; leur période et leur origine sont dites pour l'heure courante.
+- **Température de l'eau** : au degré entier, sans fausse précision (grille d'environ 8 km, au point de mer le plus proche, pas la mesure d'une plage).
+- **Niveau de la mer** : signé, signe moins typographique, compté depuis **le niveau moyen de la mer** (pas le zéro des cartes marines), dit tel quel dans la réserve. La phrase de tendance (« La mer monte / descend : niveau actuel +2,3 m. »), la liste des pleines et basses mers et la colonne « Niveau » n'existent que si le niveau varie **de 0,5 m ou plus** sur 48 heures. En dessous (Marseille : 0,24 m), une seule phrase de fait : « Le niveau de la mer ne varie que de 0,24 m sur 48 heures : pas de marée sensible ici. » (deux décimales : un écart de 0,49 m ne s'affiche jamais 0,5 m, le seuil).
+- **Pleines et basses mers** : « vers 15h », parce que ce sont des valeurs horaires (la réserve dit « à une heure près »). Quatre au plus, les prochaines. Ni coefficient, ni heure de marée « du port » : le point lu peut être à plusieurs kilomètres du port, et le SHOM reste la référence, nommée.
+- **Ce que le service ne donne pas** est dit en une ligne (« Non fourni par le service pour ce point : la houle, le clapot... »), avec sa colonne et sa réserve retirées. Jamais un zéro, jamais une colonne de tirets entière.
+- **Réserves** : une par grandeur effectivement montrée (vagues, houle et clapot, eau, niveau), en ton faible et petite taille. Ni avis de navigation, ni mesure.
+- **380 px** : le tableau défile dans sa région (« Mer, toutes les trois heures », focalisable au clavier) ; la page ne déborde jamais.
 
 ## 7. Rédaction de l'interface
 
@@ -287,6 +675,7 @@ Peu, et seulement au service de la compréhension.
 
 - Responsive jusqu'à 320 px de large.
 - Focus clavier visible sur tout élément interactif, contour de 2 px en `--encre`, jamais `outline: none` sans remplacement.
-- Les graphiques Chart.js exposent une table de données équivalente, masquée visuellement, accessible aux lecteurs d'écran.
+- Chaque graphique propose « Voir les valeurs » (`src/ui/components/ChartValues.tsx`) : un lien-bouton discret sous le tracé (même style que les autres liens-boutons du carnet, 44 px de haut), qui ouvre le tableau de ce qu'il dessine dans une région nommée et défilable au clavier. Le tableau n'est plus masqué visuellement : il est pour tous. Sa légende dit la provenance (prévue, estimée, mesurée), ses en-têtes de ligne sont l'heure ou le jour en toutes lettres, une valeur absente est « – ». Il n'est rendu qu'ouvert, et masqué à l'impression. Un test le vérifie pour tout composant qui dessine une figure de données (`src/ui/chartValuesGuard.test.ts`).
+- Les cartes de prévision listent sous elles, en mots, leurs cases les plus marquées (`MapCells`) : la couleur ne porte jamais seule l'information.
 - Cibles tactiles de 44 px minimum.
 - Impression : la grille de fond et les commandes disparaissent, les graphiques et valeurs restent.

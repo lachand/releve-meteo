@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { server } from '../../../tests/msw';
 import { lightningArea } from '../../domain/lightning';
-import { buildLightningImageUrl, fetchLightningFrames, parseLatestFrameTime } from './lightning';
+import { buildLightningImageUrl, fetchLightningFrames } from './lightning';
 
 const CAPABILITIES_URL = 'https://view.eumetsat.int/geoserver/mtg_fd/li_afa/ows';
 const LYON = { latitude: 45.75, longitude: 4.85 };
@@ -11,20 +11,6 @@ const CAPABILITIES = `<?xml version="1.0"?><WMS_Capabilities><Capability><Layer>
   <Name>mtg_fd:li_afa</Name>
   <Dimension name="time" default="2026-10-01T11:30:00Z" units="ISO8601" nearestValue="1">2025-05-30T15:00:00.000Z/2026-10-01T11:30:00.000Z/PT5M</Dimension>
 </Layer></Capability></WMS_Capabilities>`;
-
-describe('parseLatestFrameTime', () => {
-  it("lit l'instant par defaut de la dimension de temps", () => {
-    expect(parseLatestFrameTime(CAPABILITIES)).toBe(Date.UTC(2026, 9, 1, 11, 30));
-  });
-
-  it("rend null quand la dimension ou l'instant manque ou est illisible", () => {
-    expect(parseLatestFrameTime('<WMS_Capabilities/>')).toBeNull();
-    expect(parseLatestFrameTime('<Dimension name="time" default="hier">x</Dimension>')).toBeNull();
-    expect(
-      parseLatestFrameTime('<Dimension name="elevation" default="0">x</Dimension>'),
-    ).toBeNull();
-  });
-});
 
 describe('buildLightningImageUrl', () => {
   it('demande la couche des eclairs accumules en Web Mercator, sur fond transparent', () => {

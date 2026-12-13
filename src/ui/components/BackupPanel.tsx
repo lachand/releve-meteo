@@ -7,6 +7,7 @@ import {
   summarizeBackup,
 } from '../../data/cache/backup';
 import type { BackupFailure, ParsedBackup } from '../../data/cache/backup';
+import { shareFileWithApp } from '../../pwa/androidFiles';
 import styles from './Settings.module.css';
 
 const FAILURES: Readonly<Record<BackupFailure, string>> = {
@@ -35,11 +36,20 @@ export function BackupPanel({ onRestored }: BackupPanelProps) {
 
   const exportBackup = async () => {
     const backup = await collectBackup(new Date());
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const name = `releve-sauvegarde-${backup.exportedAt.slice(0, 10)}.json`;
+    const content = JSON.stringify(backup, null, 2);
+    // Dans l'application Android, une WebView ne telecharge rien : la feuille de partage d'Android
+    // s'ouvre, et la page dit ce qui est vrai (elle ne sait pas ce que l'utilisateur en fera).
+    const file = new File([content], name, { type: 'application/json' });
+    if (await shareFileWithApp(file, 'Sauvegarde de Relevé')) {
+      setMessage('Choisissez où garder la sauvegarde.');
+      return;
+    }
+    const blob = new Blob([content], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `releve-sauvegarde-${backup.exportedAt.slice(0, 10)}.json`;
+    link.download = name;
     link.click();
     URL.revokeObjectURL(url);
     setMessage('Sauvegarde exportée.');
@@ -72,15 +82,39 @@ export function BackupPanel({ onRestored }: BackupPanelProps) {
   };
 
   const summary = pending === null ? null : summarizeBackup(pending);
+  const history =
+    summary === null
+      ? []
+      : [
+          summary.journalDays > 0
+            ? plural(summary.journalDays, 'jour de journal', 'jours de journal')
+            : null,
+          summary.calibrationDays > 0
+            ? plural(
+                summary.calibrationDays,
+                'jour de confiance vérifiée',
+                'jours de confiance vérifiée',
+              )
+            : null,
+        ].filter((part): part is string => part !== null);
+  const extras =
+    summary === null || summary.quickObservations === 0
+      ? history
+      : [
+          ...history,
+          plural(summary.quickObservations, 'observation rapide', 'observations rapides'),
+        ];
   return (
     <section className={styles.section} aria-labelledby="sauvegarde-titre">
       <p className="eyebrow" id="sauvegarde-titre">
         Sauvegarde
       </p>
       <p className={styles.explanation}>
-        Exporte vos favoris, alertes, réglages, choix de modèle et notifications dans un fichier que
-        vous gardez, pour les retrouver sur un autre appareil. Rien n’est envoyé ailleurs, et les
-        clés d’API saisies ici ne sont pas exportées.
+        Exporte vos favoris, alertes, réglages, choix de modèle, notifications, mesures de Mon
+        relevé et observations rapides dans un fichier que vous gardez, pour les retrouver sur un
+        autre appareil. L’historique de fiabilité (journal des prévisions, confiance vérifiée) en
+        fait partie : au-delà de 30 jours, rien ne peut le recalculer. Rien n’est envoyé ailleurs,
+        et les clés d’API saisies ici ne sont pas exportées.
       </p>
       <div className={styles.actions}>
         <button type="button" className={styles.purgeButton} onClick={() => void exportBackup()}>
@@ -101,10 +135,18 @@ export function BackupPanel({ onRestored }: BackupPanelProps) {
           <p className={styles.explanation}>
             Cette sauvegarde contient {plural(summary.favourites, 'favori', 'favoris')},{' '}
             {plural(summary.alerts, 'alerte', 'alertes')} et{' '}
-            {plural(summary.modelChoices, 'choix de modèle', 'choix de modèle')}.
+            {plural(summary.modelChoices, 'choix de modèle', 'choix de modèle')}
+            {summary.ownReadings > 0 &&
+              `, plus ${plural(summary.ownReadings, 'saisie de Mon relevé', 'saisies de Mon relevé')}`}
+            .{extras.length > 0 && ` Elle porte aussi ${extras.join(' et ')}.`}
             {pending.dropped > 0 &&
               ` ${plural(pending.dropped, 'élément invalide a été ignoré', 'éléments invalides ont été ignorés')}.`}{' '}
             La restaurer remplace vos favoris, alertes, réglages et choix actuels.
+            {history.length > 0 &&
+              ' L’historique de fiabilité est réuni à celui de cet appareil, qui l’emporte jour par jour.'}
+            {summary !== null &&
+              summary.quickObservations > 0 &&
+              ' Les observations rapides sont réunies à celles de cet appareil, qui l’emporte heure par heure.'}
           </p>
           <div className={styles.actions}>
             <button

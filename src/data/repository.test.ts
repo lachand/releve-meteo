@@ -3,17 +3,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { server } from '../../tests/msw';
 import { deleteDbForTests } from './cache/db';
 import { resetMemoryDatasetStore, setDataset } from './cache/datasetStore';
+import { loadCalibration } from './cache/calibrationStore';
 import { loadJournal } from './cache/journalStore';
+import { recordOutlook } from './cache/outlookStore';
 import { readDiagnostics, resetDiagnosticsForTests } from './cache/diagnostics';
 import { resetMemoryForecastStore, setCachedForecast } from './cache/forecastStore';
 import { resetMemoryGeocodingStore } from './cache/geocodingStore';
 import {
   FORECAST_DAYS,
+  getAerodromeReports,
   getAirQuality,
+  getClimate,
   getEnsemble,
   getForecast,
   getForecastGrid,
   getLightning,
+  getSatellite,
   getSpreadGrid,
   getNowcast,
   getStationReport,
@@ -28,7 +33,9 @@ import {
 } from './repository';
 import type { ForecastBundle, Place } from '../domain/types';
 import departments from '../../public/data/departements-fr.json';
+import relayFrance from '../../tests/fixtures/live/relay-france.json';
 import vigilanceRhone from '../../tests/fixtures/live/vigilance-rhone.json';
+import { OBSERVATIONS_URL } from './clients/observations';
 
 const place: Place = {
   id: '45.4900:5.4700',
@@ -320,6 +327,41 @@ describe('getAirQuality (throughCache : frais / reseau / perime / echec)', () =>
   });
 });
 
+describe('getClimate', () => {
+  const ARCHIVE_URL = 'https://archive-api.open-meteo.com/v1/archive';
+
+  function serveNormals(elevations: string[]) {
+    server.use(
+      http.get(ARCHIVE_URL, ({ request }) => {
+        elevations.push(new URL(request.url).searchParams.get('elevation') ?? 'absent');
+        return HttpResponse.json({
+          daily: { time: ['1991-01-01'], temperature_2m_max: [5], temperature_2m_min: [1] },
+        });
+      }),
+    );
+  }
+
+  it('demande les normales a l altitude du lieu', async () => {
+    const elevations: string[] = [];
+    serveNormals(elevations);
+    await getClimate(place);
+    expect(elevations).toEqual(['468']);
+  });
+
+  it('garde les normales par altitude : un meme lieu a 0 m puis a 161 m demande deux fois', async () => {
+    // Une normale au niveau de la mer n'est pas celle du lieu (6,5 degres par kilometre) : la copie
+    // gardee un mois pour un lieu sans altitude ne doit jamais servir au lieu resolu.
+    const elevations: string[] = [];
+    serveNormals(elevations);
+    const unresolved: Place = { ...place, elevation: 0 };
+    const resolved: Place = { ...place, elevation: 161 };
+    await getClimate(unresolved);
+    await getClimate(resolved);
+    await getClimate(resolved);
+    expect(elevations).toEqual(['0', '161']);
+  });
+});
+
 describe('getEnsemble', () => {
   it('recupere les membres ECMWF ENS et les met en cache', async () => {
     let calls = 0;
@@ -595,8 +637,31 @@ describe('getStationReport', () => {
       }),
     );
     expect(await loadJournal(place.id)).toEqual([]);
+    // Hier a midi (10 h UTC), Relevé avait annonce 21 / 14 °C avec confiance elevee, 24 h avant.
+    const issuedAt = new Date('2026-09-27T10:00:00Z').getTime() - 24 * 60 * 60 * 1000;
+    await recordOutlook(
+      place.id,
+      {
+        issuedAt,
+        days: [
+          {
+            date: '2026-09-27',
+            model: 'arome',
+            tempMax: 21,
+            tempMin: 14,
+            rain: 0,
+            confidence: 'high',
+          },
+        ],
+      },
+      new Date(issuedAt),
+    );
     const result = await getStationReport(place, ['arome']);
     expect(result.ok).toBe(true);
+    // La confiance dite la veille est rapprochee de l'erreur mesuree : |21 - 24,5| et |14 - 14|.
+    expect(await loadCalibration(place.id)).toEqual([
+      { date: '2026-09-27', level: 'high', error: 1.75, model: 'arome', issuedAt },
+    ]);
     const journal = await loadJournal(place.id);
     expect(journal).toHaveLength(1);
     expect(journal[0]).toMatchObject({
@@ -949,5 +1014,84 @@ describe('getLightning', () => {
     const aborted = await getLightning(LYON, controller.signal);
     expect(aborted).toMatchObject({ ok: false, failure: { kind: 'aborted' } });
     expect(readDiagnostics().lightning.lastFailure).toBeNull();
+  });
+});
+
+describe('getSatellite', () => {
+  const CAPABILITIES_URL = 'https://view.eumetsat.int/geoserver/mtg_fd/ir105_hrfi/ows';
+  const LYON = { latitude: 45.76, longitude: 4.84 };
+
+  beforeEach(() => {
+    localStorage.removeItem('meteo-fr:diagnostics');
+    resetDiagnosticsForTests();
+  });
+
+  it('rend les images et note la lecture reussie au journal', async () => {
+    server.use(
+      http.get(CAPABILITIES_URL, () =>
+        HttpResponse.text('<Dimension name="time" default="2026-12-13T15:00:00Z">x</Dimension>'),
+      ),
+    );
+    const result = await getSatellite('infrared', LYON);
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.value.frames).toHaveLength(13);
+    expect(readDiagnostics().satellite.lastSuccess).not.toBeNull();
+  });
+
+  it("note l'echec de la lecture au journal", async () => {
+    server.use(http.get(CAPABILITIES_URL, () => HttpResponse.error()));
+    const failed = await getSatellite('infrared', LYON);
+    expect(failed.ok).toBe(false);
+    expect(readDiagnostics().satellite.lastFailure?.kind).toBe('network');
+  });
+
+  it("ne note pas une lecture interrompue par l'utilisateur", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const aborted = await getSatellite('infrared', LYON, controller.signal);
+    expect(aborted).toMatchObject({ ok: false, failure: { kind: 'aborted' } });
+    expect(readDiagnostics().satellite.lastFailure).toBeNull();
+  });
+});
+
+describe('getAerodromeReports', () => {
+  it('lit le fichier du relais une fois, le garde dans le TTL et note la lecture au journal', async () => {
+    let calls = 0;
+    server.use(
+      http.get(OBSERVATIONS_URL, () => {
+        calls += 1;
+        return HttpResponse.json(relayFrance);
+      }),
+    );
+    const first = await getAerodromeReports();
+    const second = await getAerodromeReports();
+    expect(calls).toBe(1);
+    expect(first.ok && first.value.value).toHaveLength(63);
+    expect(first.ok && first.value.stale).toBe(false);
+    expect(second.ok && second.value.stale).toBe(false);
+    expect(readDiagnostics().observations.lastSuccess).not.toBeNull();
+    expect(readDiagnostics().observations.lastFailure).toBeNull();
+  });
+
+  it('sert la copie gardee, dite perimee, quand le relais ne repond plus', async () => {
+    const kept = { ...relayFrance, stations: relayFrance.stations.slice(0, 2) };
+    server.use(http.get(OBSERVATIONS_URL, () => HttpResponse.json(kept)));
+    await getAerodromeReports();
+    // Le TTL est passe : le jeu gardé est perime, le reseau tombe.
+    await setDataset('observations', 'france', [{ id: 'LFLL' }], 0, 1);
+    server.use(http.get(OBSERVATIONS_URL, () => HttpResponse.error()));
+    const result = await getAerodromeReports();
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.stale).toBe(true);
+    expect(result.value.value).toEqual([{ id: 'LFLL' }]);
+    expect(readDiagnostics().observations.lastFailure?.kind).toBe('network');
+  });
+
+  it('rend l echec quand le relais n existe pas encore et que rien n est garde', async () => {
+    server.use(http.get(OBSERVATIONS_URL, () => new HttpResponse(null, { status: 404 })));
+    const result = await getAerodromeReports();
+    expect(result.ok).toBe(false);
+    expect(readDiagnostics().observations.lastFailure).toMatchObject({ kind: 'malformed' });
   });
 });

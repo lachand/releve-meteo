@@ -24,8 +24,10 @@ const ALLOWED_EXTERNAL_HOSTNAMES: ReadonlySet<string> = new Set([
   'previous-runs-api.open-meteo.com',
   'archive-api.open-meteo.com',
   'air-quality-api.open-meteo.com',
+  'marine-api.open-meteo.com',
   'data.meteostat.net',
   'public.opendatasoft.com',
+  'raw.githubusercontent.com',
   'tile.openstreetmap.org',
   'tilecache.rainviewer.com',
   'api.rainviewer.com',
@@ -94,4 +96,55 @@ export async function openLyon(page: Page): Promise<void> {
  */
 export function tabByLabel(page: Page, fullLabel: string): Locator {
   return page.getByRole('tab', { name: fullLabel, exact: true });
+}
+
+/**
+ * Ouvre, comme le ferait l'utilisateur, tous les feuillets repliables de la page (leurs titres sont
+ * des `summary`). Un contenu replie n'est ni visible, ni lu par axe, ni atteignable : les essais qui
+ * veulent tout voir commencent par la. On clique toujours le premier qui reste : chaque ouverture
+ * change la liste (un indice fixe viserait dans le vide) et peut en reveler d'autres, imbriques.
+ */
+export async function openAllSheets(page: Page): Promise<void> {
+  const closed = page.locator('details:not([open]) > summary:visible');
+  for (let clicks = 0; clicks < 60 && (await closed.count()) > 0; clicks += 1) {
+    await closed.first().click();
+  }
+  await expect(closed).toHaveCount(0);
+}
+
+/** Un lieu a enregistrer en favori avant que la page ne s'ouvre (voir `seedFavourites`). */
+export interface SeededPlace {
+  readonly name: string;
+  readonly latitude: number;
+  readonly longitude: number;
+}
+
+/**
+ * Enregistre ces lieux en favoris avant le premier chargement de la page, comme le ferait un usage
+ * anterieur. Le script rejoue a chaque navigation : a reserver aux essais qui ne rechargent pas la
+ * page. L'identifiant est celui que fabrique l'application (coordonnees a quatre decimales).
+ */
+export async function seedFavourites(page: Page, places: readonly SeededPlace[]): Promise<void> {
+  await page.addInitScript((seeded) => {
+    localStorage.setItem(
+      'meteo-fr:prefs',
+      JSON.stringify({
+        version: 1,
+        favourites: seeded.map((place) => ({
+          id: `${place.latitude.toFixed(4)}:${place.longitude.toFixed(4)}`,
+          name: place.name,
+          latitude: place.latitude,
+          longitude: place.longitude,
+          elevation: 170,
+          admin: null,
+          alias: null,
+        })),
+        units: { temperature: 'C', wind: 'kmh' },
+        theme: 'auto',
+        solar: { peakKwp: null },
+        apiKeys: { vigilance: null, infoclimat: null },
+        alerts: [],
+      }),
+    );
+  }, places);
 }

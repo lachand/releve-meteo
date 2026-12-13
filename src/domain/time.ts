@@ -117,6 +117,40 @@ export function localIsoFromUtc(utcMs: number): LocalIsoHour {
   return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
 }
 
+/** Numero du jour civil d'une heure murale ('YYYY-MM-DDTHH:mm') : une date, pas un instant. */
+function localDayNumber(iso: LocalIsoHour): number {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}$/.exec(iso);
+  if (match === null) {
+    throw new Error(`Format d'instant local invalide: ${iso}`);
+  }
+  const [, year, month, day] = match as unknown as [string, string, string, string];
+  return Math.round(Date.UTC(Number(year), Number(month) - 1, Number(day)) / (24 * 60 * 60 * 1000));
+}
+
+/**
+ * Nombre de jours civils entre les dates de deux heures murales Europe/Paris : 0 le meme jour, 1 le
+ * lendemain, quelle que soit l'heure (« demain 8 h » est a 18 h de « ce soir 14 h »). Le calcul porte
+ * sur les dates : un jour de 23 h ou de 25 h (changement d'heure) compte pour un jour.
+ */
+export function calendarDaysBetween(from: LocalIsoHour, to: LocalIsoHour): number {
+  return localDayNumber(to) - localDayNumber(from);
+}
+
+/**
+ * L'heure murale de `days` jours civils plus tard, heure et minute conservees : un jour civil, pas
+ * 24 heures (un changement d'heure ne decale donc rien). Ne passe pas par un instant : c'est une
+ * date, comme `calendarDaysBetween`.
+ */
+export function addLocalDays(iso: LocalIsoHour, days: number): LocalIsoHour {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})$/.exec(iso);
+  if (match === null) {
+    throw new Error(`Format d'instant local invalide: ${iso}`);
+  }
+  const [, year, month, day, time] = match as unknown as [string, string, string, string, string];
+  const shifted = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day) + days));
+  return `${shifted.toISOString().slice(0, 10)}T${time}`;
+}
+
 /** Instant UTC (epoch ms) d'une heure murale locale Europe/Paris. */
 export function utcMsFromLocalIso(iso: LocalIsoHour): number {
   return parseLocalIso(iso);

@@ -115,23 +115,40 @@ export interface Preferences {
   readonly alerts: readonly AlertRule[];
 }
 
+/**
+ * Les heures de la journee qui comptent pour une regle, en heure murale du lieu : de `fromHour`
+ * (comprise) a `toHour` (exclue), chacune de 0 a 23. `fromHour` plus grand que `toHour` : la plage
+ * passe minuit (22 a 7 : de 22 h a 7 h) ; `toHour` a 0 : jusqu'a minuit.
+ */
+export interface AlertHours {
+  readonly fromHour: number;
+  readonly toHour: number;
+}
+
 interface AlertRuleBase {
   readonly id: string;
   readonly placeId: string;
   readonly comparator: 'lt' | 'gt';
   readonly threshold: number;
   readonly enabled: boolean;
+  /** Absent : toutes les heures comptent (regles enregistrees avant l'existence du champ). */
+  readonly hours?: AlertHours;
+  /** Instant UTC (epoch ms) jusqu'auquel la regle est en pause ; absent ou passe : elle reprend. */
+  readonly pausedUntilUtcMs?: number;
 }
 
 /**
  * Regle sur une grandeur de prevision. 'value' (defaut, regles enregistrees
  * avant l'existence du champ) : la valeur du modele retenu franchit le seuil.
  * 'spread' : les modeles s'ecartent de plus que le seuil, dans l'unite de la
- * grandeur ; le sens est alors toujours 'gt'.
+ * grandeur ; le sens est alors toujours 'gt'. 'probability' : au moins
+ * `probability` % des membres de l'ensemble franchissent le seuil la meme heure.
  */
 export interface WeatherAlertRule extends AlertRuleBase {
-  readonly kind?: 'value' | 'spread';
+  readonly kind?: 'value' | 'spread' | 'probability';
   readonly variable: WeatherVariable;
+  /** Pourcentage de membres, ]0, 100], pour les regles 'probability' seulement. */
+  readonly probability?: number;
 }
 
 /** Grandeurs de qualite de l'air, de pollens et d'UV (CAMS Europe, prevues). */

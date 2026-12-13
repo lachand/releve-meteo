@@ -11,6 +11,8 @@
   border-radius: var(--rayon);
   box-shadow: var(--ombre-feuillet);
   min-width: 0;
+  /* Un lien de la page y défile : le titre ne se colle pas au bord. */
+  scroll-margin-top: var(--esp-4);
 }
 
 /* Les graphiques et tableaux se contractent au lieu d'élargir le feuillet. */

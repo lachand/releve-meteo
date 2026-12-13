@@ -11,8 +11,10 @@ import type { ChartOptions } from 'chart.js';
 import { useEffect, useRef } from 'react';
 import type { ForecastBundle, ModelId } from '../../domain/types';
 import type { CascadeView } from '../hooks/useCascadeView';
+import { formatDayHour } from '../format';
 import { MODEL_LABELS, cssVar, modelColor } from '../modelPresentation';
 import { TOOLTIP_STYLE, axisX, axisY } from '../chartTheme';
+import { ChartValues } from './ChartValues';
 import styles from './PressureChart.module.css';
 
 Chart.register(CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip);
@@ -129,29 +131,31 @@ export function PressureChart({ bundle, cascade }: PressureChartProps) {
       <canvas
         ref={canvasRef}
         role="img"
-        aria-label="Pression atmospherique sur 72 heures, couleur par modele actif"
+        aria-label="Pression atmosphérique sur 72 heures, couleur par modèle actif"
       />
-      <div className={styles.dataTable}>
+      <ChartValues label="Pression atmosphérique sur 72 heures">
         <table>
-          <caption>Pression atmospherique horaire sur 72 heures, avec le modele actif</caption>
+          <caption>
+            Pression atmosphérique horaire sur 72 heures (prévue), avec le modèle retenu
+          </caption>
           <thead>
             <tr>
               <th scope="col">Heure</th>
               <th scope="col">Pression</th>
-              <th scope="col">Modele</th>
+              <th scope="col">Modèle</th>
             </tr>
           </thead>
           <tbody>
             {points.map((point) => (
               <tr key={point.time}>
-                <td>{point.time}</td>
+                <th scope="row">{formatDayHour(point.time)}</th>
                 <td>{point.value === null ? '–' : `${point.value} hPa`}</td>
                 <td>{point.model === null ? '–' : MODEL_LABELS[point.model]}</td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </ChartValues>
     </div>
   );
 }

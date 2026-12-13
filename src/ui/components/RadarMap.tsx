@@ -8,12 +8,19 @@ import {
 } from '../../data/clients/rainviewer';
 import type { RadarAnimationFrame } from '../../data/clients/rainviewer';
 import type { Place } from '../../domain/types';
+import { useMapPicker } from '../hooks/useMapPicker';
 import { addPaperBaseLayer, removeMap } from '../mapBase';
 import { cssVar } from '../modelPresentation';
+import { MapFrame, MapPickerBar } from './MapPicker';
 import styles from './RadarMap.module.css';
 
 interface RadarMapProps {
   readonly place: Place;
+  /**
+   * Ouvre le lieu d'un point de la carte (appui long, clic droit, ou bouton au centre). Absente : la
+   * carte ne propose rien de tel.
+   */
+  readonly onOpenPoint?: (place: Place) => void;
 }
 
 const DEFAULT_ZOOM = 8;
@@ -44,7 +51,7 @@ function prefersReducedMotion(): boolean {
  * bouton de lecture pour parcourir les trames. App monte ce composant avec
  * `key={place.id}` : changer de lieu recree l'instance.
  */
-export function RadarMap({ place }: RadarMapProps) {
+export function RadarMap({ place, onOpenPoint }: RadarMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layersRef = useRef<L.TileLayer[]>([]);
@@ -52,6 +59,8 @@ export function RadarMap({ place }: RadarMapProps) {
   const [radarUnavailable, setRadarUnavailable] = useState(false);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(() => !prefersReducedMotion());
+  const picker = useMapPicker(onOpenPoint);
+  const attachPicker = picker.attach;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -75,13 +84,15 @@ export function RadarMap({ place }: RadarMapProps) {
       .bindTooltip(place.alias ?? place.name)
       .addTo(map);
     mapRef.current = map;
+    const detachPicker = attachPicker(map);
 
     return () => {
+      detachPicker();
       removeMap(map);
       mapRef.current = null;
       layersRef.current = [];
     };
-  }, [place.latitude, place.longitude, place.alias, place.name]);
+  }, [place.latitude, place.longitude, place.alias, place.name, attachPicker]);
 
   useEffect(() => {
     let cancelled = false;
@@ -148,11 +159,20 @@ export function RadarMap({ place }: RadarMapProps) {
 
   return (
     <div className={styles.wrapper}>
-      <div
-        ref={containerRef}
-        className={styles.map}
-        aria-label={`Carte radar autour de ${place.name}`}
-      />
+      <MapFrame reticle={picker.enabled}>
+        <div
+          ref={containerRef}
+          className={styles.map}
+          aria-label={`Carte radar autour de ${place.name}`}
+        />
+      </MapFrame>
+      {picker.enabled && (
+        <MapPickerBar
+          label="Ouvrir le point au centre de la carte radar"
+          onOpenCenter={picker.openCenter}
+          message={picker.message}
+        />
+      )}
       {radarUnavailable && <p className={styles.caption}>Radar indisponible pour l’instant.</p>}
       {!radarUnavailable && frames === null && (
         <p className={styles.caption}>Chargement du radar…</p>

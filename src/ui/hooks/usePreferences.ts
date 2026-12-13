@@ -1,6 +1,7 @@
 import { clearDiagnostics } from '../../data/cache/diagnostics';
 import { useCallback, useState } from 'react';
 import { clearAllLocalData } from '../../data/cache/db';
+import { clearLastPlace } from '../../data/cache/lastPlace';
 import { clearModelChoices } from '../../data/cache/modelChoice';
 import {
   addAlert as addAlertToPrefs,
@@ -10,6 +11,7 @@ import {
   removeAlert as removeAlertFromPrefs,
   removeFavourite as removeFavouriteFromPrefs,
   reorderFavourites as reorderFavouritesInPrefs,
+  setAlertPause as setAlertPauseInPrefs,
   setAlias as setAliasInPrefs,
   setPeakKwp as setPeakKwpInPrefs,
   setQuickReading as setQuickReadingInPrefs,
@@ -18,6 +20,7 @@ import {
   toggleAlert as toggleAlertInPrefs,
   writePreferences,
 } from '../../data/cache/preferences';
+import { clearRecentPlaces } from '../../data/cache/recentPlaces';
 import type { NewAlertRule, Place, Preferences } from '../../domain/types';
 import { requestPersistentStorageOnce } from '../../pwa/storage';
 
@@ -34,6 +37,8 @@ export interface PreferencesApi {
   readonly addAlert: (rule: NewAlertRule) => void;
   readonly toggleAlert: (id: string) => void;
   readonly removeAlert: (id: string) => void;
+  /** Met une regle en pause jusqu'a cet instant (epoch ms), ou la reprend (null). */
+  readonly pauseAlert: (id: string, untilUtcMs: number | null) => void;
   readonly purgeLocalData: () => Promise<void>;
 }
 
@@ -139,11 +144,19 @@ export function usePreferences(): PreferencesApi {
     (id: string) => update((current) => removeAlertFromPrefs(current, id)),
     [update],
   );
+  const pauseAlert = useCallback(
+    (id: string, untilUtcMs: number | null) =>
+      update((current) => setAlertPauseInPrefs(current, id, untilUtcMs)),
+    [update],
+  );
 
   const purgeLocalData = useCallback(async () => {
     await clearAllLocalData();
     clearDiagnostics();
     clearModelChoices();
+    // Ou l'on a regarde la meteo s'efface avec le reste.
+    clearLastPlace();
+    clearRecentPlaces();
     const defaults = defaultPreferences();
     writePreferences(defaults);
     setPreferences(defaults);
@@ -162,6 +175,7 @@ export function usePreferences(): PreferencesApi {
     addAlert,
     toggleAlert,
     removeAlert,
+    pauseAlert,
     purgeLocalData,
   };
 }

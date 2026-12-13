@@ -91,7 +91,7 @@ describe('collectWatchNotifications', () => {
       },
       {
         key: expect.stringMatching(/^alerte\|chaud\|2026-09-28T\d\d:00$/) as unknown as string,
-        title: 'Lyon · Température au-dessus de 25 °C',
+        title: 'Lyon · Température au-dessus de 25\u00a0°C',
         body: expect.stringMatching(/^Dès lundi 16h, .* selon AROME, .*\.$/) as unknown as string,
         url: '/?lat=45.7578&lon=4.832&nom=Lyon&alt=170&dep=Rh%C3%B4ne',
       },
@@ -241,6 +241,37 @@ describe('collectWatchNotifications', () => {
     const notifications = await collectWatchNotifications(state([LYON, villeurbanne]), NOW);
     expect(notifications.map((n) => n.title)).toEqual(['Vigilance orange orages · Rhône (69)']);
     expect(vigilanceCalls).toBe(1);
+  });
+
+  describe('pause et plage d heures d une regle', () => {
+    // 'chaud' franchit 25 °C lundi apres-midi (16h dans l'enregistrement) : le meme cas, trois fois.
+    const withRule = (extra: object): WatchEntry => ({
+      ...LYON,
+      department: null,
+      rules: LYON.rules.map((rule) => ({ ...rule, ...extra })),
+    });
+
+    it('se tait pendant la pause, et reprend a l instant meme de sa fin', async () => {
+      server.use(http.get(FORECAST_URL, () => HttpResponse.json(forecastLyon)));
+      const paused = withRule({ pausedUntilUtcMs: NOW.getTime() + 60 * 60 * 1000 });
+      expect(await collectWatchNotifications(state([paused]), NOW)).toEqual([]);
+      const ended = withRule({ pausedUntilUtcMs: NOW.getTime() });
+      expect(await collectWatchNotifications(state([ended]), NOW)).toHaveLength(1);
+    });
+
+    it('ne compte que les heures de la plage : la fin de nuit se tait, l apres-midi notifie', async () => {
+      server.use(http.get(FORECAST_URL, () => HttpResponse.json(forecastLyon)));
+      // Aucune heure chaude de l'enregistrement ne tombe entre 2 h et 8 h.
+      const night = withRule({ hours: { fromHour: 2, toHour: 8 } });
+      expect(await collectWatchNotifications(state([night]), NOW)).toEqual([]);
+      const afternoon = withRule({ hours: { fromHour: 14, toHour: 20 } });
+      const found = await collectWatchNotifications(state([afternoon]), NOW);
+      expect(found).toHaveLength(1);
+      expect(found[0]?.title).toBe(
+        'Lyon · Température au-dessus de 25\u00a0°C, de 14\u00a0h à 20\u00a0h',
+      );
+      expect(found[0]?.body).toMatch(/^Dès lundi 1[4-9]h/);
+    });
   });
 
   it('se tait sans departement, sans regle active ou quand tout echoue', async () => {

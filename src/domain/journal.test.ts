@@ -4,6 +4,7 @@ import {
   isJournalEntry,
   journalEntryFrom,
   mergeJournal,
+  mergeJournals,
   summarizeJournal,
 } from './journal';
 import type { JournalEntry } from './journal';
@@ -101,6 +102,65 @@ describe('mergeJournal', () => {
     }
     expect(journal.map((e) => e.date)).toEqual(['2026-09-05', '2026-09-04', '2026-09-03']);
     expect(JOURNAL.maxDays).toBeGreaterThan(JOURNAL.shownDays);
+  });
+});
+
+describe('mergeJournals', () => {
+  it('reunit deux historiques, du plus recent au plus ancien', () => {
+    const local = [entry('2026-09-28', AROME_FIRST), entry('2026-09-26', D2_FIRST)];
+    const incoming = [entry('2026-09-27', D2_FIRST), entry('2026-09-24', AROME_FIRST)];
+    expect(mergeJournals(local, incoming).map((e) => e.date)).toEqual([
+      '2026-09-28',
+      '2026-09-27',
+      '2026-09-26',
+      '2026-09-24',
+    ]);
+  });
+
+  it('garde l entree de l appareil quand le meme jour existe des deux cotes', () => {
+    // Le jour de l'appareil a ete mesure par cet appareil : une sauvegarde ancienne ne le remplace pas.
+    const merged = mergeJournals(
+      [entry('2026-09-27', D2_FIRST)],
+      [entry('2026-09-27', AROME_FIRST)],
+    );
+    expect(merged).toHaveLength(1);
+    expect(merged[0]?.models[0]?.model).toBe('icon_d2');
+  });
+
+  it('ne garde qu une entree par jour dans un meme historique', () => {
+    const merged = mergeJournals(
+      [entry('2026-09-27', D2_FIRST), entry('2026-09-27', AROME_FIRST)],
+      [entry('2026-09-25', D2_FIRST), entry('2026-09-25', AROME_FIRST)],
+    );
+    expect(merged.map((e) => e.date)).toEqual(['2026-09-27', '2026-09-25']);
+    expect(merged.map((e) => e.models[0]?.model)).toEqual(['icon_d2', 'icon_d2']);
+  });
+
+  it('ecarte les entrees abimees et accepte un historique absent ou qui n est pas une liste', () => {
+    expect(mergeJournals(undefined, undefined)).toEqual([]);
+    expect(mergeJournals('abime', 12)).toEqual([]);
+    const merged = mergeJournals(
+      [{ date: 'x' }, null, entry('2026-09-25', D2_FIRST)],
+      [entry('2026-09-26', AROME_FIRST), 'texte'],
+    );
+    expect(merged.map((e) => e.date)).toEqual(['2026-09-26', '2026-09-25']);
+  });
+
+  it('garde au plus le nombre de jours demande, les plus recents des deux historiques', () => {
+    const local = [entry('2026-09-05', D2_FIRST), entry('2026-09-03', D2_FIRST)];
+    const incoming = [entry('2026-09-04', AROME_FIRST), entry('2026-09-01', AROME_FIRST)];
+    expect(mergeJournals(local, incoming, 3).map((e) => e.date)).toEqual([
+      '2026-09-05',
+      '2026-09-04',
+      '2026-09-03',
+    ]);
+    const many = Array.from({ length: JOURNAL.maxDays + 10 }, (_, i) =>
+      entry(
+        `2025-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`,
+        D2_FIRST,
+      ),
+    );
+    expect(mergeJournals(many, [])).toHaveLength(JOURNAL.maxDays);
   });
 });
 

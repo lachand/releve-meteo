@@ -4,9 +4,10 @@ import { useEffect, useRef } from 'react';
 import { windowTotal } from '../../domain/derived';
 import type { ForecastBundle, ModelId, Provenance } from '../../domain/types';
 import { TOOLTIP_STYLE, axisX, axisY, hachurePattern, ink } from '../chartTheme';
-import { MISSING, formatCompact } from '../format';
+import { MISSING, formatCompact, formatDayHour } from '../format';
 import type { CascadeView } from '../hooks/useCascadeView';
 import { MODEL_LABELS, cssVar } from '../modelPresentation';
+import { ChartValues } from './ChartValues';
 import styles from './PrecipitationChart.module.css';
 
 Chart.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip);
@@ -164,7 +165,7 @@ export function PrecipitationChart({ bundle, cascade }: PrecipitationChartProps)
           </li>
         ))}
       </ul>
-      <div className={styles.dataTable}>
+      <ChartValues label="Précipitations horaires sur 48 heures">
         <table>
           <caption>
             Précipitations horaires sur 48 heures, avec le modèle et la provenance de chaque valeur
@@ -180,7 +181,7 @@ export function PrecipitationChart({ bundle, cascade }: PrecipitationChartProps)
           <tbody>
             {points.map((point) => (
               <tr key={point.time}>
-                <td>{point.time}</td>
+                <th scope="row">{formatDayHour(point.time)}</th>
                 <td>{point.value === null ? MISSING : `${formatCompact(point.value)} mm`}</td>
                 <td>{point.model === null ? MISSING : MODEL_LABELS[point.model]}</td>
                 <td>{point.provenance === null ? MISSING : PROVENANCE_LABELS[point.provenance]}</td>
@@ -188,7 +189,7 @@ export function PrecipitationChart({ bundle, cascade }: PrecipitationChartProps)
             ))}
           </tbody>
         </table>
-      </div>
+      </ChartValues>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { hoursInclude, isLive } from './alertSchedule';
 import { ALERT_HORIZON_HOURS } from './alerts';
 import { leadHoursFrom } from './time';
 import type { AirAlertRule, AirVariable, AlertRule, LocalIsoHour } from './types';
@@ -91,9 +92,12 @@ export function evaluateAirAlerts(input: {
   });
   return input.rules
     .filter(isAirRule)
-    .filter((rule) => rule.enabled && rule.placeId === input.placeId)
+    .filter((rule) => isLive(rule, input.now) && rule.placeId === input.placeId)
     .flatMap((rule): AirHit[] => {
       const crossings = upcoming.flatMap(({ time, index }): AirCrossing[] => {
+        if (!hoursInclude(rule, time)) {
+          return [];
+        }
         const found = airValueAt(air, index, rule.variable);
         return found !== null && found.value > rule.threshold ? [{ time, ...found }] : [];
       });

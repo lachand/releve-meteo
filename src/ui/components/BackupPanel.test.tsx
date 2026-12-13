@@ -41,6 +41,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  delete (window as unknown as Record<string, unknown>).ReleveAndroid;
   vi.restoreAllMocks();
 });
 
@@ -70,6 +71,46 @@ describe('BackupPanel', () => {
     expect(content.app).toBe('releve-meteo');
   });
 
+  it('remet la sauvegarde à l’application Android quand elle sait remettre un fichier, sans télécharger', async () => {
+    const shareFile = vi.fn().mockReturnValue(true);
+    Object.defineProperty(window, 'ReleveAndroid', { configurable: true, value: { shareFile } });
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    render(<BackupPanel onRestored={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Exporter mes données' }));
+    // Dans une WebView, rien n'est téléchargé : on dit que le choix se fait dans la feuille d'Android.
+    expect(await screen.findByText('Choisissez où garder la sauvegarde.')).toBeInTheDocument();
+    expect(screen.queryByText('Sauvegarde exportée.')).not.toBeInTheDocument();
+    expect(click).not.toHaveBeenCalled();
+    const [name, type, base64, title] = shareFile.mock.calls[0] as [string, string, string, string];
+    expect(name).toMatch(/^releve-sauvegarde-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(type).toBe('application/json');
+    expect(title).toBe('Sauvegarde de Relevé');
+    const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+    expect((JSON.parse(new TextDecoder().decode(bytes)) as { app: string }).app).toBe(
+      'releve-meteo',
+    );
+  });
+
+  it('retombe sur le téléchargement quand l’application ne peut pas remettre le fichier', async () => {
+    Object.defineProperty(window, 'ReleveAndroid', {
+      configurable: true,
+      value: { shareFile: vi.fn().mockReturnValue(false) },
+    });
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: () => 'blob:test' });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    render(<BackupPanel onRestored={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Exporter mes données' }));
+    expect(await screen.findByText('Sauvegarde exportée.')).toBeInTheDocument();
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
   it('montre le contenu d une sauvegarde avant de remplacer quoi que ce soit, puis la restaure', async () => {
     const onRestored = vi.fn();
     const user = userEvent.setup();
@@ -85,6 +126,80 @@ describe('BackupPanel', () => {
     await waitFor(() => expect(onRestored).toHaveBeenCalledOnce());
     expect(readPreferences().favourites).toEqual([LYON]);
     expect(readAllModelChoices()).toEqual({ [LYON.id]: 'arpege' });
+  });
+
+  it('annonce l historique de fiabilite contenu, et qu il est reuni a celui de l appareil', async () => {
+    const entry = (date: string) => ({
+      date,
+      stationName: 'Lyon / Bron',
+      hours: 24,
+      observedMin: 11,
+      observedMax: 22,
+      models: [{ model: 'icon_d2' as const, mae: 0.9, bias: -0.2 }],
+    });
+    const withHistory = JSON.stringify(
+      buildBackup({
+        preferences: addFavourite(defaultPreferences(), LYON).preferences,
+        modelChoices: {},
+        watch: { digest: false, notify: DEFAULT_NOTIFY },
+        journal: { [LYON.id]: [entry('2026-09-27'), entry('2026-09-26')] },
+        calibration: {
+          [LYON.id]: [{ date: '2026-09-27', level: 'high', error: 1, model: 'arome', issuedAt: 1 }],
+        },
+        now: new Date('2026-09-28T13:27:00Z'),
+      }),
+    );
+    const user = userEvent.setup();
+    render(<BackupPanel onRestored={vi.fn()} />);
+    await user.upload(screen.getByLabelText('Restaurer une sauvegarde'), file(withHistory));
+    const group = await screen.findByRole('group', { name: 'Sauvegarde à restaurer' });
+    expect(group).toHaveTextContent(
+      'Elle porte aussi 2 jours de journal et 1 jour de confiance vérifiée',
+    );
+    expect(group).toHaveTextContent('réuni à celui de cet appareil, qui l’emporte jour par jour');
+    // Une sauvegarde sans historique ne parle pas d'une fusion.
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    await user.upload(screen.getByLabelText('Restaurer une sauvegarde'), file(VALID));
+    expect(await screen.findByRole('group')).not.toHaveTextContent('réuni');
+  });
+
+  it('annonce les observations rapides contenues, et qu elles sont reunies a celles de l appareil', async () => {
+    const withObservations = JSON.stringify({
+      ...JSON.parse(VALID),
+      quickObservations: [
+        {
+          id: 'lyon|2026-10-03T16:00',
+          placeId: 'lyon',
+          takenAt: 10,
+          hour: '2026-10-03T16:00',
+          nature: 'rain',
+          models: [
+            {
+              model: 'arome',
+              precipitation: 0.8,
+              snowfall: null,
+              visibility: null,
+              weatherCode: 61,
+            },
+          ],
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    render(<BackupPanel onRestored={vi.fn()} />);
+    await user.upload(screen.getByLabelText('Restaurer une sauvegarde'), file(withObservations));
+    const group = await screen.findByRole('group', { name: 'Sauvegarde à restaurer' });
+    expect(group).toHaveTextContent('Elle porte aussi 1 observation rapide');
+    expect(group).toHaveTextContent(
+      'Les observations rapides sont réunies à celles de cet appareil, qui l’emporte heure par heure',
+    );
+    // Sans historique de fiabilite dans le fichier, on ne parle pas de sa fusion.
+    expect(group).not.toHaveTextContent('L’historique de fiabilité est réuni');
+  });
+
+  it('dit, avant l export, que l historique de fiabilite en fait partie', () => {
+    render(<BackupPanel onRestored={vi.fn()} />);
+    expect(screen.getByText(/historique de fiabilité/)).toBeInTheDocument();
   });
 
   it('annule sans rien changer', async () => {

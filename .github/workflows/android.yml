@@ -5,19 +5,28 @@ name: Android
 on:
   push:
     branches: [main, 'claude/**']
+    # L'APK embarque tout le build web : un changement de l'application (interface, donnees, dependances)
+    # doit le reconstruire et le republier, sinon « apk-latest » garde une version perimee (il gardait
+    # ainsi une boucle de rendu corrigee depuis). Les tests seuls ne changent pas l'APK.
     paths:
       - 'android/**'
-      - 'src/widget/**'
-      - 'src/domain/**'
-      - 'src/pwa/watchRun.ts'
+      - 'src/**'
+      - '!src/**/*.test.ts'
+      - '!src/**/*.test.tsx'
+      - 'public/**'
+      - 'index.html'
       - 'widget.html'
+      - 'package.json'
+      - 'package-lock.json'
       - 'vite.config.ts'
+      - 'scripts/publish-apk.sh'
       - '.github/workflows/android.yml'
   pull_request:
     paths:
       - 'android/**'
       - 'src/widget/**'
       - 'widget.html'
+      - 'scripts/publish-apk.sh'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
@@ -25,6 +34,9 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      # Pour publier l'APK en pre-publication (voir l'etape « Publish the APK »).
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -57,6 +69,17 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+      # L'application GitHub du telephone n'affiche pas les artefacts des Actions, et un artefact
+      # est un zip : l'APK est aussi publie comme piece d'une pre-publication « apk-latest », que
+      # l'application GitHub affiche et telecharge directement. Elle est mise a jour EN PLACE (le tag
+      # se deplace, la piece est remplacee) et le resultat est lu ; la raison est dans le script :
+      # supprimer puis recreer la publication l'a laissee en brouillon, lien de telechargement en 404.
+      - name: Publish the APK as the apk-latest pre-release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/publish-apk.sh android/app/build/outputs/apk/debug/app-debug.apk
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -68,14 +91,42 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          target: google_apis
+          # Image AOSP, sans Play Services. Sur 877c46f, fa09cec puis e8eb5c8 (executions de PR), le
+          # processus de l'essai a ete tue (signal 9, « Process crashed », aucune assertion en echec) en
+          # pleine WidgetScreenshotTest ; les executions « push » des memes commits passaient. Le journal
+          # de l'emulateur de e8eb5c8 dit pourquoi : « Killing fr.releve.meteo: depends on provider
+          # com.google.android.gms/.fonts.provider.FontsProvider in dying proc com.google.android.gms
+          # .persistent ». Android tue un processus lie a un fournisseur de Play Services quand ce service
+          # plante, et il plante pendant la mise en route de l'emulateur. Sans Play Services, il n'y a
+          # plus rien a planter. La memoire explicite ci-dessous reste : elle n'etait pas la cause.
+          target: default
+          ram-size: 4096M
+          heap-size: 576M
+          # Les deux essais qui lisent Open-Meteo en vrai (WidgetWorkerTest, SharedStorageTest) ont rendu
+          # « Retry » sur la PR de 365da31 : le resolveur de l'emulateur a recu NXDOMAIN (rcode=3) a la toute
+          # premiere recherche du nom, puis l'a garde en cache negatif pour les trois essais suivants (journal
+          # range avec les rapports). Le meme commit passait en « push ». Les resolveurs publics evitent de
+          # dependre de celui de la machine hote. Les autres options sont celles par defaut de l'action.
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -dns-server 8.8.8.8,1.1.1.1
           disable-animations: true
           working-directory: android
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest
+          # Les rendus des widgets (WidgetScreenshotTest) sont enregistres dans Pictures/releve-widgets
+          # de l'emulateur : on les recupere avant son arret, meme si un test echoue. En cas d'echec, le
+          # journal complet de l'emulateur (systeme, evenements, noyau) est range avec les rapports : il
+          # dira qui tue le processus (memoire du noyau, lmkd, Play Services).
+          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest ; status=$? ; mkdir -p widget-screens app/build/outputs/androidTest-results ; adb pull /sdcard/Pictures/releve-widgets widget-screens || true ; if [ $status -ne 0 ] ; then adb logcat -b all -d > app/build/outputs/androidTest-results/emulator-logcat.txt ; adb shell dmesg > app/build/outputs/androidTest-results/emulator-dmesg.txt ; fi ; exit $status
 
       - name: Show the trial timing
         if: always()
         run: grep -rh "RELEVE_SPIKE\|testcase " android/app/build/outputs/androidTest-results 2>/dev/null | head -20 || true
+
+      - name: Upload the widget renderings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: widget-screens
+          path: android/widget-screens
+          if-no-files-found: warn
 
       - name: Upload the emulator test reports
         if: always()

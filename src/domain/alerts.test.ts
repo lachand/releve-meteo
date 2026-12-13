@@ -127,3 +127,66 @@ describe('evaluateAlerts', () => {
     expect(hits).toEqual([]);
   });
 });
+
+describe('evaluateAlerts, pause et plage horaire', () => {
+  const evaluate = (r: WeatherAlertRule) =>
+    evaluateAlerts({ rules: [r], placeId: 'lyon', points: HOURS, now: NOW });
+
+  it('ne dit rien d’une règle en pause, même franchie', () => {
+    expect(evaluate(rule({ pausedUntilUtcMs: NOW.getTime() + 3600 * 1000 }))).toEqual([]);
+  });
+
+  it('reprend dès la fin de la pause', () => {
+    expect(evaluate(rule({ pausedUntilUtcMs: NOW.getTime() }))).toHaveLength(1);
+    expect(evaluate(rule({ pausedUntilUtcMs: NOW.getTime() - 1 }))).toHaveLength(1);
+  });
+
+  it('ne laisse pas une règle désactivée revenir par une pause échue', () => {
+    expect(evaluate(rule({ enabled: false, pausedUntilUtcMs: NOW.getTime() - 1 }))).toEqual([]);
+  });
+
+  it('ne compte que les heures de la plage : première heure, extrême et durée', () => {
+    // Le gel de 4 h, 5 h et 6 h : seule la plage 5 h à 7 h compte (5 h et 6 h).
+    const [hit] = evaluate(rule({ threshold: 1.6, hours: { fromHour: 5, toHour: 7 } }));
+    expect(hit).toMatchObject({
+      first: { time: '2026-09-29T05:00' },
+      extreme: { time: '2026-09-29T05:00', value: 0.4 },
+      hours: 2,
+    });
+  });
+
+  it('ne dit rien quand tout le franchissement tombe hors de la plage', () => {
+    // Le gel est de 4 h à 6 h ; la plage de jour ne le voit pas.
+    expect(evaluate(rule({ hours: { fromHour: 7, toHour: 22 } }))).toEqual([]);
+  });
+
+  it('lit une plage qui passe minuit', () => {
+    const points = [
+      point('2026-09-28T21:00', { temperature: -1 }),
+      point('2026-09-28T23:00', { temperature: -2 }),
+      point('2026-09-29T02:00', { temperature: -3 }),
+      point('2026-09-29T09:00', { temperature: -4 }),
+    ];
+    const [hit] = evaluateAlerts({
+      rules: [rule({ threshold: 0, hours: { fromHour: 22, toHour: 7 } })],
+      placeId: 'lyon',
+      points,
+      now: NOW,
+    });
+    expect(hit).toMatchObject({
+      first: { time: '2026-09-28T23:00' },
+      extreme: { time: '2026-09-29T02:00', value: -3 },
+      hours: 2,
+    });
+  });
+
+  it('garde la valeur absente à part : hors plage ou absente, jamais un zéro', () => {
+    const hits = evaluateAlerts({
+      rules: [rule({ comparator: 'lt', threshold: 1, hours: { fromHour: 5, toHour: 7 } })],
+      placeId: 'lyon',
+      points: [point('2026-09-29T05:00', { temperature: null })],
+      now: NOW,
+    });
+    expect(hits).toEqual([]);
+  });
+});

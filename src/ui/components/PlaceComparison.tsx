@@ -7,7 +7,10 @@ import type { FavouriteSnapshot } from '../hooks/useFavouriteSnapshots';
 import { MODEL_LABELS } from '../modelLabels';
 import { modelsSentence } from '../comparisonPresentation';
 import { cssVar } from '../modelPresentation';
+import { placeComparisonValues } from '../valuesTables';
+import { ChartValues } from './ChartValues';
 import styles from './PlaceComparison.module.css';
+import { ValuesTable } from './ValuesTable';
 
 /*
  * Deux lieux cote a cote sur 48 heures : temperature et pluie, chaque lieu
@@ -110,6 +113,9 @@ function ComparisonChart({
           aria-label={`${label}, ${first.name} et ${second.name}, 48 heures`}
         />
       </div>
+      <ChartValues label={`${label}, ${first.name} et ${second.name}`}>
+        <ValuesTable data={placeComparisonValues(variable, first, second)} />
+      </ChartValues>
     </figure>
   );
 }
@@ -119,7 +125,7 @@ interface PlaceComparisonProps {
   readonly activePlaceId: string;
 }
 
-/** Comparaison de deux favoris sur 48 h ; rien tant que deux lieux n'ont pas leur prevision. */
+/** Comparaison de deux lieux sur 48 h ; rien tant que deux lieux n'ont pas leur prevision. */
 export function PlaceComparison({ snapshots, activePlaceId }: PlaceComparisonProps) {
   const id = useId().replace(/:/g, '');
   const ready = snapshots.filter(
@@ -132,7 +138,7 @@ export function PlaceComparison({ snapshots, activePlaceId }: PlaceComparisonPro
   if (ready.length < 2) {
     return (
       <p className={styles.muted}>
-        La comparaison s’affiche dès que la prévision de deux favoris est chargée.
+        La comparaison s’affiche dès que la prévision de deux lieux est chargée.
       </p>
     );
   }

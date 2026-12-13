@@ -1,0 +1,101 @@
+.panel {
+  display: grid;
+  gap: var(--esp-6);
+}
+
+.lede {
+  max-width: 46rem;
+  margin: 0;
+  color: var(--encre);
+}
+
+.card {
+  display: grid;
+  gap: var(--esp-3);
+  padding-top: var(--esp-4);
+  border-top: var(--filet);
+}
+
+.title {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.headline {
+  max-width: 46rem;
+  margin: 0;
+  font-weight: 600;
+}
+
+.line,
+.record {
+  max-width: 46rem;
+  margin: 0;
+  font-size: var(--pas-s);
+  color: var(--encre-faible);
+}
+
+/* L'erreur passee est une mesure ou une estimation : elle se lit avec le meme poids que le reste. */
+.record[data-provenance] {
+  color: var(--encre);
+}
+
+.table {
+  width: 100%;
+  max-width: 34rem;
+  border-collapse: collapse;
+  font-size: var(--pas-s);
+}
+
+.table thead th {
+  padding: var(--esp-2) var(--esp-2) var(--esp-2) 0;
+  border-bottom: var(--filet-encre);
+  font-family: var(--font-display);
+  font-size: var(--pas-xs);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--encre-faible);
+  text-align: left;
+}
+
+.table tbody td,
+.table tbody th {
+  padding: var(--esp-2) var(--esp-2) var(--esp-2) 0;
+  border-bottom: 1px dotted var(--grille);
+  vertical-align: middle;
+  text-align: left;
+}
+
+.table .value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  padding-right: 0;
+}
+
+/* Les deux modeles qui font l'ecart : le poids de la valeur le dit, sans compter sur la couleur. */
+.table tbody tr[data-extreme] td:last-child {
+  font-weight: 700;
+}
+
+.model {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: var(--esp-2);
+  border-radius: 50%;
+  background: var(--model);
+}
+
+.mesh {
+  color: var(--encre-faible);
+  white-space: nowrap;
+}

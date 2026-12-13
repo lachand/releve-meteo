@@ -1,11 +1,8 @@
 import { useId } from 'react';
 import type { CSSProperties } from 'react';
-import { STATION_REPORT_HOURS } from '../../data/repository';
 import type { StationReport } from '../../data/repository';
 import { STATION_CHECK } from '../../domain/stationCheck';
 import type { ModelGap, StationCheck } from '../../domain/stationCheck';
-import { STATION_MATCH } from '../../domain/stations';
-import type { StationMatch } from '../../domain/stations';
 import type { ModelId, Preferences } from '../../domain/types';
 import {
   MISSING,
@@ -19,6 +16,14 @@ import {
 } from '../format';
 import type { DatasetState } from '../hooks/useDataset';
 import { MODEL_LABELS, modelColorVar } from '../modelPresentation';
+import {
+  STATION_ERROR,
+  STATION_LOADING,
+  STATION_STALE_CAVEAT,
+  noReadingSentence,
+  noStationSentence,
+  offsetPhrase,
+} from '../stationSentences';
 import { convertWindSpeed, windUnitLabel } from '../windUnit';
 import styles from './StationCheck.module.css';
 
@@ -30,21 +35,6 @@ import styles from './StationCheck.module.css';
 
 /** En deca, l'ecart est dans l'arrondi des releves au degre. */
 const NEGLIGIBLE_GAP_C = 0.5;
-
-function elevationPhrase(delta: number | null): string {
-  if (delta === null) {
-    return 'altitude inconnue';
-  }
-  const rounded = Math.round(delta);
-  if (Math.abs(rounded) < 10) {
-    return 'même altitude';
-  }
-  return `${formatInteger(Math.abs(rounded))} m plus ${rounded > 0 ? 'haut' : 'bas'}`;
-}
-
-function stationPhrase(match: StationMatch): string {
-  return `${formatCompact(match.distanceKm)} km du lieu, ${elevationPhrase(match.elevationDelta)}`;
-}
 
 function gapPhrase(gap: number): string {
   if (Math.abs(gap) < NEGLIGIBLE_GAP_C) {
@@ -64,15 +54,15 @@ function unavailableSentence(state: StationState, check: StationCheck | null): s
   switch (state.status) {
     case 'idle':
     case 'loading':
-      return 'Lecture du dernier relevé de la station…';
+      return STATION_LOADING;
     case 'error':
-      return 'Relevé de station indisponible pour l’instant.';
+      return STATION_ERROR;
     case 'ready':
       if (state.value.match === null) {
-        return `Aucune station de mesure représentative (moins de ${STATION_MATCH.maxDistanceKm} km et ${STATION_MATCH.maxElevationDeltaM} m de dénivelé) : pas de contrôle au réel pour ce lieu.`;
+        return noStationSentence();
       }
       if (check === null) {
-        return `La station ${state.value.match.station.name} n’a publié aucun relevé de température ces ${STATION_REPORT_HOURS} dernières heures.`;
+        return noReadingSentence(state.value.match.station.name);
       }
       return null;
   }
@@ -113,11 +103,7 @@ export function StationLine({ state, check, activeModel, onDetail }: StationLine
           </>
         )}
       </p>
-      {check.stale && (
-        <p className={styles.caveat}>
-          Relevé ancien : la station publie avec retard, l’écart ne dit rien de la dernière heure.
-        </p>
-      )}
+      {check.stale && <p className={styles.caveat}>{STATION_STALE_CAVEAT}</p>}
       {state.value.models === null && (
         <p className={styles.caveat}>
           Valeurs des modèles au point de la station indisponibles : aucun écart calculé.
@@ -203,7 +189,7 @@ export function StationCheckPanel({ state, check, activeModel, windUnit }: Stati
       <p className={styles.source}>
         <Pastille />
         Station <strong>{match?.station.name}</strong>
-        {match !== null && `, à ${stationPhrase(match)}`}. Relevé de {hour}, il y a{' '}
+        {match !== null && `, à ${offsetPhrase(match)}`}. Relevé de {hour}, il y a{' '}
         {formatDuration(check.ageMinutes)}.
       </p>
 
@@ -272,7 +258,7 @@ export function StationCheckPanel({ state, check, activeModel, windUnit }: Stati
         {match !== null && (
           <li>
             Comparaison station à station : les modèles sont lus au point exact de la station et à
-            son altitude, pas au lieu ({stationPhrase(match)}). L’écart ne mêle donc pas la distance
+            son altitude, pas au lieu ({offsetPhrase(match)}). L’écart ne mêle donc pas la distance
             entre les deux.
           </li>
         )}

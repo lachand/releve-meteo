@@ -1,0 +1,79 @@
+/*
+ * « Voir les valeurs » sous un graphique : un bouton discret, comme les autres liens-boutons du
+ * carnet, puis le tableau dans un panneau qui défile sans élargir la page. Rien à l'impression :
+ * le tracé s'imprime, ses valeurs sont à un clic.
+ */
+
+.values {
+  margin-top: var(--esp-2);
+}
+
+.toggle {
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: var(--font-corps);
+  font-size: var(--pas-s);
+  font-weight: 600;
+  color: var(--encre);
+  text-decoration: underline;
+  text-decoration-color: var(--marge);
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.panel {
+  max-height: 24rem;
+  overflow: auto;
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.panel table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--pas-s);
+}
+
+.panel caption {
+  padding-bottom: var(--esp-2);
+  font-family: var(--font-titre);
+  font-style: italic;
+  color: var(--encre-faible);
+  text-align: left;
+}
+
+.panel thead th {
+  position: sticky;
+  top: 0;
+  padding: var(--esp-2) var(--esp-3) var(--esp-2) 0;
+  border-bottom: var(--filet-encre);
+  background: var(--papier-haut);
+  font-family: var(--font-display);
+  font-size: var(--pas-xs);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--encre-faible);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.panel tbody td,
+.panel tbody th {
+  padding: var(--esp-2) var(--esp-3) var(--esp-2) 0;
+  border-bottom: 1px dotted var(--grille);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+  font-weight: 400;
+}
+
+@media print {
+  .values {
+    display: none;
+  }
+}

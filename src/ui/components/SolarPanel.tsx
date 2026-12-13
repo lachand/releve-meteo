@@ -5,7 +5,10 @@ import { Chart, TOOLTIP_STYLE, axisX, axisY, ink } from '../chartTheme';
 import { formatDayHour, formatHour, formatOneDecimal } from '../format';
 import { MODEL_LABELS } from '../modelPresentation';
 import { solarCriterion, solarDaySentence } from '../solarPresentation';
+import { solarValues } from '../valuesTables';
+import { ChartValues } from './ChartValues';
 import styles from './SolarPanel.module.css';
+import { ValuesTable } from './ValuesTable';
 
 interface SolarPanelProps {
   readonly outlook: SolarOutlook;
@@ -69,8 +72,9 @@ export function SolarPanel({ outlook, peakKwp, today }: SolarPanelProps) {
   return (
     <div className={styles.panel}>
       <ul className={styles.days}>
-        {sentences.map((sentence) => (
-          <li key={sentence}>{sentence}</li>
+        {/* La cle est le jour, pas la phrase : une nouvelle estimation met la ligne a jour sur place. */}
+        {outlook.days.map((day, index) => (
+          <li key={day.date}>{sentences[index]}</li>
         ))}
       </ul>
       <div className={styles.chart}>
@@ -80,6 +84,9 @@ export function SolarPanel({ outlook, peakKwp, today }: SolarPanelProps) {
           aria-label={`Puissance solaire estimée heure par heure sur 48 heures, pour ${formatOneDecimal(peakKwp)} kWc. ${sentences.join(' ')}`}
         />
       </div>
+      <ChartValues label="Production solaire sur 48 heures">
+        <ValuesTable data={solarValues(outlook, peakKwp)} />
+      </ChartValues>
       <p className={styles.note}>
         <strong>Estimation, pas une mesure.</strong> Rayonnement prévu par{' '}
         {outlook.models.map((model) => MODEL_LABELS[model]).join(', puis ')}, converti pour{' '}

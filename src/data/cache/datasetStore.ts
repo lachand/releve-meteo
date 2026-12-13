@@ -19,7 +19,11 @@ export type DatasetKind =
   | 'snapshots'
   | 'normals'
   | 'marine'
-  | 'journal';
+  | 'journal'
+  | 'outlooks'
+  | 'calibration'
+  | 'previousDay'
+  | 'observations';
 
 export interface CachedDataset<T> {
   readonly value: T;
@@ -50,9 +54,19 @@ const DATASET_SCHEMA: Readonly<Record<DatasetKind, number>> = {
   // Normales 1991-2020 du lieu : maxima et minima quotidiens (ERA5).
   normals: 1,
   // Vagues horaires (hauteur, periode, direction) pour le littoral.
-  marine: 1,
+  // v2 : houle, clapot, temperature de l'eau et niveau de la mer (un document v1 n'a pas ces
+  // series : le relire donnerait des colonnes vides au lieu d'une requete).
+  marine: 2,
   // Journal des previsions : le bilan d'hier de chaque jour, par lieu (domain/journal.ts).
   journal: 1,
+  // Previsions gardees par lieu, pour dire ce qui a bouge depuis hier (domain/forecastDrift.ts).
+  outlooks: 1,
+  // Confiance dite contre erreur mesuree, un enregistrement par jour verifie (domain/calibration.ts).
+  calibration: 1,
+  // Previsions horaires de la veille de chaque modele au point du lieu, 30 jours (Mon relevé).
+  previousDay: 1,
+  // Bulletins METAR des aerodromes francais, un seul jeu national (domain/aerodromes.ts).
+  observations: 1,
 };
 
 function keyOf(kind: DatasetKind, placeId: string): string {
@@ -98,6 +112,30 @@ export async function setDataset<T>(
     await db.put('datasets', { key, value, storedAt, expiresAt });
   } catch {
     memoryStore.set(key, { value, storedAt, expiresAt });
+  }
+}
+
+/**
+ * Identifiants des lieux qui ont un document de ce type, tous lieux confondus
+ * (la sauvegarde y lit les historiques). Seule la version de forme courante
+ * compte : un document d'une forme abandonnee n'est pas lisible.
+ */
+export async function listDatasetPlaceIds(kind: DatasetKind): Promise<readonly string[]> {
+  const prefix = `${kind}.v${DATASET_SCHEMA[kind]}|`;
+  const fromMemory = (): string[] =>
+    [...memoryStore.keys()]
+      .filter((key) => key.startsWith(prefix))
+      .map((key) => key.slice(prefix.length));
+  try {
+    const db = await getDb();
+    if (db === null) {
+      return fromMemory();
+    }
+    // Plage de cles « prefixe ... prefixe + dernier caractere » : tous les documents du type.
+    const keys = await db.getAllKeys('datasets', IDBKeyRange.bound(prefix, `${prefix}\uffff`));
+    return keys.map((key) => key.slice(prefix.length));
+  } catch {
+    return fromMemory();
   }
 }
 

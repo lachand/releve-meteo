@@ -35,7 +35,13 @@ src/
 │   ├── ensemble.ts        # quantiles d'ensemble, probabilites
 │   ├── nowcast.ts         # resume de la pluie au quart d'heure
 │   ├── stationCheck.ts    # dernier releve de station face a chaque modele
+│   ├── aerodromes.ts      # bulletin METAR de l'aerodrome voisin, son age
 │   ├── grid.ts            # grille de la carte de prevision
+│   ├── imageArea.ts       # images WMS : instants, Mercator, zone carree
+│   ├── lightning.ts       # eclairs observes : instants et zone des images
+│   ├── sun.ts             # hauteur du soleil (formule NOAA)
+│   ├── satellite.ts       # satellite observe : produits, zone, images a montrer
+│   ├── marine.ts          # mer : vagues, houle, clapot, eau, niveau de la mer et marees
 │   ├── derived.ts
 │   └── time.ts
 ├── data/
@@ -44,10 +50,15 @@ src/
 │   │   ├── ensemble.ts        # ECMWF ENS 51 membres
 │   │   ├── verification.ts    # previsions passees + reference
 │   │   ├── meteostat.ts       # observations de station
+│   │   ├── observations.ts    # fichier du relais : bulletins METAR des aerodromes
 │   │   ├── airQuality.ts      # CAMS : indice europeen, particules, pollens
 │   │   ├── geocoding.ts
 │   │   ├── forecastGrid.ts    # carte de prevision : une requete multi-points
 │   │   ├── rainviewer.ts
+│   │   ├── eumetview.ts       # EUMETView (WMS d'EUMETSAT) : capacites et adresse des images
+│   │   ├── lightning.ts       # eclairs observes (imageur d'eclairs de MTG)
+│   │   ├── satellite.ts       # satellite observe : infrarouge, type de nuage
+│   │   ├── marine.ts          # mer et houle (Open-Meteo Marine)
 │   │   └── http.ts
 │   ├── mappers/
 │   │   ├── openMeteoMapper.ts
@@ -422,6 +433,9 @@ export function hoursBetween(from: LocalIsoHour, to: LocalIsoHour): number;
 /** Index du premier point de timeline egal ou posterieur a now. -1 si aucun. */
 export function indexOfNow(timeline: readonly LocalIsoHour[], now: Date): number;
 
+/** Jours civils entre les dates de deux heures murales : 1 le lendemain, a toute heure ; un jour de 23 h ou de 25 h compte pour un. */
+export function calendarDaysBetween(from: LocalIsoHour, to: LocalIsoHour): number;
+
 /** Detecte un saut d'offset UTC dans la serie (passage heure ete/hiver). */
 export function hasDstTransition(timeline: readonly LocalIsoHour[]): boolean;
 ```
@@ -441,6 +455,163 @@ Catalogue déclaratif, seule source de connaissance par modèle : libellé, prod
 - `ensemble.ts` : quantiles (méthode 7), agrégation journalière par membre (max, min, cumul) puis quantiles et probabilités de dépassement (1 mm, 10 mm) ; une journée de membre trop lacunaire est écartée, jamais complétée par des zéros.
 - `nowcast.ts` : `summarizeNowcast(times, values, now)` : sec, début de pluie dans N min, pluie en cours et fin prévue. Un trou interrompt l'analyse : on ne suppose jamais qu'une valeur absente est sèche.
 - `dailyBlend.ts` : un modèle par jour, choisi par le même score (échéance du midi) parmi ceux qui couvrent la journée entière ; champs quotidiens absents complétés et nommés (`filledFrom`).
+
+### 3.12 `whenPicks.ts`
+
+« Quand ? » (I6). `whenWindow({ nowIndex, lastIndex, horizonHours? })` donne les index que l'on peut demander : de l'heure qui suit l'heure courante à 72 h plus tard, sans dépasser la dernière heure couverte par la cascade (`lastCoveredIndex(points)`) ; `null` sans heure courante ou sans heure future. `whenPicks({ timeline, nowIndex, lastIndex, horizonHours? })` en tire les pastilles, 8 h, 14 h et 20 h de chaque jour de la fenêtre, dans l'ordre du temps, chacune avec son index et son décalage en jours civils (`calendarDaysBetween`). Le calcul porte sur les heures murales de la chronologie de Paris : une heure répétée par le changement d'heure d'automne n'est proposée qu'une fois, une heure que le printemps supprime n'est pas inventée. Aucune valeur météo n'entre ici : la réponse est composée par `briefingAt` (voir plus haut) côté `ui/`.
+
+### 3.13 `quickObservation.ts`
+
+Observation rapide « il pleut ici » (I7). Pur : aucun accès au temps ni au stockage, l'instant du geste est un paramètre.
+
+```ts
+export type ObservedNature = 'rain' | 'dry' | 'fog' | 'snow';
+export interface ModelSnapshot {
+  readonly model: ModelId;
+  readonly precipitation: number | null; // mm dans l'heure
+  readonly snowfall: number | null;      // cm dans l'heure
+  readonly visibility: number | null;    // m
+  readonly weatherCode: number | null;
+}
+export interface QuickObservation {
+  readonly id: string;        // `lieu|heure` : un geste par lieu et par heure
+  readonly placeId: string;
+  readonly takenAt: number;   // epoch ms
+  readonly hour: LocalIsoHour; // l'heure de « Maintenant », figée
+  readonly nature: ObservedNature;
+  readonly models: readonly ModelSnapshot[];
+}
+export function makeObservation(input: { bundle; nowIndex; nature; now }): QuickObservation | null;
+export function modelSaid(snapshot: ModelSnapshot, nature: ObservedNature): 'yes' | 'no' | 'unknown';
+export function verdictOf(snapshot: ModelSnapshot, nature: ObservedNature): 'right' | 'wrong' | 'not_noted';
+export function summarizeObservations(list: readonly QuickObservation[], placeId: string): ObservationsSummary;
+export function upsertObservation(list, observation): readonly QuickObservation[];
+export function removeObservation(list, id): readonly QuickObservation[];
+export function mergeObservations(base, preferred): readonly QuickObservation[];
+export function isQuickObservation(value: unknown): value is QuickObservation;
+```
+
+- **Figé à la prise** : `snapshotModels` copie, pour chaque modèle du catalogue qui a l'heure, les quatre valeurs de `bundle.series[modèle].hourly[nowIndex]`. Une valeur absente reste `null` (règle 3 d'AGENTS.md) ; rien n'est relu ensuite, ce qui rend l'observation indépendante des mises à jour de prévision.
+- **Les seuils sont nommés** (`QUICK_OBSERVATIONS`) : pluie dès 0,1 mm dans l'heure, brouillard sous 1 000 m ou code 45 ou 48, neige dès 0,1 cm ou code 71 à 77, 85 ou 86. Pluie et « sec » ne lisent que le cumul ; brouillard et neige lisent deux valeurs (l'une suffit). **Sans valeur lisible, `modelSaid` répond `unknown` et `verdictOf` répond `not_noted` : jamais « sec », jamais « faux ».**
+- **Le bilan ne conclut pas trop tôt** : `summarizeObservations` compte (par modèle et par nature : juste, faux, non noté) et ne classe (`ranked`) que les modèles ayant 8 observations comparables ; `remaining` dit combien il en manque avant de comparer.
+- **Réunion** : `mergeObservations(base, preferred)` garde une observation par identifiant, celle de `preferred` l'emporte, la plus récente en tête, 400 au plus. La restauration d'une sauvegarde l'appelle avec les observations de l'appareil comme `preferred` : restaurer ne fait jamais perdre une observation déjà gardée.
+- Le magasin (`data/cache/quickObservationsStore.ts`, clé `meteo-fr:quick-observations`, repli mémoire), le hook (`ui/hooks/useQuickObservations.ts`, objet à identité stable) et le fichier de sauvegarde (champ optionnel `quickObservations`, `isQuickObservation` pour chaque enregistrement) sont dans leurs couches ; la couche `domain/` n'en connaît rien.
+
+### 3.14 `freePoint.ts`
+
+Lieu libre : un point de la carte devient un lieu (I8). Pur : les coordonnées sont des paramètres, la carte n'est pas lue ici.
+
+```ts
+export const FREE_POINT = { decimals: 2 } as const; // un centième de degré, environ 1,1 km
+export function wrapLongitude(longitude: number): number;
+export function freePlace(latitude: number, longitude: number): Place | null;
+```
+
+- **Arrondi d'abord, jugement ensuite** : `freePlace` arrondit le point au centième de degré, puis le juge (`isWithinMetropolitanFrance`) : c'est le point que l'on ouvre qui doit être en France. Hors de France, ou coordonnées non finies, `null` : rien à ouvrir, l'interface le dit.
+- **Même identifiant que les liens partagés** : `lat.toFixed(4):lon.toFixed(4)`, de sorte qu'un lien vers les mêmes coordonnées rouvre le même lieu. Le nom est celui des coordonnées (« Point 45,76° N, 4,84° E »), `admin` et `alias` valent `null` : un point de carte n'est pas une commune.
+- **L'altitude vaut 0**, valeur que `openMeteoMapper` remplace par celle de la réponse du modèle (`place.elevation === 0` : « non résolue »). Elle n'est jamais inventée ici ; tout ce qui s'appuie sur l'altitude doit donc lire le lieu résolu (`bundle.place`), pas celui qui a été ouvert : l'étoile des favoris et les normales climatiques le font depuis I8.
+- **`wrapLongitude`** rend une longitude dans [-180, 180[ telle quelle (le calcul modulo y ajouterait une erreur d'arrondi : 4,84 deviendrait 4,840000000000032) et ramène les autres (Leaflet en rend de plus grandes quand le monde est répété à l'écran). Un zéro n'est jamais négatif (`|| 0`).
+- Le branchement est dans l'interface : `ui/hooks/useMapPicker.ts` écoute `contextmenu` (clic droit et appui long) et lit le centre de la carte pour le bouton, `ui/components/MapPicker.tsx` porte le réticule et le bouton, `viewModel.openPoint` ouvre le lieu et donne le focus au titre. La couche `domain/` n'en connaît rien.
+
+### 3.15 `aerodromes.ts`
+
+Le bulletin METAR de l'aérodrome voisin (J5), lu dans le fichier du relais (§4.9). Pur : l'instant courant est un paramètre.
+
+```ts
+export interface AerodromeReport extends Station {
+  readonly observedAtMs: number;          // heure du bulletin, UTC
+  readonly temperature: number | null;    // °C
+  readonly dewPoint: number | null;
+  readonly windDirection: number | null;  // degres d'ou vient le vent ; null si variable ou inconnu
+  readonly windVariable: boolean;
+  readonly windSpeed: number | null;      // km/h (le client convertit les noeuds du fichier)
+  readonly windGust: number | null;
+  readonly pressure: number | null;       // QNH, hPa
+  readonly visibility: number | null;     // m ; 10000 : dix kilometres ou plus
+  readonly weather: string | null;        // groupes de temps present du METAR
+  readonly sky: SkyCover | null;
+  readonly bulletin: string | null;       // le METAR tel que publie
+}
+export const AERODROME_AGE = { oldAfterMinutes: 90, usableUntilMinutes: 180 } as const;
+export type AerodromeObservation =
+  | { status: 'none' }
+  | { status: 'expired'; match: AerodromeMatch }
+  | { status: 'ready'; match: AerodromeMatch; old: boolean };
+export function reportAgeMinutes(report: AerodromeReport, now: Date): number;
+export function aerodromeObservation(input: {
+  latitude: number; longitude: number; elevation: number;
+  reports: readonly AerodromeReport[]; now: Date;
+}): AerodromeObservation;
+```
+
+- **Les limites de la station de contrôle** : le choix passe par `nearestStation` (devenue générique, `StationMatch<S>`), donc `STATION_MATCH` : 30 km et 200 m de dénivelé, un aérodrome d'altitude inconnue seulement dans le tiers de la distance. La distance et le dénivelé sont toujours rendus : ils disent jusqu'où la mesure vaut pour le lieu.
+- **Le récent d'abord** : parmi les bulletins de trois heures au plus, le plus proche l'emporte (`ready`) ; un aérodrome un peu plus loin mais récent passe avant un plus proche dont le bulletin est trop ancien. S'il n'y en a aucun, le plus proche, `expired` : la page dit de quand il date et ne montre aucune valeur. Aucun à portée : `none`.
+- **`old`** : un bulletin de plus de 90 minutes est montré avec une réserve, pas retiré (un aérodrome peut n'émettre qu'un bulletin par heure ou par demi-heure, plus des bulletins spéciaux).
+- **Une valeur absente reste `null`**, jamais `0` ; un vent calme est un `0`, une mesure. L'âge n'est jamais négatif (horloge en retard) ; la liste reçue n'est jamais modifiée.
+- La couche `domain/` ne lit ni le fichier ni l'horloge : le client (`data/clients/observations.ts`) produit les `AerodromeReport`, `App.tsx` donne `now`.
+
+### 3.16 `sun.ts`, `imageArea.ts` et `satellite.ts`
+
+Le satellite observé (J6). Trois fichiers purs : le temps courant est un paramètre, aucune lecture du réseau.
+
+```ts
+// sun.ts
+export const SUN = { minimumForVisibleLight: 10 } as const;   // degres
+export function sunElevation(latitude: number, longitude: number, atMs: number): number;
+export function sunIsHighEnough(elevation: number, minimum?: number): boolean;
+
+// imageArea.ts : la geometrie commune des images WMS (eclairs, satellite)
+export interface ImageArea {
+  readonly south: number; readonly west: number; readonly north: number; readonly east: number;   // degres
+  readonly mercator: { minX: number; minY: number; maxX: number; maxY: number };                  // metres
+  readonly width: number; readonly height: number;                                                // pixels
+}
+export function frameTimes(latestMs: number, count: number, stepMinutes: number): readonly number[];
+export function squareImageArea(
+  center: { latitude: number; longitude: number }, halfExtentKm: number, width: number,
+): ImageArea;
+
+// satellite.ts
+export type SatelliteProductId = 'infrared' | 'cloudType';
+export interface SatelliteProduct { id: SatelliteProductId; layer: string; needsSunlight: boolean }
+export const SATELLITE_PRODUCTS: readonly SatelliteProduct[];
+export const SATELLITE: { frames: 13; stepMinutes: 10; halfExtentKm: 400; width: 640; gridDegrees: 0.5; format: 'image/jpeg' };
+export function satelliteArea(center: { latitude: number; longitude: number }): ImageArea;
+export function satellitePlan(input: {
+  product: SatelliteProduct; center: { latitude: number; longitude: number }; latest: number;
+}): { area: ImageArea; latest: number; times: readonly number[]; withheld: number; sunElevation: number | null };
+```
+
+- **`sunElevation`** : formule de la NOAA (déclinaison et équation du temps en série, sans réfraction), précise à 0,02 ° sur 2026-2030. Elle a été **validée contre la bibliothèque `ephem`**, hors dépôt (écart maximal 0,013 ° sur 4000 instants tirés au hasard), et ses huit cas de référence figent la comparaison dans `sun.test.ts` (tolérance 0,05 °).
+- **Pourquoi un seuil de soleil** : le « type de nuage » (Cloud Type RGB) est fait de lumière du jour ; de nuit le service renvoie une image entièrement noire. `satellitePlan` n'en demande que les images où le soleil est à `SUN.minimumForVisibleLight` (10 °) ou plus **au lieu**, et dit combien il en écarte (`withheld`) et la hauteur du soleil à la dernière image (`sunElevation`, `null` pour l'infrarouge, qui vaut de jour comme de nuit). Le seuil est un choix de prudence, pas une valeur de la source (BACKLOG.md, Écarts constatés du 2026-12-13).
+- **`satelliteArea`** : 800 km de côté, 640 pixels de large, **centre arrondi au demi-degré** : deux lieux voisins partagent les mêmes images, et le service ne reçoit pas la position exacte. Deux lieux de la même case peuvent donc avoir, au même instant, un soleil de part et d'autre du seuil (cas figé dans `satellite.test.ts`).
+- **`imageArea.ts`** est la géométrie qu'avaient les éclairs (`lightning.ts` en garde deux minces enveloppes) : instants des images à pas constant en remontant depuis la dernière, projection de Mercator et son inverse, zone carrée.
+
+### 3.17 `marine.ts`
+
+La mer des lieux du littoral (E4, étendue en J7). Pur : le temps courant est un paramètre, aucune lecture du réseau.
+
+```ts
+export interface MarineHourly {
+  timeline: LocalIsoHour[];
+  waveHeight; wavePeriod; waveDirection;              // vagues : hauteur significative (m), periode (s), origine (degres)
+  swellHeight; swellPeriod; swellDirection;           // houle : vagues venues de loin
+  windWaveHeight; windWavePeriod; windWaveDirection;  // clapot : vagues levees par le vent sur place
+  seaTemperature;                                     // eau en surface, degres Celsius
+  seaLevel;                                           // niveau de la mer, m au-dessus du niveau moyen
+}   // chaque serie : (number | null)[], la case i va avec timeline[i] ; une serie absente est vide
+
+export function waveOutlook(input: { series: MarineHourly; now: Date; hours?: number }): WaveOutlook | null;
+export function waveForm(heightM: number): string;                 // echelle de Douglas
+export const SEA_LEVEL = { significantRange: 0.5, extremeRadiusHours: 3 } as const;
+export function seaLevelOutlook(input: { series: MarineHourly; now: Date; hours?: number }): SeaLevelOutlook | null;
+```
+
+- **Une grandeur absente reste `null`**, jamais `0` : une houle absente n'est pas une mer sans houle, une eau sans température n'est pas une eau à 0 °C, un niveau absent n'est pas un niveau de zéro.
+- **`waveOutlook`** : fenêtre de 1 heure avant à 48 heures après `now` ; `null` sans aucune hauteur de vagues connue (un point trop à l'intérieur des terres) ; `current` est l'heure courante quand sa hauteur totale est connue ; chaque heure porte aussi sa houle, son clapot (`WaveComponent` : hauteur, période, direction), la température de l'eau et le niveau.
+- **`seaLevelOutlook`** : `null` avec moins de deux niveaux connus sur la fenêtre. `significant` quand l'écart entre le plus haut et le plus bas niveau (arrondi au centimètre) atteint `SEA_LEVEL.significantRange` (0,5 m) : en dessous (Marseille : 0,24 m sur 48 h), le niveau suit surtout la pression et les bruits du modèle, et **aucune pleine ni basse mer n'est annoncée**. Une pleine (ou basse) mer est le plus haut (ou bas) niveau des `extremeRadiusHours` (3) heures de part et d'autre, **confirmé par des niveaux connus des deux côtés** (jamais une extrémité de série ni une case manquante) ; un palier de niveaux égaux ne compte qu'une fois, à son début ; seules les heures à venir comptent. La tendance (`rising` ou `falling`) se lit sur l'heure suivante. Ces deux seuils sont des **choix de prudence**, pas des valeurs de la source (BACKLOG, « Écarts constatés »).
+- Les heures de pleine et de basse mer sont celles de **valeurs horaires** : à une heure près, ce que dit l'interface.
+- Tests : `marine.test.ts` (19, **100 % de couverture**), dont les deux captures réelles (Marseille, Dunkerque : 8 extrêmes alternés sur 48 h, écart de 4,87 m).
 
 ## 4. Couche données
 
@@ -637,6 +808,8 @@ export interface AlertRule {
 
 Lecture défensive : un JSON corrompu ou d'une version inconnue retourne les préférences par défaut sans faire planter l'application.
 
+Autres clés `localStorage` de l'appareil, chacune avec son magasin et son repli mémoire : `meteo-fr:own-readings` (« Mon relevé », H10), `meteo-fr:section:<id>` (le choix d'ouvrir ou de replier un feuillet de Fiabilité, par appareil) et `meteo-fr:quick-observations` (observations rapides, I7 : 400 au plus, tous lieux, un enregistrement par lieu et par heure). « Mon relevé » et les observations rapides entrent dans la sauvegarde (champs optionnels `ownReadings` et `quickObservations`) ; le choix des feuillets n'y entre pas, ce n'est pas une donnée. À la restauration, les observations rapides sont **réunies** à celles de l'appareil, qui l'emportent heure par heure.
+
 ### 4.7 Repository
 
 Façade unique consommée par l'UI. C'est le seul point d'entrée que `ui/` connaît.
@@ -668,6 +841,9 @@ export function getVerifications(place: Place, models: readonly ModelId[]): Prom
 export function getAirQuality(place: Place): Promise<HttpResult<DatasetResult<AirQualitySeries>>>;
 export function getNowcast(place: Place): Promise<HttpResult<DatasetResult<Nowcast>>>;
 export async function getObservedPrecipitation(place: Place, days: number): Promise<HttpResult<readonly Measure[]>>;
+export function getSatellite(
+  product: SatelliteProductId, center: { latitude: number; longitude: number }, signal?: AbortSignal,
+): Promise<HttpResult<SatelliteFrames>>;
 export async function getReliability(place: Place): Promise<readonly ReliabilityScore[]>;
 export async function archiveForScoring(bundle: ForecastBundle): Promise<void>;
 ```
@@ -683,8 +859,117 @@ export async function archiveForScoring(bundle: ForecastBundle): Promise<void>;
 | `verification.ts` | `archive-api.open-meteo.com` | ERA5, fenêtre se terminant 6 jours avant aujourd'hui | `estimated` |
 | `meteostat.ts` | `data.meteostat.net` | CSV gzip annuel par station, UTC, sources filtrées (`metar`, `dwd_poi`...) | `observed` |
 | `airQuality.ts` | `air-quality-api.open-meteo.com` | CAMS : indice européen, PM2,5, PM10, O3, NO2, UV, pollens | `forecast` |
+| `marine.ts` | `marine-api.open-meteo.com` | Mer : vagues, houle, clapot, température de l'eau, niveau de la mer, 3 jours horaires, lieux du littoral seulement (§4.11) | `forecast` |
+| `observations.ts` | `raw.githubusercontent.com` | Bulletins METAR des aérodromes français (63 vus), un fichier statique renouvelé par une tâche planifiée du dépôt (§4.9) | `observed` |
 
 La vérification compare la prévision **au point de la station** de référence quand il y en a une (sinon au point du lieu), variable par variable : station si elle a mesuré au moins la moitié de la fenêtre, sinon réanalyse. La liste des stations (`public/data/stations-fr.json`) est générée par `scripts/generate-stations.py` : seules les stations qui publient réellement des observations récentes sont retenues.
+
+### 4.9 Relais des observations (J5)
+
+Aucun service gratuit et sans clé, ouvert aux navigateurs (CORS), ne donne des mesures françaises récentes (BACKLOG.md, J0 et Écarts constatés du 2026-12-13). Un petit programme du dépôt les lit à la place du navigateur et publie **un seul fichier statique** : ce n'est pas un serveur que l'on exploite, c'est une tâche planifiée qui écrit un fichier.
+
+```
+NOAA (aviationweather.gov, METAR)
+   -> scripts/observations-relay.mjs      GitHub Actions, a 7 et 37 de chaque heure
+   -> scripts/publish-observations.sh     un commit orphelin "[skip ci]", poussee forcee
+   -> branche `observations` : latest.json + README.md
+   -> raw.githubusercontent.com/<depot>/observations/latest.json   (CORS ouvert, cache de 5 minutes)
+   -> data/clients/observations.ts -> domain/aerodromes.ts -> ui/components/AerodromeLine.tsx
+```
+
+```ts
+// Source de verite des types : scripts/observations-relay.d.mts
+interface Relay {
+  version: 1;
+  generatedAt: number;            // secondes depuis 1970 (UTC)
+  source: string;                 // 'NOAA Aviation Weather Center (aviationweather.gov), METAR'
+  stations: RelayStation[];
+}
+interface RelayStation {
+  id: string;                     // OACI, LFxx
+  name: string;                   // nettoye : sans region, sans « Arpt », tirets unifies
+  lat: number; lon: number;
+  elev: number | null;            // m
+  obsTime: number;                // secondes depuis 1970 (UTC)
+  temp: number | null;            // °C
+  dewp: number | null;
+  wdir: number | 'VRB' | null;    // degres d'ou vient le vent
+  wspd: number | null;            // noeuds
+  wgst: number | null;
+  altim: number | null;           // QNH, hPa
+  visibM: number | null;          // m (NOAA la donne en miles terrestres), 10000 : 10 km ou plus
+  wx: string | null;              // temps present, ex. '-DZ -RA'
+  cover: string | null;           // FEW, SCT, BKN, OVC, OVX, CLR, SKC, NSC, NCD, CAVOK
+  raw: string | null;             // le METAR tel que publie
+}
+```
+
+- **Le script** (`buildRelay`) ne garde que les aérodromes `^LF[A-Z0-9]{2}$` dans la boîte de la France, les bulletins `METAR` et `SPECI` des douze dernières heures, **un seul par aérodrome, le plus récent**. Chaque champ est validé (bornes de vraisemblance ; une rafale inférieure au vent est écartée ; une valeur absente ou invalide devient `null`, jamais `0`) ; un bulletin sans aucune mesure valide est écarté.
+- **Il ne publie rien** quand NOAA répond mal (réseau, 429, 204, 5xx : sortie 0, avertissement, le fichier précédent reste en place) ou quand le bulletin le plus récent a plus de 90 minutes ; il échoue (sortie 1) quand la réponse n'a pas la forme attendue ou qu'il reste moins de 20 stations : une panne ne doit pas écraser de bonnes données, et un contrat rompu doit se voir. Son agent HTTP est générique (`observations-relay/1`).
+- **La publication** (`publish-observations.sh`) construit l'arbre (`README.md`, `latest.json`) avec `git hash-object`, `git mktree` et `git commit-tree`, sans toucher à la copie de travail, et pousse ce commit orphelin de force : la branche ne garde que le dernier fichier, pas d'historique à grossir. Le message porte `[skip ci]`.
+- **Le workflow** (`.github/workflows/observations.yml`) : à la demande, à `7,37` de chaque heure et à chaque poussée qui touche le relais. Hors branche par défaut, c'est un essai à blanc (lecture réelle, aucune publication). Les tâches planifiées de GitHub ne tournent que depuis la branche par défaut : le relais ne vit qu'après la fusion.
+- **La lecture** (`fetchObservations`) : une requête sans paramètre (la position du lieu ne quitte jamais l'appareil, le choix de l'aérodrome se fait dans `domain/aerodromes.ts`), `retries: 1`, jeu `observations` du cache générique (5 minutes, `CACHE_TTL_MS.observations`, copie périmée servie hors ligne), ligne « Observations d'aérodromes » du journal des sources. Un aérodrome illisible est écarté ; aucun lisible : échec `malformed`, la copie de l'appareil prend le relais. Le service worker n'intercepte pas l'hôte (SERVICE_WORKER.md, §7).
+- **Limites** : voir BACKLOG.md, J5 (rien avant la fusion, fraîcheur réelle, arrêt des tâches planifiées après 60 jours sans activité, `raw.githubusercontent.com` n'est pas un CDN garanti, bulletins d'aérodrome et non réseau Météo-France).
+
+### 4.10 Satellite observé (J6)
+
+Images de Meteosat (MTG, imageur FCI) du service WMS **EUMETView** d'EUMETSAT, sans clé, avec les en-têtes CORS. Deux couches de l'espace `mtg_fd` : `ir105_hrfi` (infrarouge à 10,5 µm, une image toutes les 10 minutes, de jour comme de nuit) et `rgb_cloudtype` (Cloud Type RGB, de jour seulement).
+
+```
+https://view.eumetsat.int/geoserver/mtg_fd/<couche>/ows?service=WMS&version=1.3.0&request=GetCapabilities
+    -> <Dimension name="time" default="...">debut/dernier/PT10M</Dimension>      (data/clients/eumetview.ts)
+https://view.eumetsat.int/geoserver/ows?service=WMS&version=1.3.0&request=GetMap&layers=mtg_fd:<couche>
+    &format=image/jpeg&crs=EPSG:3857&bbox=...&width=640&height=...&time=<instant>
+```
+
+```ts
+// data/clients/satellite.ts
+export interface SatelliteFrames {
+  product: SatelliteProductId; area: ImageArea;
+  latest: number;                       // derniere image publiee, epoch ms UTC
+  frames: { time: number; imageUrl: string }[];   // les images a poser, de la plus ancienne a la plus recente
+  withheld: number;                     // images ecartees faute de soleil
+  sunElevation: number | null;
+}
+export function fetchSatelliteFrames(
+  product: SatelliteProductId, center: { latitude: number; longitude: number }, signal?: AbortSignal,
+): Promise<HttpResult<SatelliteFrames>>;
+// repository.ts : getSatellite(product, center, signal), meme rendu, journal des sources 'satellite'
+```
+
+- **L'instant de la dernière image vient des capacités du service** (`parseLatestFrameTime`, attribut `default` de la dimension `time`), jamais de l'horloge locale : le service publie avec 20 à 30 minutes de retard, et `nearestValue` lui fait servir l'image la plus proche quand on demande un instant qu'il n'a pas (avertissement `99 Nearest value used`).
+- **Pas de cache applicatif** : les images sont des adresses qu'une couche Leaflet demande directement ; le serveur dit `cache-control: max-age=604800`, le navigateur les garde sept jours. Les capacités sont relues à chaque ouverture (une requête, `retries: 1`).
+- **Hors ligne** : `view.eumetsat.int` n'est ni dans `API_HOSTS` ni dans `TILE_HOSTS` du service worker : réseau seulement, sans repli (`SERVICE_WORKER.md`).
+- **Plafond du service** : en-têtes `x-rate-limit-limit: 20` (par seconde) et `x-concurrent-limit-user: 8`. Une boucle demande 13 images ; l'interface écarte celles qui échouent plutôt que de les rejouer.
+- **Journal des sources** : ligne « Satellite observé (EUMETSAT, satellite MTG) », source `satellite` (`data/cache/diagnostics.ts`).
+- **Contrat** : `tests/contract/radar.contract.ts` appelle le vrai service pour chaque produit : pas de 10 minutes déclaré, dernière image récente et jamais future, JPEG de la taille demandée et d'au moins 8 ko.
+
+### 4.11 Mer (J7)
+
+Open-Meteo Marine, sans clé, avec les en-têtes CORS. Une requête par lieu du littoral (terrain `coastal`, à moins de 10 km du trait de côte), trois jours horaires.
+
+```
+https://marine-api.open-meteo.com/v1/marine?latitude=<lat>&longitude=<lon>&timezone=Europe/Paris&forecast_days=3
+    &hourly=wave_height,wave_period,wave_direction,wind_wave_height,wind_wave_period,wind_wave_direction,
+            swell_wave_height,swell_wave_period,swell_wave_direction,sea_surface_temperature,sea_level_height_msl
+```
+
+```ts
+// data/clients/marine.ts
+export function buildMarineUrl(latitude: number, longitude: number): string;
+export function mapMarine(raw: RawMarine): HttpResult<MarineHourly>;      // une serie absente devient []
+export function fetchMarine(latitude: number, longitude: number, signal?: AbortSignal): Promise<HttpResult<MarineHourly>>;
+// repository.ts : getMarine(place), genre 'marine', duree de vie 3 h, version de forme 2
+```
+
+- **Aucun paramètre `models`** : avec le modèle par défaut, les onze variables arrivent pour un point côtier. Un modèle de vagues seul (`meteofrance_wave`) laisse la température de l'eau vide (vérifié le 13 décembre 2026).
+- **À l'intérieur des terres** (Lyon), les onze séries sont entièrement nulles (72 `null`) : `waveOutlook` rend `null` et le feuillet dit que le point est peut-être trop à l'intérieur des terres. Un lieu non côtier ne déclenche aucune requête.
+- **Le service lit la case de mer la plus proche** (`cell_selection=sea`, par défaut), sur une grille de 1/12 de degré (environ 8 km) : le point lu peut être à plusieurs kilomètres du lieu (Dunkerque : 51,2083 °N pour un lieu à 51,0343 °N, soit 19 km). Sa distance n'est pas encore dite à l'écran (BACKLOG, « Idées non planifiées »).
+- **Le niveau de la mer** (`sea_level_height_msl`, m) compte « la marée, l'effet de la pression, la hauteur de la surface de la mer et les variations moyennes mondiales » par rapport au niveau moyen mondial de la mer, **pas au zéro des cartes marines** ; la documentation du service le dit peu précis près des côtes et « pas adapté à la navigation côtière ». Écart sur 48 h : 0,24 m à Marseille, 4,87 m à Dunkerque.
+- **Version de forme 2 du cache** (`DATASET_SCHEMA.marine`) : un document de la version 1 n'avait que les vagues ; le relire montrerait des colonnes vides au lieu de redemander.
+- **Journal des sources** : ligne « Mer et houle (Open-Meteo Marine) », source `marine`.
+- **Captures** : `tests/fixtures/live/marine-marseille.json` et `marine-dunkerque.json` (13 décembre 2026, l'adresse exacte que construit le client, 72 heures). Les essais de bout en bout les servent avec l'axe du temps décalé sur le jour figé de l'horloge (`tests/fixtures/marine.ts`) : seules les heures changent.
+- **Contrat** : `tests/contract/openMeteoSecondary.contract.ts` appelle le vrai service : forme de la capture de Marseille (clés et types), les onze séries ont des valeurs, unités `m`, `s` et `°C`, eau entre -2 et 35 °C ; à Dunkerque, un niveau de la mer qui varie assez pour dire une marée et au moins deux pleines ou basses mers sur 48 h.
 
 ## 5. Contrat d'états de l'interface
 

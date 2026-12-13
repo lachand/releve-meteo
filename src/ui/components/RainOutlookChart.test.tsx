@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { openValues } from '../../../tests/chartValues';
 import type { RainOutlookHour } from '../../domain/ensemble';
 import { RainOutlookChart } from './RainOutlookChart';
 
@@ -16,6 +17,23 @@ describe('RainOutlookChart', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/Part des 51 membres de l’ensemble ECMWF/)).toBeInTheDocument();
     expect(screen.getByText(/Prévision, pas mesure/)).toBeInTheDocument();
+  });
+
+  it('donne les valeurs sous « Voir les valeurs » : la part des membres, un tiret sans membre', async () => {
+    render(<RainOutlookChart hours={HOURS} memberCount={51} />);
+    await openValues();
+    const table = screen.getByRole('table', { name: /ensemble ECMWF de 51 membres \(prévue\)/ });
+    const rows = within(table).getAllByRole('row');
+    expect(
+      within(rows[1] as HTMLElement)
+        .getAllByRole('cell')
+        .map((c) => c.textContent?.replace(/\u00a0/g, ' ')),
+    ).toEqual(['50 %', '0,1 mm', '1,2 mm']);
+    expect(
+      within(rows[2] as HTMLElement)
+        .getAllByRole('cell')
+        .map((c) => c.textContent?.replace(/\u00a0/g, ' ')),
+    ).toEqual(['–', '–', '–']);
   });
 
   it('dit quand l ensemble manque, au lieu de tracer des barres vides', () => {

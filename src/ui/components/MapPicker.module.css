@@ -1,0 +1,67 @@
+/* Ouvrir un point de la carte : le cadre qui porte le reticule, puis le bouton et sa legende. */
+
+.frame {
+  position: relative;
+}
+
+/* Un viseur au centre de la carte : decoratif, il ne capte ni clic ni appui (la carte reste glissable). */
+.reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  width: 32px;
+  height: 32px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.halo,
+.line {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.halo {
+  stroke: var(--papier);
+  stroke-width: 4;
+}
+
+.line {
+  stroke: var(--encre);
+  stroke-width: 2;
+}
+
+.picker {
+  display: grid;
+  gap: var(--esp-2);
+  justify-items: start;
+}
+
+.button {
+  min-height: 44px;
+  padding: var(--esp-2) var(--esp-4);
+  border: var(--filet-encre);
+  border-radius: var(--rayon);
+  background: var(--papier-haut);
+  color: var(--encre);
+  font: inherit;
+  font-size: var(--pas-s);
+  text-align: left;
+  cursor: pointer;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--encre);
+  outline-offset: 2px;
+}
+
+.hint,
+.message {
+  margin: 0;
+  font-size: var(--pas-s);
+}
+
+.hint {
+  color: var(--encre-faible);
+}

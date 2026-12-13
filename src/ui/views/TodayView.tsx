@@ -4,8 +4,11 @@ import { bestDryWindow } from '../../domain/dryWindow';
 import { solarOutlook } from '../../domain/solarOutlook';
 import { mountainOutlook } from '../../domain/mountainOutlook';
 import { anomalyAgainst } from '../../domain/normals';
+import { lastCoveredIndex, whenWindow } from '../../domain/whenPicks';
 import { briefingSentence } from '../briefingPresentation';
+import { useQuickObservations } from '../hooks/useQuickObservations';
 import { NORMALS_CAVEAT, normalSentence } from '../normalsPresentation';
+import { AerodromeLine } from '../components/AerodromeLine';
 import { AirQualityPanel } from '../components/AirQualityPanel';
 import { AlertBanner, AlertRulesEditor } from '../components/Alerts';
 import { ConditionsPanel } from '../components/ConditionsPanel';
@@ -18,8 +21,10 @@ import { HourlyStrip } from '../components/HourlyStrip';
 import { NowcastPanel } from '../components/NowcastPanel';
 import { NowPanel } from '../components/NowPanel';
 import { PhenomenaPanel } from '../components/PhenomenaPanel';
+import { QuickObservationBar } from '../components/QuickObservationBar';
 import { StationLine } from '../components/StationCheck';
 import { VigilanceBanner, VigilanceLine } from '../components/Vigilance';
+import { WhenPanel } from '../components/WhenPanel';
 import { Collapsible } from './Collapsible';
 import { Section } from './Section';
 import styles from './Views.module.css';
@@ -34,6 +39,8 @@ export const PHENOMENA_HORIZON_HOURS = 72;
 
 export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
   const { cascade } = vm;
+  // Lu une fois au montage, ecrit a chaque geste : l'objet rendu est stable (voir le hook).
+  const observations = useQuickObservations();
   const nowPoint = cascade.nowIndex === -1 ? null : (cascade.points[cascade.nowIndex] ?? null);
   const confidenceNow =
     cascade.nowIndex === -1 ? null : (vm.confidence?.[cascade.nowIndex] ?? null);
@@ -47,6 +54,11 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
           active: { model: nowPoint.model, temperature: nowPoint.temperature.value },
           verdict: confidenceNow,
         });
+
+  // « Quand ? » n'existe que s'il y a au moins une heure a venir que la cascade couvre.
+  const hasWhen =
+    whenWindow({ nowIndex: cascade.nowIndex, lastIndex: lastCoveredIndex(cascade.points) }) !==
+    null;
 
   const todayDay = vm.days[0];
   const normalLine =
@@ -85,6 +97,7 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
       <AlertBanner
         hits={vm.alertHits}
         spreadHits={vm.spreadHits}
+        probabilityHits={vm.probabilityHits}
         airHits={vm.airHits}
         windUnit={vm.windUnit}
       />
@@ -98,14 +111,41 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
           manual={vm.preferred !== null && vm.preferred === nowPoint?.model}
           onExplain={() => vm.navigate('modeles')}
         >
+          <AerodromeLine observation={vm.aerodrome} windUnit={vm.windUnit} />
           <StationLine
             state={vm.station}
             check={vm.stationCheck}
             activeModel={cascade.activeModel}
-            onDetail={() => vm.navigate('fiabilite')}
+            onDetail={() => vm.navigate('fiabilite', 'controle')}
           />
         </NowPanel>
       </Section>
+
+      {!vm.quick && cascade.nowIndex !== -1 && (
+        <Section eyebrow="Chez vous" title="Qu’y a-t-il dehors ?" className={styles.observeSheet}>
+          <QuickObservationBar
+            bundle={vm.bundle}
+            nowIndex={cascade.nowIndex}
+            now={vm.now}
+            store={observations}
+          />
+        </Section>
+      )}
+
+      {!vm.quick && hasWhen && (
+        <Section
+          eyebrow="Quand ?"
+          title="Le bulletin à l’heure de votre choix"
+          className={styles.whenSheet}
+        >
+          <WhenPanel
+            bundle={vm.bundle}
+            cascade={cascade}
+            confidence={vm.confidence}
+            rainOutlook={vm.rainOutlook}
+          />
+        </Section>
+      )}
 
       {vm.quick ? (
         <Section eyebrow="Deux prochaines heures" title="Pluie au quart d’heure">
@@ -209,7 +249,11 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
 
           {vm.marine !== null && (
             <Collapsible id="marine" eyebrow="Littoral" title="Mer et houle" defaultOpen>
-              <MarinePanel state={vm.marine.state} outlook={vm.marine.outlook} />
+              <MarinePanel
+                state={vm.marine.state}
+                outlook={vm.marine.outlook}
+                seaLevel={vm.marine.seaLevel}
+              />
             </Collapsible>
           )}
 
@@ -227,9 +271,11 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
               placeName={vm.place.alias ?? vm.place.name}
               rules={vm.alertRules}
               windUnit={vm.windUnit}
+              now={vm.now}
               onAdd={vm.addAlert}
               onToggle={vm.toggleAlert}
               onRemove={vm.removeAlert}
+              onPause={vm.pauseAlert}
             />
           </Collapsible>
         </>

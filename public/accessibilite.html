@@ -191,9 +191,114 @@
             lecture rapide aux caractères agrandis dans les Réglages.
           </li>
           <li>
+            <strong>Un tableau sous chaque graphique</strong> : chaque graphique propose « Voir les
+            valeurs », qui ouvre le tableau de ce qu’il dessine, avec la provenance de chaque valeur
+            (prévue, estimée, mesurée) et un tiret pour une valeur absente. Un test vérifie que
+            chaque nouveau graphique a le sien, et que les tableaux ouverts passent le contrôle
+            automatique.
+          </li>
+          <li>
             <strong>Alternatives textuelles</strong> : les graphiques et les cartes ont un nom
             accessible et une phrase de synthèse, et les pictogrammes de temps portent leur
             étiquette.
+          </li>
+          <li>
+            <strong>Les cartes de prévision et du désaccord entre modèles</strong> listent, sous la
+            carte, leurs cases les plus marquées en mots (la pluie, la température, l’orage ou
+            l’écart entre modèles), avec leur distance et leur direction depuis le lieu ; la liste
+            suit l’échéance choisie.
+          </li>
+          <li>
+            <strong>« Quand ? »</strong> (le bulletin à l’heure de votre choix) : les pastilles et
+            le curseur se manient au clavier et ont une cible d’au moins 44 pixels. Le curseur dit
+            l’heure en mots, avec la distance (« demain 14h, dans 27 h »). La réponse est une seule
+            zone annoncée, et le curseur ne la fait lire qu’après un court instant sans mouvement,
+            pas à chaque cran ; l’heure choisie se voit à un trait et au gras, pas à la couleur
+            seule.
+          </li>
+          <li>
+            <strong>La mer</strong> (onglet « Aujourd’hui », lieux du littoral) : des phrases (état
+            de la mer, houle et clapot, eau, niveau), une liste nommée des prochaines pleines et
+            basses mers, puis un tableau toutes les trois heures dont les en-têtes sont de vrais
+            en-têtes de colonne. Le tableau défile dans une région nommée qui se lit au clavier ; il
+            n’y a ni image ni couleur qui porte seule l’information, et les niveaux portent leur
+            signe en toutes lettres (« +2,3 m », « &minus;2,0 m »). Une grandeur que le service ne
+            donne pas est dite en une phrase, pas laissée en colonne de tirets.
+          </li>
+          <li>
+            <strong>Le satellite</strong> (onglet « Cartes ») : le choix entre l’infrarouge et le
+            type de nuage se fait par deux boutons qui disent lequel est choisi ; la boucle s’arrête
+            (« Pause ») et se parcourt au curseur, avec des cibles d’au moins 44 pixels, et elle ne
+            démarre pas seule si votre système demande de réduire les animations. Le curseur dit
+            l’heure de l’image et qu’elle est observée (« 15:20, observé »). Les légendes sont
+            écrites en mots (« blanc, très froid », « noir, chaud », huit lignes pour les couleurs
+            du type de nuage) : la couleur ne porte jamais seule l’information. Quand le type de
+            nuage n’a rien à montrer (la nuit), une phrase annoncée le dit et propose l’infrarouge,
+            au lieu d’une image noire.
+          </li>
+          <li>
+            <strong>« Qu’y a-t-il dehors ? »</strong> (l’observation rapide) : les quatre gestes, «
+            Annuler » et chaque « Supprimer » de la section de l’onglet « Fiabilité » ont une cible
+            d’au moins 44 pixels et se manient au clavier. La confirmation est une seule zone
+            annoncée, qui reste dans la page même vide ; « Annuler » est en dehors, pour ne pas être
+            relu à chaque geste. Le tableau des modèles a des en-têtes de ligne et de colonne, et
+            chaque « Supprimer » est nommé par l’heure de l’observation. Un modèle sans valeur est
+            écrit « non noté » en toutes lettres, jamais par une couleur ou une case vide.
+          </li>
+          <li>
+            <strong>Ouvrir un point de la carte</strong> : le clic droit et l’appui long ont un
+            équivalent sans pointeur, le bouton « Ouvrir le point au centre de la carte » (une cible
+            d’au moins 44 pixels, nommé d’après sa carte) : on déplace la carte avec les flèches du
+            clavier, et le bouton ouvre le point sous le réticule. Le réticule est décoratif, un
+            lecteur d’écran ne le lit pas. Après l’ouverture, le titre du lieu reçoit le focus et
+            nomme le point (« Point 45,76° N, 4,84° E ») ; hors de la France métropolitaine, une
+            zone annoncée le dit en toutes lettres, sans rien ouvrir.
+          </li>
+          <li>
+            <strong>Comparer mes lieux</strong> : le tableau est une région nommée « Comparaison de
+            mes lieux », focalisable au clavier pour le faire défiler quand un nom de lieu est long.
+            Chaque colonne chiffrée a un en-tête qui est un bouton de tri (une cible d’au moins 44
+            pixels) et annonce son sens de tri ; le nom de chaque lieu est un bouton qui l’ouvre. Le
+            mot du temps est écrit sous le nom, le modèle de la ligne en dernière colonne, et un
+            lieu sans prévision le dit en toutes lettres (« prévision en cours de chargement », «
+            prévision indisponible »), jamais par une cellule vide ou une couleur. Le bouton «
+            Réessayer les lieux indisponibles » rend le focus à la région du tableau avant de
+            redemander ces lieux, car il disparaît avec l’échec.
+          </li>
+          <li>
+            <strong>Lieux récents</strong> : quand la recherche de commune a le focus et que rien
+            n’est tapé, un groupe nommé « Lieux récents » propose les derniers lieux ouverts. Tab
+            depuis la recherche passe par le bouton de position, puis par la liste ; chaque lieu et
+            « Effacer cette liste » ont une cible d’au moins 44 pixels. Dès la première lettre
+            tapée, les résultats de la recherche prennent la place de la liste ; le focus qui en
+            sort la ferme.
+          </li>
+          <li>
+            <strong>Désaccord entre modèles</strong> : dans l’onglet Modèles, chaque grandeur
+            (température, vent, précipitations) est une région nommée par son titre. Le tableau a
+            une légende, lue par les lecteurs d’écran, qui dit la grandeur et l’heure, et le nom de
+            chaque modèle est l’en-tête de sa ligne. Les deux modèles qui font l’écart ont leur
+            valeur en gras, en plus du point de couleur : le poids le dit, pas seulement la couleur.
+            Le lien « Voir qui a vu juste ici, dans Fiabilité » a une cible d’au moins 44 pixels et
+            ouvre le feuillet, dont le titre prend le focus.
+          </li>
+          <li>
+            <strong>Alertes : plage d’heures et pause</strong> : la liste « Heures concernées » est
+            une liste déroulante native ; avec « Autres heures », deux listes (début, fin) ; deux
+            heures identiques sont refusées, la liste de fin porte l’état « invalide » et la phrase
+            « Choisissez deux heures différentes. » la décrit. La pause se replie sous « Mettre en
+            pause », un élément natif au clavier, puis trois boutons dans un groupe nommé par
+            l’alerte. Une alerte en pause dit jusqu’à quand, et « Reprendre » prend le focus après
+            une pause (le menu le reprend après la reprise). Chaque commande a une cible d’au moins
+            44 pixels.
+          </li>
+          <li>
+            <strong>Mesure d’un aérodrome voisin</strong> : la provenance se lit dans les mots («
+            Mesuré à l’aérodrome de… »), pas seulement dans la pastille, avec l’âge, la distance et
+            le dénivelé écrits en toutes lettres. « Voir le bulletin » est un élément natif au
+            clavier, d’une cible d’au moins 44 pixels ; le texte d’origine du bulletin passe à la
+            ligne, sans défilement horizontal. Un bulletin trop ancien est dit par une phrase, et
+            une valeur absente par un tiret, jamais par un zéro ni par une cellule vide.
           </li>
         </ul>
       </section>
@@ -204,17 +309,26 @@
           <li>
             <strong>Aucun test avec des lecteurs d’écran</strong> n’a été mené par des personnes qui
             les utilisent au quotidien : les contrôles automatiques ne trouvent qu’une partie des
-            problèmes.
+            problèmes. Un protocole d’essai est écrit (dix scénarios, sur NVDA, VoiceOver et
+            TalkBack), il n’a pas encore été mené.
           </li>
           <li>
-            <strong>Les cartes</strong> (radar, éclairs, prévision) sont des images interactives :
-            on peut zoomer au clavier, mais leur contenu n’est décrit que par une phrase de synthèse
-            et la légende, pas case par case.
+            <strong>Le radar de pluie, le satellite et les éclairs</strong> sont des images fournies
+            par leur service : on peut zoomer au clavier, mais leur contenu n’est décrit que par une
+            phrase de synthèse et la légende, pas case par case. La pluie prévue à votre position,
+            au quart d’heure, est donnée en texte dans l’onglet « Aujourd’hui ».
           </li>
           <li>
-            <strong>Les graphiques</strong> sont des images avec un nom accessible : leurs valeurs
-            détaillées se trouvent dans les tableaux horaires de l’onglet « Heure par heure », pas
-            toujours sous une forme équivalente à chaque graphique.
+            <strong>Le tableau d’un graphique n’est rendu qu’ouvert</strong> : il faut activer «
+            Voir les valeurs » pour le lire, une étape de plus qu’un tableau toujours présent. Si
+            l’essai avec un lecteur d’écran montre qu’elle gêne, le tableau redeviendra toujours
+            présent.
+          </li>
+          <li>
+            <strong>L’image du bilan de fiabilité</strong> (« Enregistrer l’image ») n’a pas de
+            texte alternatif intégré : c’est une image, faite pour être envoyée dans une messagerie.
+            Le texte du bilan, proposé juste à côté (« Partager ce bilan »), dit la même chose et se
+            lit à voix haute.
           </li>
         </ul>
       </section>

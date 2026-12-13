@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
+import { shiftedMarine } from '../fixtures/marine';
+import type { MarineCapture } from '../fixtures/marine';
+import { shiftedRelay } from '../fixtures/relay';
+import type { RelayFile } from '../fixtures/relay';
 import { stationPointPayload } from '../fixtures/stationPoint';
 import { stubTileRequests } from './tileStub';
 
@@ -39,11 +43,25 @@ export interface StubOptions {
   readonly failForecast?: boolean;
   /** Fait echouer la verification (exercice du repli). */
   readonly failVerification?: boolean;
+  /**
+   * Publie le fichier du relais des observations, dont le bulletin le plus recent a cet age a
+   * l'instant fige. Sans cette option le relais n'est pas publie (404, l'etat avant la premiere
+   * publication) : la page reste celle des captures visuelles.
+   */
+  readonly relay?: { readonly ageMinutes: number };
+  /**
+   * Instant (ISO UTC) de la derniere image publiee du satellite. L'horloge reste figee a midi :
+   * un instant de nuit simule un service dont la derniere image est de nuit.
+   */
+  readonly satelliteLatest?: string;
 }
 
 export async function stubApis(page: Page, options: StubOptions = {}): Promise<void> {
   await page.clock.setFixedTime(FIXTURE_NOW);
-  await stubTileRequests(page);
+  await stubTileRequests(
+    page,
+    options.satelliteLatest === undefined ? {} : { satelliteLatest: options.satelliteLatest },
+  );
 
   await page.route('https://api.open-meteo.com/v1/forecast**', (route) => {
     const url = new URL(route.request().url());
@@ -97,6 +115,34 @@ export async function stubApis(page: Page, options: StubOptions = {}): Promise<v
   );
   await page.route('https://public.opendatasoft.com/**', (route) =>
     route.fulfill(json(fixture('vigilance-rhone.json'))),
+  );
+  // Mer : les captures reelles de Marseille (Mediterranee, sans maree sensible) et de Dunkerque
+  // (mer du Nord, maree de presque 5 m), dont l'axe du temps est decale sur le jour fige de l'horloge.
+  // La latitude demandee choisit la capture : le reste de la reponse est celui du service.
+  await page.route('https://marine-api.open-meteo.com/**', (route) => {
+    const latitude = Number(new URL(route.request().url()).searchParams.get('latitude'));
+    const capture = JSON.parse(
+      fixture(latitude > 50 ? 'marine-dunkerque.json' : 'marine-marseille.json').toString('utf8'),
+    ) as MarineCapture;
+    return route.fulfill(json(Buffer.from(JSON.stringify(shiftedMarine(capture, '2026-09-28')))));
+  });
+  // Relais des observations : raw.githubusercontent.com repond avec l'en-tete CORS, 404 compris.
+  await page.route('https://raw.githubusercontent.com/**', (route) =>
+    options.relay === undefined
+      ? route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } })
+      : route.fulfill(
+          json(
+            Buffer.from(
+              JSON.stringify(
+                shiftedRelay(
+                  JSON.parse(fixture('relay-france.json').toString('utf8')) as RelayFile,
+                  FIXTURE_NOW,
+                  options.relay.ageMinutes,
+                ),
+              ),
+            ),
+          ),
+        ),
   );
 }
 

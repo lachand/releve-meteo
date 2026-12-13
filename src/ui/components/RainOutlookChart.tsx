@@ -2,7 +2,10 @@ import { useEffect, useRef } from 'react';
 import type { RainOutlookHour } from '../../domain/ensemble';
 import { Chart, TOOLTIP_STYLE, axisX, axisY, hachurePattern, ink } from '../chartTheme';
 import { formatHour, formatOneDecimal, formatPercent } from '../format';
+import { rainOutlookValues } from '../valuesTables';
+import { ChartValues } from './ChartValues';
 import styles from './RainOutlookChart.module.css';
+import { ValuesTable } from './ValuesTable';
 
 interface RainOutlookChartProps {
   /** null : ensemble en chargement ou indisponible. */
@@ -88,6 +91,9 @@ export function RainOutlookChart({ hours, memberCount }: RainOutlookChartProps) 
         heure. Plus la barre est haute, plus les trajectoires s’accordent sur de la pluie ; une
         barre à mi-hauteur dit que les modèles se partagent. Prévision, pas mesure.
       </figcaption>
+      <ChartValues label="Probabilité de pluie sur 72 heures">
+        <ValuesTable data={rainOutlookValues(hours, memberCount)} />
+      </ChartValues>
     </figure>
   );
 }

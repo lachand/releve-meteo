@@ -113,6 +113,8 @@ Le gestionnaire `fetch` applique la première règle qui correspond, dans cet or
 | 7 | hôte de tuiles carte ou radar | cache d'abord avec expiration | `tiles` | plafond 300 entrées, 15 min pour le radar |
 | 8 | tout le reste | réseau, sans repli | aucun | |
 
+**Les images d'EUMETView** (`view.eumetsat.int` : éclairs et satellite, J6) sont dans la règle 8, par choix : réseau seulement, sans repli. Chaque adresse porte l'instant demandé et le serveur laisse déjà les images sept jours au navigateur (`cache-control: max-age=604800`) ; en garder une copie dans `tiles` ferait entrer des dizaines de ko par image (treize par produit) dans un cache plafonné à 300 entrées, au détriment des tuiles du fond de carte, pour montrer hors ligne un nuage de la veille. Hors ligne, la carte du satellite et celle des éclairs disent qu'elles sont indisponibles.
+
 Squelette :
 
 ```ts
@@ -205,7 +207,7 @@ Le cache des prévisions vit dans IndexedDB, géré par `data/cache/`, pas dans 
 - L'UI a besoin de savoir si une donnée vient du cache et si elle est périmée, pour afficher l'horodatage. Un cache dans le SW rend cette information invisible depuis la page.
 - La déduplication de requêtes concurrentes est déjà faite par `data/queue.ts`.
 
-Hôtes laissés passer (`API_HOSTS` dans `sw.ts`) : les API Open-Meteo, `data.meteostat.net` (relevés de stations) et `public.opendatasoft.com` (vigilance Météo-France republiée). Tout nouvel hôte de données s'y ajoute.
+Hôtes laissés passer (`API_HOSTS` dans `sw.ts`) : les API Open-Meteo, `data.meteostat.net` (relevés de stations), `public.opendatasoft.com` (vigilance Météo-France republiée) et `raw.githubusercontent.com` (le fichier du relais des observations d'aérodromes, renouvelé toutes les demi-heures : un cache du service worker le servirait périmé ; voir ARCHITECTURE.md, §4.9). Tout nouvel hôte de données s'y ajoute.
 
 Conséquence à assumer : hors ligne, ce n'est pas le SW qui sert la prévision, c'est le repository depuis IndexedDB. Le SW ne garantit que le chargement de l'application elle-même. Cette séparation doit rester nette, et l'agent ne doit pas « améliorer » le SW en y ajoutant un cache d'API.
 
