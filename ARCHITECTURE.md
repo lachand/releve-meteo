@@ -35,6 +35,7 @@ src/
 │   ├── ensemble.ts        # quantiles d'ensemble, probabilites
 │   ├── nowcast.ts         # resume de la pluie au quart d'heure
 │   ├── stationCheck.ts    # dernier releve de station face a chaque modele
+│   ├── aerodromes.ts      # bulletin METAR de l'aerodrome voisin, son age
 │   ├── grid.ts            # grille de la carte de prevision
 │   ├── derived.ts
 │   └── time.ts
@@ -44,6 +45,7 @@ src/
 │   │   ├── ensemble.ts        # ECMWF ENS 51 membres
 │   │   ├── verification.ts    # previsions passees + reference
 │   │   ├── meteostat.ts       # observations de station
+│   │   ├── observations.ts    # fichier du relais : bulletins METAR des aerodromes
 │   │   ├── airQuality.ts      # CAMS : indice europeen, particules, pollens
 │   │   ├── geocoding.ts
 │   │   ├── forecastGrid.ts    # carte de prevision : une requete multi-points
@@ -502,6 +504,43 @@ export function freePlace(latitude: number, longitude: number): Place | null;
 - **`wrapLongitude`** rend une longitude dans [-180, 180[ telle quelle (le calcul modulo y ajouterait une erreur d'arrondi : 4,84 deviendrait 4,840000000000032) et ramène les autres (Leaflet en rend de plus grandes quand le monde est répété à l'écran). Un zéro n'est jamais négatif (`|| 0`).
 - Le branchement est dans l'interface : `ui/hooks/useMapPicker.ts` écoute `contextmenu` (clic droit et appui long) et lit le centre de la carte pour le bouton, `ui/components/MapPicker.tsx` porte le réticule et le bouton, `viewModel.openPoint` ouvre le lieu et donne le focus au titre. La couche `domain/` n'en connaît rien.
 
+### 3.15 `aerodromes.ts`
+
+Le bulletin METAR de l'aérodrome voisin (J5), lu dans le fichier du relais (§4.9). Pur : l'instant courant est un paramètre.
+
+```ts
+export interface AerodromeReport extends Station {
+  readonly observedAtMs: number;          // heure du bulletin, UTC
+  readonly temperature: number | null;    // °C
+  readonly dewPoint: number | null;
+  readonly windDirection: number | null;  // degres d'ou vient le vent ; null si variable ou inconnu
+  readonly windVariable: boolean;
+  readonly windSpeed: number | null;      // km/h (le client convertit les noeuds du fichier)
+  readonly windGust: number | null;
+  readonly pressure: number | null;       // QNH, hPa
+  readonly visibility: number | null;     // m ; 10000 : dix kilometres ou plus
+  readonly weather: string | null;        // groupes de temps present du METAR
+  readonly sky: SkyCover | null;
+  readonly bulletin: string | null;       // le METAR tel que publie
+}
+export const AERODROME_AGE = { oldAfterMinutes: 90, usableUntilMinutes: 180 } as const;
+export type AerodromeObservation =
+  | { status: 'none' }
+  | { status: 'expired'; match: AerodromeMatch }
+  | { status: 'ready'; match: AerodromeMatch; old: boolean };
+export function reportAgeMinutes(report: AerodromeReport, now: Date): number;
+export function aerodromeObservation(input: {
+  latitude: number; longitude: number; elevation: number;
+  reports: readonly AerodromeReport[]; now: Date;
+}): AerodromeObservation;
+```
+
+- **Les limites de la station de contrôle** : le choix passe par `nearestStation` (devenue générique, `StationMatch<S>`), donc `STATION_MATCH` : 30 km et 200 m de dénivelé, un aérodrome d'altitude inconnue seulement dans le tiers de la distance. La distance et le dénivelé sont toujours rendus : ils disent jusqu'où la mesure vaut pour le lieu.
+- **Le récent d'abord** : parmi les bulletins de trois heures au plus, le plus proche l'emporte (`ready`) ; un aérodrome un peu plus loin mais récent passe avant un plus proche dont le bulletin est trop ancien. S'il n'y en a aucun, le plus proche, `expired` : la page dit de quand il date et ne montre aucune valeur. Aucun à portée : `none`.
+- **`old`** : un bulletin de plus de 90 minutes est montré avec une réserve, pas retiré (un aérodrome peut n'émettre qu'un bulletin par heure ou par demi-heure, plus des bulletins spéciaux).
+- **Une valeur absente reste `null`**, jamais `0` ; un vent calme est un `0`, une mesure. L'âge n'est jamais négatif (horloge en retard) ; la liste reçue n'est jamais modifiée.
+- La couche `domain/` ne lit ni le fichier ni l'horloge : le client (`data/clients/observations.ts`) produit les `AerodromeReport`, `App.tsx` donne `now`.
+
 ## 4. Couche données
 
 ### 4.1 Correspondance des identifiants de modèle
@@ -745,8 +784,56 @@ export async function archiveForScoring(bundle: ForecastBundle): Promise<void>;
 | `verification.ts` | `archive-api.open-meteo.com` | ERA5, fenêtre se terminant 6 jours avant aujourd'hui | `estimated` |
 | `meteostat.ts` | `data.meteostat.net` | CSV gzip annuel par station, UTC, sources filtrées (`metar`, `dwd_poi`...) | `observed` |
 | `airQuality.ts` | `air-quality-api.open-meteo.com` | CAMS : indice européen, PM2,5, PM10, O3, NO2, UV, pollens | `forecast` |
+| `observations.ts` | `raw.githubusercontent.com` | Bulletins METAR des aérodromes français (63 vus), un fichier statique renouvelé par une tâche planifiée du dépôt (§4.9) | `observed` |
 
 La vérification compare la prévision **au point de la station** de référence quand il y en a une (sinon au point du lieu), variable par variable : station si elle a mesuré au moins la moitié de la fenêtre, sinon réanalyse. La liste des stations (`public/data/stations-fr.json`) est générée par `scripts/generate-stations.py` : seules les stations qui publient réellement des observations récentes sont retenues.
+
+### 4.9 Relais des observations (J5)
+
+Aucun service gratuit et sans clé, ouvert aux navigateurs (CORS), ne donne des mesures françaises récentes (BACKLOG.md, J0 et Écarts constatés du 2026-12-13). Un petit programme du dépôt les lit à la place du navigateur et publie **un seul fichier statique** : ce n'est pas un serveur que l'on exploite, c'est une tâche planifiée qui écrit un fichier.
+
+```
+NOAA (aviationweather.gov, METAR)
+   -> scripts/observations-relay.mjs      GitHub Actions, a 7 et 37 de chaque heure
+   -> scripts/publish-observations.sh     un commit orphelin "[skip ci]", poussee forcee
+   -> branche `observations` : latest.json + README.md
+   -> raw.githubusercontent.com/<depot>/observations/latest.json   (CORS ouvert, cache de 5 minutes)
+   -> data/clients/observations.ts -> domain/aerodromes.ts -> ui/components/AerodromeLine.tsx
+```
+
+```ts
+// Source de verite des types : scripts/observations-relay.d.mts
+interface Relay {
+  version: 1;
+  generatedAt: number;            // secondes depuis 1970 (UTC)
+  source: string;                 // 'NOAA Aviation Weather Center (aviationweather.gov), METAR'
+  stations: RelayStation[];
+}
+interface RelayStation {
+  id: string;                     // OACI, LFxx
+  name: string;                   // nettoye : sans region, sans « Arpt », tirets unifies
+  lat: number; lon: number;
+  elev: number | null;            // m
+  obsTime: number;                // secondes depuis 1970 (UTC)
+  temp: number | null;            // °C
+  dewp: number | null;
+  wdir: number | 'VRB' | null;    // degres d'ou vient le vent
+  wspd: number | null;            // noeuds
+  wgst: number | null;
+  altim: number | null;           // QNH, hPa
+  visibM: number | null;          // m (NOAA la donne en miles terrestres), 10000 : 10 km ou plus
+  wx: string | null;              // temps present, ex. '-DZ -RA'
+  cover: string | null;           // FEW, SCT, BKN, OVC, OVX, CLR, SKC, NSC, NCD, CAVOK
+  raw: string | null;             // le METAR tel que publie
+}
+```
+
+- **Le script** (`buildRelay`) ne garde que les aérodromes `^LF[A-Z0-9]{2}$` dans la boîte de la France, les bulletins `METAR` et `SPECI` des douze dernières heures, **un seul par aérodrome, le plus récent**. Chaque champ est validé (bornes de vraisemblance ; une rafale inférieure au vent est écartée ; une valeur absente ou invalide devient `null`, jamais `0`) ; un bulletin sans aucune mesure valide est écarté.
+- **Il ne publie rien** quand NOAA répond mal (réseau, 429, 204, 5xx : sortie 0, avertissement, le fichier précédent reste en place) ou quand le bulletin le plus récent a plus de 90 minutes ; il échoue (sortie 1) quand la réponse n'a pas la forme attendue ou qu'il reste moins de 20 stations : une panne ne doit pas écraser de bonnes données, et un contrat rompu doit se voir. Son agent HTTP est générique (`observations-relay/1`).
+- **La publication** (`publish-observations.sh`) construit l'arbre (`README.md`, `latest.json`) avec `git hash-object`, `git mktree` et `git commit-tree`, sans toucher à la copie de travail, et pousse ce commit orphelin de force : la branche ne garde que le dernier fichier, pas d'historique à grossir. Le message porte `[skip ci]`.
+- **Le workflow** (`.github/workflows/observations.yml`) : à la demande, à `7,37` de chaque heure et à chaque poussée qui touche le relais. Hors branche par défaut, c'est un essai à blanc (lecture réelle, aucune publication). Les tâches planifiées de GitHub ne tournent que depuis la branche par défaut : le relais ne vit qu'après la fusion.
+- **La lecture** (`fetchObservations`) : une requête sans paramètre (la position du lieu ne quitte jamais l'appareil, le choix de l'aérodrome se fait dans `domain/aerodromes.ts`), `retries: 1`, jeu `observations` du cache générique (5 minutes, `CACHE_TTL_MS.observations`, copie périmée servie hors ligne), ligne « Observations d'aérodromes » du journal des sources. Un aérodrome illisible est écarté ; aucun lisible : échec `malformed`, la copie de l'appareil prend le relais. Le service worker n'intercepte pas l'hôte (SERVICE_WORKER.md, §7).
+- **Limites** : voir BACKLOG.md, J5 (rien avant la fusion, fraîcheur réelle, arrêt des tâches planifiées après 60 jours sans activité, `raw.githubusercontent.com` n'est pas un CDN garanti, bulletins d'aérodrome et non réseau Météo-France).
 
 ## 5. Contrat d'états de l'interface
 

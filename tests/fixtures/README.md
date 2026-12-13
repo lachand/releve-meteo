@@ -20,3 +20,11 @@ JSON (le JSON n'en supporte pas).
 Régénérées par un script ad hoc non versionné (même approche que
 `scripts/generate-coastline.py`) ; à reconstruire à la main si une nouvelle
 fixture est nécessaire, en gardant le format ci-dessus.
+
+## Captures réelles (`live/`) et leur aide
+
+| Fichier | Capturé le | Reproduit |
+|---|---|---|
+| `live/metar-france.json` | 2026-12-13 | Réponse brute de l'API METAR de NOAA (`aviationweather.gov`, boîte de la France, 3 heures) : 132 bulletins, soit 126 bulletins français (les deux plus récents de 63 aérodromes) et 6 bulletins étrangers (EDDR, EDFM, EHBK, LIML, LSGS, LSZS). Certains noms portent un tiret demi-cadratin d'origine : le fichier est écrit en ASCII, tout caractère non ASCII y est échappé. |
+| `live/relay-france.json` | 2026-12-13 | Le fichier du relais que le script en tire : `node scripts/observations-relay.mjs --from tests/fixtures/live/metar-france.json --out <dossier> --now 1797162000`, puis copie de `latest.json`. Un test exige l'égalité octet pour octet : si le script change, régénérer ce fichier de la même façon. |
+| `relay.ts` | (aide) | `shiftedRelay(relay, now, ageMinutes)` : le fichier du relais décalé pour que son bulletin le plus récent ait l'âge voulu à l'instant figé d'un test (Vitest et Playwright lisent le JSON chacun à sa façon, l'aide ne lit rien). |

@@ -1,5 +1,6 @@
 import { STATION_REPORT_HOURS } from '../data/repository';
 import { STATION_MATCH } from '../domain/stations';
+import { formatCompact, formatInteger } from './format';
 
 /*
  * Les phrases du controle au dernier releve qui disent pourquoi il manque, ou pourquoi il faut le
@@ -24,3 +25,23 @@ export function noReadingSentence(stationName: string): string {
 /** Le dernier releve est ancien : l'ecart ne dit rien de la derniere heure. */
 export const STATION_STALE_CAVEAT =
   'Relevé ancien : la station publie avec retard, l’écart ne dit rien de la dernière heure.';
+
+/** L'ecart d'altitude entre la mesure et le lieu : « meme altitude », « 80 m plus haut ». */
+export function elevationPhrase(delta: number | null): string {
+  if (delta === null) {
+    return 'altitude inconnue';
+  }
+  const rounded = Math.round(delta);
+  if (Math.abs(rounded) < 10) {
+    return 'même altitude';
+  }
+  return `${formatInteger(Math.abs(rounded))} m plus ${rounded > 0 ? 'haut' : 'bas'}`;
+}
+
+/** Ou la mesure a ete prise : « 12 km du lieu, 80 m plus haut ». Station et aerodrome le disent pareil. */
+export function offsetPhrase(offset: {
+  readonly distanceKm: number;
+  readonly elevationDelta: number | null;
+}): string {
+  return `${formatCompact(offset.distanceKm)} km du lieu, ${elevationPhrase(offset.elevationDelta)}`;
+}

@@ -46,4 +46,6 @@ export const CACHE_TTL_MS = {
   marine: 3 * 60 * 60 * 1000,
   /** Les executions de la veille ne changent plus : six heures suffisent. */
   previousDay: 6 * 60 * 60 * 1000,
+  /** Le relais est reecrit toutes les demi-heures ; le navigateur garde le fichier cinq minutes. */
+  observations: 5 * 60 * 1000,
 } as const;

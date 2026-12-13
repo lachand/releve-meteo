@@ -22,7 +22,8 @@ export type DatasetKind =
   | 'journal'
   | 'outlooks'
   | 'calibration'
-  | 'previousDay';
+  | 'previousDay'
+  | 'observations';
 
 export interface CachedDataset<T> {
   readonly value: T;
@@ -62,6 +63,8 @@ const DATASET_SCHEMA: Readonly<Record<DatasetKind, number>> = {
   calibration: 1,
   // Previsions horaires de la veille de chaque modele au point du lieu, 30 jours (Mon relevé).
   previousDay: 1,
+  // Bulletins METAR des aerodromes francais, un seul jeu national (domain/aerodromes.ts).
+  observations: 1,
 };
 
 function keyOf(kind: DatasetKind, placeId: string): string {

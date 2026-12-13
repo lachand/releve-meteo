@@ -1,0 +1,115 @@
+/* Mesure d'un aerodrome voisin : ligne sous « Maintenant ». Meme gabarit que la station de controle. */
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--esp-1) var(--esp-4);
+  padding-top: var(--esp-3);
+  border-top: 1px dotted var(--grille);
+  font-size: var(--pas-s);
+}
+
+.line > p {
+  flex: 1 1 22rem;
+  margin: 0;
+}
+
+.lineMuted {
+  margin: 0;
+  padding-top: var(--esp-3);
+  border-top: 1px dotted var(--grille);
+  font-size: var(--pas-s);
+  color: var(--encre-faible);
+}
+
+.age,
+.where {
+  color: var(--encre-faible);
+}
+
+.caveat {
+  flex-basis: 100%;
+  margin: 0;
+  font-family: var(--font-titre);
+  font-style: italic;
+  color: var(--encre-faible);
+}
+
+/* Provenance (DESIGN.md 5) : pastille pleine = mesure. */
+.pastille {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: var(--esp-2);
+  border-radius: 50%;
+  border: 1.5px solid var(--observe);
+  background: var(--observe);
+  vertical-align: 0.05em;
+}
+
+.details {
+  flex-basis: 100%;
+}
+
+.summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  font-size: var(--pas-s);
+  font-weight: 600;
+  color: var(--encre);
+  text-decoration: underline;
+  text-decoration-color: var(--marge);
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.readings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  border-top: var(--filet-encre);
+}
+
+@media (min-width: 520px) {
+  .readings {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.reading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--esp-2) var(--esp-3) var(--esp-2) 0;
+  border-bottom: 1px dotted var(--grille);
+}
+
+.reading dt {
+  font-family: var(--font-display);
+  font-size: var(--pas-xs);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--encre-faible);
+}
+
+.reading dd {
+  margin: 0;
+  font-size: var(--pas-m);
+}
+
+/* Le bulletin tel que publie : a la ligne, jamais coupe par un defilement horizontal. */
+.raw {
+  margin: var(--esp-2) 0 0;
+  font-size: var(--pas-xs);
+  color: var(--encre-faible);
+}
+
+.raw code {
+  font-family: var(--font-donnee);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

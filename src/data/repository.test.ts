@@ -11,6 +11,7 @@ import { resetMemoryForecastStore, setCachedForecast } from './cache/forecastSto
 import { resetMemoryGeocodingStore } from './cache/geocodingStore';
 import {
   FORECAST_DAYS,
+  getAerodromeReports,
   getAirQuality,
   getClimate,
   getEnsemble,
@@ -31,7 +32,9 @@ import {
 } from './repository';
 import type { ForecastBundle, Place } from '../domain/types';
 import departments from '../../public/data/departements-fr.json';
+import relayFrance from '../../tests/fixtures/live/relay-france.json';
 import vigilanceRhone from '../../tests/fixtures/live/vigilance-rhone.json';
+import { OBSERVATIONS_URL } from './clients/observations';
 
 const place: Place = {
   id: '45.4900:5.4700',
@@ -1010,5 +1013,47 @@ describe('getLightning', () => {
     const aborted = await getLightning(LYON, controller.signal);
     expect(aborted).toMatchObject({ ok: false, failure: { kind: 'aborted' } });
     expect(readDiagnostics().lightning.lastFailure).toBeNull();
+  });
+});
+
+describe('getAerodromeReports', () => {
+  it('lit le fichier du relais une fois, le garde dans le TTL et note la lecture au journal', async () => {
+    let calls = 0;
+    server.use(
+      http.get(OBSERVATIONS_URL, () => {
+        calls += 1;
+        return HttpResponse.json(relayFrance);
+      }),
+    );
+    const first = await getAerodromeReports();
+    const second = await getAerodromeReports();
+    expect(calls).toBe(1);
+    expect(first.ok && first.value.value).toHaveLength(63);
+    expect(first.ok && first.value.stale).toBe(false);
+    expect(second.ok && second.value.stale).toBe(false);
+    expect(readDiagnostics().observations.lastSuccess).not.toBeNull();
+    expect(readDiagnostics().observations.lastFailure).toBeNull();
+  });
+
+  it('sert la copie gardee, dite perimee, quand le relais ne repond plus', async () => {
+    const kept = { ...relayFrance, stations: relayFrance.stations.slice(0, 2) };
+    server.use(http.get(OBSERVATIONS_URL, () => HttpResponse.json(kept)));
+    await getAerodromeReports();
+    // Le TTL est passe : le jeu gardé est perime, le reseau tombe.
+    await setDataset('observations', 'france', [{ id: 'LFLL' }], 0, 1);
+    server.use(http.get(OBSERVATIONS_URL, () => HttpResponse.error()));
+    const result = await getAerodromeReports();
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.stale).toBe(true);
+    expect(result.value.value).toEqual([{ id: 'LFLL' }]);
+    expect(readDiagnostics().observations.lastFailure?.kind).toBe('network');
+  });
+
+  it('rend l echec quand le relais n existe pas encore et que rien n est garde', async () => {
+    server.use(http.get(OBSERVATIONS_URL, () => new HttpResponse(null, { status: 404 })));
+    const result = await getAerodromeReports();
+    expect(result.ok).toBe(false);
+    expect(readDiagnostics().observations.lastFailure).toMatchObject({ kind: 'malformed' });
   });
 });

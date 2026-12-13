@@ -3,7 +3,6 @@ import type { CSSProperties } from 'react';
 import type { StationReport } from '../../data/repository';
 import { STATION_CHECK } from '../../domain/stationCheck';
 import type { ModelGap, StationCheck } from '../../domain/stationCheck';
-import type { StationMatch } from '../../domain/stations';
 import type { ModelId, Preferences } from '../../domain/types';
 import {
   MISSING,
@@ -23,6 +22,7 @@ import {
   STATION_STALE_CAVEAT,
   noReadingSentence,
   noStationSentence,
+  offsetPhrase,
 } from '../stationSentences';
 import { convertWindSpeed, windUnitLabel } from '../windUnit';
 import styles from './StationCheck.module.css';
@@ -35,21 +35,6 @@ import styles from './StationCheck.module.css';
 
 /** En deca, l'ecart est dans l'arrondi des releves au degre. */
 const NEGLIGIBLE_GAP_C = 0.5;
-
-function elevationPhrase(delta: number | null): string {
-  if (delta === null) {
-    return 'altitude inconnue';
-  }
-  const rounded = Math.round(delta);
-  if (Math.abs(rounded) < 10) {
-    return 'même altitude';
-  }
-  return `${formatInteger(Math.abs(rounded))} m plus ${rounded > 0 ? 'haut' : 'bas'}`;
-}
-
-function stationPhrase(match: StationMatch): string {
-  return `${formatCompact(match.distanceKm)} km du lieu, ${elevationPhrase(match.elevationDelta)}`;
-}
 
 function gapPhrase(gap: number): string {
   if (Math.abs(gap) < NEGLIGIBLE_GAP_C) {
@@ -204,7 +189,7 @@ export function StationCheckPanel({ state, check, activeModel, windUnit }: Stati
       <p className={styles.source}>
         <Pastille />
         Station <strong>{match?.station.name}</strong>
-        {match !== null && `, à ${stationPhrase(match)}`}. Relevé de {hour}, il y a{' '}
+        {match !== null && `, à ${offsetPhrase(match)}`}. Relevé de {hour}, il y a{' '}
         {formatDuration(check.ageMinutes)}.
       </p>
 
@@ -273,7 +258,7 @@ export function StationCheckPanel({ state, check, activeModel, windUnit }: Stati
         {match !== null && (
           <li>
             Comparaison station à station : les modèles sont lus au point exact de la station et à
-            son altitude, pas au lieu ({stationPhrase(match)}). L’écart ne mêle donc pas la distance
+            son altitude, pas au lieu ({offsetPhrase(match)}). L’écart ne mêle donc pas la distance
             entre les deux.
           </li>
         )}

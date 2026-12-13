@@ -20,9 +20,18 @@ test('theme sombre : le releve de Lyon s affiche sans erreur console', async ({ 
   // ete bouchonnee, cf. tests/e2e/tileStub.ts). Exclusion precise, par texte
   // exact, pour continuer a detecter toute autre erreur.
   const BENIGN_CANCELLED_RESOURCE = 'Failed to load resource: net::ERR_FAILED';
+  // Le fichier du relais des observations n'est pas publie tant que la branche de donnees n'existe pas :
+  // le bouchon repond 404 comme le vrai service, et le navigateur journalise lui-meme ce statut (sans
+  // l'adresse dans le texte, d'ou la lecture de l'origine du message). L'application le traite sans
+  // bruit : aucune ligne, et le journal des sources l'ecrit. Exclusion par hote, pour ne rien taire d'autre.
+  const RELAY_ORIGIN = 'https://raw.githubusercontent.com/';
   const errors: string[] = [];
   page.on('console', (message) => {
-    if (message.type() === 'error' && message.text() !== BENIGN_CANCELLED_RESOURCE) {
+    if (
+      message.type() === 'error' &&
+      message.text() !== BENIGN_CANCELLED_RESOURCE &&
+      !message.location().url.startsWith(RELAY_ORIGIN)
+    ) {
       errors.push(message.text());
     }
   });

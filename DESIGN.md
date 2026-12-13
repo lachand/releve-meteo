@@ -551,6 +551,30 @@ Onglet Cartes, sous « Mes lieux, en ce moment ». Le tableau compare les favori
 - **Un lieu en échec** dit « prévision indisponible » sur sa ligne, sans effacer les autres. « Réessayer les lieux indisponibles » (cible de 44 px, sous le tableau, seulement quand une ligne a échoué) ne redemande que ces lieux. Le bouton disparaît avec l'échec : au clic, le focus passe à la région du tableau avant la reprise, il ne tombe pas sur la page.
 - **Cibles** : les boutons de tri et les noms de lieux mesurent 44 px au moins dans les deux sens (ils en faisaient 24 à 39 de large). Le tableau défile dans sa région nommée quand un nom est trop long pour tenir ; la page, elle, ne défile jamais de côté.
 
+### 6.11 Aujourd'hui : la mesure d'un aérodrome voisin (J5)
+
+Sous « Maintenant », au-dessus de la ligne de la station de contrôle, quand un aérodrome proche a publié un bulletin récent (30 km et 200 m d'altitude au plus, les limites de la station).
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ ● Mesuré à l'aérodrome de Lyon/St-Exupéry (LFLL) à 15h07 │
+│   : 4 °C (il y a 20 min). Vent 9 km/h du SE.             │
+│ À 18,1 km du lieu, 61 m plus haut. Bulletin METAR de     │
+│ l'aérodrome, relayé par NOAA.                            │
+│ Voir le bulletin                                         │
+│ ························································ │
+│ ● Mesuré à Lyon / Bron à 12h : 26 °C (il y a 3 h 27).    │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **Même gabarit que la station de contrôle** : filet pointillé, corps `--pas-s`, pastille pleine `--observe` (mesure). La phrase et le détail portent `data-provenance="observed"`.
+- **Trois choses toujours dites** : de quand (heure locale et « il y a ... »), d'où (distance et dénivelé, avec les mots de la station : `offsetPhrase`) et de qui (« Bulletin METAR de l'aérodrome, relayé par NOAA »). Jamais « Météo-France » (l'émetteur n'est pas vérifié), jamais « en direct » (le fichier est renouvelé environ toutes les demi-heures).
+- **L'âge change la phrase** : au-delà d'une heure et demie, une réserve en italique (« Bulletin ancien : l'aérodrome n'en a pas publié de plus récent depuis plus d'une heure et demie. ») ; au-delà de trois heures, plus aucune valeur, une phrase atténuée sans pastille (« Le dernier bulletin de ... (LFLL) date de 4 h : trop ancien pour dire le temps de maintenant. »).
+- **Rien quand il n'y a rien à dire** : relais non publié, injoignable ou aucun aérodrome à portée, la ligne n'existe pas (ni bandeau ni message d'erreur : c'est une aide en plus, pas une donnée attendue). L'état du relais se lit dans Réglages, au journal des sources.
+- **Le bulletin** : « Voir le bulletin » (élément natif `details`, cible de 44 px, au clavier), replié d'office. Huit lignes (température, point de rosée, vent, rafales, pression QNH, visibilité, temps présent, ciel), un tiret pour une valeur absente (jamais `0`), « aucun phénomène rapporté » quand le bulletin n'en rapporte pas, puis le texte METAR tel que publié, à la ligne, sans défilement horizontal.
+- **Deux mesures côte à côte** : l'aérodrome et la station de contrôle peuvent différer (deux sites, deux heures). Chacune dit son lieu, sa distance et son âge ; aucune ne corrige l'autre, et l'écart au modèle n'est calculé que pour la station.
+- **Place** : la ligne arrive après le reste de la page (le fichier du relais se lit à part) et décale ce qui est dessous, sans place réservée.
+
 ## 7. Rédaction de l'interface
 
 - Nommer les choses par ce que l'utilisateur reconnaît. « Relevé du 17/08 à 14h », pas « cache hit, TTL expired ».

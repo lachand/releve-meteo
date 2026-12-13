@@ -2,6 +2,7 @@ import type { AirQualitySeries } from '../../data/clients/airQuality';
 import type { VerificationReport } from '../../data/clients/verification';
 import type { Nowcast } from '../../data/mappers/nowcastMapper';
 import type { StationReport, VigilanceReport } from '../../data/repository';
+import type { AerodromeObservation } from '../../domain/aerodromes';
 import type { AlertHit } from '../../domain/alerts';
 import type { AirHit } from '../../domain/airAlerts';
 import type { ProbabilityHit } from '../../domain/probabilityAlerts';
@@ -67,6 +68,11 @@ export interface ForecastViewModel {
   readonly verification: DatasetState<VerificationReport>;
   readonly airQuality: DatasetState<AirQualitySeries>;
   readonly nowcast: DatasetState<Nowcast>;
+  /**
+   * Dernier bulletin de l'aerodrome voisin le plus proche (METAR, via le relais des observations) ;
+   * null tant que le relais n'est pas lu ou s'il est injoignable : la page se tait alors.
+   */
+  readonly aerodrome: AerodromeObservation | null;
   /** Releves recents de la station representative du lieu. */
   readonly station: DatasetState<StationReport>;
   /** Dernier releve face aux modeles, null tant qu'il n'existe pas. */

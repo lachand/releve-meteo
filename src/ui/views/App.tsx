@@ -5,6 +5,7 @@ import {
   getMarine,
   getEnsemble,
   getNowcast,
+  getAerodromeReports,
   getStationReport,
   getVigilance,
   getVerifications,
@@ -29,6 +30,7 @@ import { waveOutlook } from '../../domain/marine';
 import { dayNormal } from '../../domain/normals';
 import { rainCheck } from '../../domain/rainCheck';
 import { recentPlacesToShow } from '../../domain/recentPlaces';
+import { aerodromeObservation } from '../../domain/aerodromes';
 import { stationCheck } from '../../domain/stationCheck';
 import { stationTrace } from '../../domain/stationTrace';
 import { leadScores } from '../../domain/leadScores';
@@ -244,6 +246,11 @@ export function App() {
   const station = useDataset(bundle === null ? null : `station|${bundle.place.id}`, () =>
     getStationReport((bundle as ForecastBundle).place, MODEL_ORDER),
   );
+  // Le fichier du relais est national et identique pour tous les lieux : une seule lecture, la cle ne
+  // change pas avec le lieu. Le choix de l'aerodrome se fait ici, la position ne quitte pas l'appareil.
+  const aerodromes = useDataset(place === null ? null : 'observations', () =>
+    getAerodromeReports(),
+  );
   // Les vagues ne concernent que le littoral.
   const coastal = terrain?.kind === 'coastal';
   const marine = useDataset(place !== null && coastal ? `marine|${place.id}` : null, () =>
@@ -380,6 +387,16 @@ export function App() {
       verification,
       airQuality,
       nowcast,
+      aerodrome:
+        aerodromes.status === 'ready'
+          ? aerodromeObservation({
+              latitude: place.latitude,
+              longitude: place.longitude,
+              elevation: place.elevation,
+              reports: aerodromes.value,
+              now,
+            })
+          : null,
       station,
       stationCheck:
         station.status === 'ready'
@@ -478,6 +495,7 @@ export function App() {
     verification,
     airQuality,
     nowcast,
+    aerodromes,
     station,
     vigilance,
     preferences.preferences.units.wind,

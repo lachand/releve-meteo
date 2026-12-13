@@ -8,6 +8,7 @@ import { lastCoveredIndex, whenWindow } from '../../domain/whenPicks';
 import { briefingSentence } from '../briefingPresentation';
 import { useQuickObservations } from '../hooks/useQuickObservations';
 import { NORMALS_CAVEAT, normalSentence } from '../normalsPresentation';
+import { AerodromeLine } from '../components/AerodromeLine';
 import { AirQualityPanel } from '../components/AirQualityPanel';
 import { AlertBanner, AlertRulesEditor } from '../components/Alerts';
 import { ConditionsPanel } from '../components/ConditionsPanel';
@@ -110,6 +111,7 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
           manual={vm.preferred !== null && vm.preferred === nowPoint?.model}
           onExplain={() => vm.navigate('modeles')}
         >
+          <AerodromeLine observation={vm.aerodrome} windUnit={vm.windUnit} />
           <StationLine
             state={vm.station}
             check={vm.stationCheck}

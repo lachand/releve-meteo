@@ -20,6 +20,7 @@ export const DIAGNOSTIC_SOURCES = [
   'marine',
   'lightning',
   'previousDay',
+  'observations',
 ] as const;
 
 export type DiagnosticSource = (typeof DIAGNOSTIC_SOURCES)[number];

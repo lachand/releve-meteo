@@ -277,6 +277,21 @@
             <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> (usage non
             commercial).
           </dd>
+          <dt>Bulletins METAR des aérodromes (NOAA)</dt>
+          <dd>
+            Observations des aérodromes français (codes OACI commençant par LF), émises par le
+            service météorologique de chaque aérodrome et diffusées dans le monde entier. Relevé les
+            lit sur le service de données de l’<a href="https://aviationweather.gov/data/api/"
+              >Aviation Weather Center</a
+            >
+            de NOAA, sans clé. Un navigateur ne peut pas les lire directement (le service n’envoie
+            pas l’autorisation que les navigateurs exigent) : un petit programme du projet, lancé
+            toutes les demi-heures par GitHub, les lit à sa place et publie un fichier unique sur le
+            dépôt, que l’application lit. Il n’en change que la forme (tri, unités, noms). Ce sont
+            des bulletins d’aérodrome, arrondis au degré, et non l’ensemble des stations de
+            Météo-France : Relevé ne les présente jamais comme une mesure de Météo-France. Chaque
+            bulletin est daté, son âge est dit, et passé trois heures il n’est plus montré.
+          </dd>
           <dt>RainViewer</dt>
           <dd>
             Images radar de précipitations, via
@@ -324,9 +339,10 @@
           Ces services sont gratuits et ne s’engagent pas sur leur disponibilité. Chaque lundi, un
           contrôle appelle chacun d’eux avec le code même de Relevé et compare la forme de sa
           réponse à une capture : une clé qui disparaît, une série devenue vide ou un jeu qui n’est
-          plus rafraîchi ouvre un ticket sur la page des signalements du projet. Il ne compare pas
-          les valeurs et ne dit rien de leur justesse : c’est le rôle de la vérification contre le
-          réel, plus haut.
+          plus rafraîchi ouvre un ticket sur la page des signalements du projet. Le fichier des
+          bulletins d’aérodromes y est aussi vérifié : un fichier qui n’est plus renouvelé depuis
+          plus de quatre heures ouvre un ticket. Il ne compare pas les valeurs et ne dit rien de
+          leur justesse : c’est le rôle de la vérification contre le réel, plus haut.
         </p>
       </section>
 

@@ -55,6 +55,10 @@ const API_HOSTS = new Set([
   'data.meteostat.net',
   // Vigilance Meteo-France republiee par Opendatasoft.
   'public.opendatasoft.com',
+  // Relais des observations d'aerodromes (fichier statique de la branche de donnees du depot) : le
+  // fichier change toutes les demi-heures, la couche donnees le garde cinq minutes. Jamais le cache
+  // du service worker, qui le servirait perime.
+  'raw.githubusercontent.com',
 ]);
 
 // Vide au lot 3, peuple au lot 6 : fond de carte OpenStreetMap et overlay

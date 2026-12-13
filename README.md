@@ -182,6 +182,11 @@ Toutes gratuites et sans clé :
   la réanalyse ERA5, la qualité de l'air et les pollens CAMS, le géocodage ;
 - [Meteostat](https://meteostat.net/) (CC BY-NC 4.0) : relevés horaires
   des stations, seules les sources d'observation étant retenues ;
+- [NOAA Aviation Weather Center](https://aviationweather.gov/) : bulletins METAR
+  des aérodromes français, relayés toutes les demi-heures par une tâche
+  planifiée du dépôt qui publie un fichier statique (aucun serveur n'est
+  exploité, voir [ARCHITECTURE.md](ARCHITECTURE.md), section 4.9) : la mesure
+  d'un aérodrome voisin sous « Maintenant » ;
 - [RainViewer](https://www.rainviewer.com/) : radar ;
 - [EUMETSAT](https://view.eumetsat.int/) (EUMETView) : éclairs observés par
   l'imageur d'éclairs du satellite MTG ;

@@ -15,6 +15,7 @@ on:
     paths:
       - '.github/workflows/sources.yml'
       - 'tests/contract/**'
+      - 'scripts/observations-relay.mjs'
       - 'vitest.contract.config.ts'
       - 'scripts/contract-report.sh'
       - 'scripts/contract-verdict.sh'

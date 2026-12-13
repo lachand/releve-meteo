@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { server } from '../../../tests/msw';
 import { deleteDbForTests } from '../../data/cache/db';
 import { resetMemoryDatasetStore } from '../../data/cache/datasetStore';
+import { readDiagnostics } from '../../data/cache/diagnostics';
 import { resetMemoryForecastStore } from '../../data/cache/forecastStore';
 import { resetMemoryGeocodingStore } from '../../data/cache/geocodingStore';
 import { clearModelChoices } from '../../data/cache/modelChoice';
@@ -36,7 +37,10 @@ import meteostatDataUrl from '../../../tests/fixtures/live/meteostat-07480-2026.
 import nowcastRaw from '../../../tests/fixtures/live/nowcast-lyon.json?raw';
 import previousRunsRaw from '../../../tests/fixtures/live/previous-runs-bron.json?raw';
 import vigilanceRaw from '../../../tests/fixtures/live/vigilance-rhone.json?raw';
+import relayFrance from '../../../tests/fixtures/live/relay-france.json';
+import { shiftedRelay } from '../../../tests/fixtures/relay';
 import { stationPointPayload } from '../../../tests/fixtures/stationPoint';
+import { OBSERVATIONS_URL } from '../../data/clients/observations';
 import { App } from './App';
 
 /*
@@ -61,7 +65,9 @@ function meteostatBytes(): ArrayBuffer {
 const VIGILANCE_URL =
   'https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/weatherref-france-vigilance-meteo-departement/records';
 
-function liveHandlers(options: { failForecast?: boolean; failVerification?: boolean } = {}) {
+function liveHandlers(
+  options: { failForecast?: boolean; failVerification?: boolean; relay?: object } = {},
+) {
   return [
     http.get('https://geocoding-api.open-meteo.com/v1/search', () =>
       HttpResponse.json(live(geocodingRaw)),
@@ -105,6 +111,13 @@ function liveHandlers(options: { failForecast?: boolean; failVerification?: bool
       }),
     ),
     http.get(VIGILANCE_URL, () => HttpResponse.json(live(vigilanceRaw))),
+    // Par defaut le relais des observations n'est pas publie (l'etat des lieux avant la premiere
+    // publication) ; les tests de l'aerodrome lui donnent un fichier.
+    http.get(OBSERVATIONS_URL, () =>
+      options.relay === undefined
+        ? new HttpResponse(null, { status: 404 })
+        : HttpResponse.json(options.relay),
+    ),
     http.get('*/data/departements-fr.json', () => HttpResponse.json(departments)),
     http.get('*/data/stations-fr.json', () =>
       HttpResponse.json([
@@ -1098,5 +1111,50 @@ describe('App', { timeout: 30000 }, () => {
     expect(await screen.findByRole('alert', {}, { timeout: 12000 })).toHaveTextContent(
       'Vérification indisponible',
     );
+  }, 20000);
+
+  it("dit la mesure de l'aerodrome voisin sous Maintenant, avec sa provenance et son age", async () => {
+    server.use(...liveHandlers({ relay: shiftedRelay(relayFrance, FIXTURE_NOW, 20) }));
+    await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+
+    const line = await screen.findByText(/Mesuré à l’aérodrome de/, {}, { timeout: 12000 });
+    expect(line).toHaveAttribute('data-provenance', 'observed');
+    // Le bulletin est de 13 h 07 UTC, soit 15 h 07 a Paris en septembre ; Lyon/St-Exupery est le plus
+    // proche aerodrome du fichier, a 18,1 km et 61 m plus haut que le lieu (173 m).
+    expect(line).toHaveTextContent(/Lyon\/St-Exupéry/);
+    expect(line).toHaveTextContent(/\(LFLL\) à 15h07 : 4\s°C \(il y a 20 min\)/);
+    expect(screen.getByText(/18,1 km du lieu, 61 m plus haut/)).toBeInTheDocument();
+    // Les deux mesures cohabitent : l'aerodrome ne remplace pas la station de controle.
+    await waitFor(
+      () => expect(document.body).toHaveTextContent('Mesuré à Lyon / Bron à 12h : 26 °C'),
+      { timeout: 12000 },
+    );
+  }, 20000);
+
+  it("se tait tant que le relais n'est pas publie, et le dit au journal des sources", async () => {
+    server.use(...liveHandlers());
+    await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await waitFor(
+      () => expect(document.body).toHaveTextContent('Mesuré à Lyon / Bron à 12h : 26 °C'),
+      { timeout: 12000 },
+    );
+
+    expect(screen.queryByText(/Mesuré à l’aérodrome de/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Le dernier bulletin de/)).not.toBeInTheDocument();
+    expect(readDiagnostics().observations.lastFailure).toMatchObject({ kind: 'malformed' });
+  }, 20000);
+
+  it("dit qu'un bulletin trop ancien ne decrit plus le temps, sans montrer sa temperature", async () => {
+    server.use(...liveHandlers({ relay: shiftedRelay(relayFrance, FIXTURE_NOW, 4 * 60) }));
+    await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+
+    const sentence = await screen.findByText(/Le dernier bulletin de/, {}, { timeout: 12000 });
+    expect(sentence).toHaveTextContent(
+      'Le dernier bulletin de Lyon/St-Exupéry (LFLL) date de 4 h : trop ancien pour dire le temps de maintenant.',
+    );
+    expect(screen.queryByText(/Mesuré à l’aérodrome de/)).not.toBeInTheDocument();
   }, 20000);
 });

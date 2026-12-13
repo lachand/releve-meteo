@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
+import { shiftedRelay } from '../fixtures/relay';
+import type { RelayFile } from '../fixtures/relay';
 import { stationPointPayload } from '../fixtures/stationPoint';
 import { stubTileRequests } from './tileStub';
 
@@ -39,6 +41,12 @@ export interface StubOptions {
   readonly failForecast?: boolean;
   /** Fait echouer la verification (exercice du repli). */
   readonly failVerification?: boolean;
+  /**
+   * Publie le fichier du relais des observations, dont le bulletin le plus recent a cet age a
+   * l'instant fige. Sans cette option le relais n'est pas publie (404, l'etat avant la premiere
+   * publication) : la page reste celle des captures visuelles.
+   */
+  readonly relay?: { readonly ageMinutes: number };
 }
 
 export async function stubApis(page: Page, options: StubOptions = {}): Promise<void> {
@@ -97,6 +105,24 @@ export async function stubApis(page: Page, options: StubOptions = {}): Promise<v
   );
   await page.route('https://public.opendatasoft.com/**', (route) =>
     route.fulfill(json(fixture('vigilance-rhone.json'))),
+  );
+  // Relais des observations : raw.githubusercontent.com repond avec l'en-tete CORS, 404 compris.
+  await page.route('https://raw.githubusercontent.com/**', (route) =>
+    options.relay === undefined
+      ? route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } })
+      : route.fulfill(
+          json(
+            Buffer.from(
+              JSON.stringify(
+                shiftedRelay(
+                  JSON.parse(fixture('relay-france.json').toString('utf8')) as RelayFile,
+                  FIXTURE_NOW,
+                  options.relay.ageMinutes,
+                ),
+              ),
+            ),
+          ),
+        ),
   );
 }
 

@@ -205,7 +205,7 @@ Le cache des prévisions vit dans IndexedDB, géré par `data/cache/`, pas dans 
 - L'UI a besoin de savoir si une donnée vient du cache et si elle est périmée, pour afficher l'horodatage. Un cache dans le SW rend cette information invisible depuis la page.
 - La déduplication de requêtes concurrentes est déjà faite par `data/queue.ts`.
 
-Hôtes laissés passer (`API_HOSTS` dans `sw.ts`) : les API Open-Meteo, `data.meteostat.net` (relevés de stations) et `public.opendatasoft.com` (vigilance Météo-France republiée). Tout nouvel hôte de données s'y ajoute.
+Hôtes laissés passer (`API_HOSTS` dans `sw.ts`) : les API Open-Meteo, `data.meteostat.net` (relevés de stations), `public.opendatasoft.com` (vigilance Météo-France republiée) et `raw.githubusercontent.com` (le fichier du relais des observations d'aérodromes, renouvelé toutes les demi-heures : un cache du service worker le servirait périmé ; voir ARCHITECTURE.md, §4.9). Tout nouvel hôte de données s'y ajoute.
 
 Conséquence à assumer : hors ligne, ce n'est pas le SW qui sert la prévision, c'est le repository depuis IndexedDB. Le SW ne garantit que le chargement de l'application elle-même. Cette séparation doit rester nette, et l'agent ne doit pas « améliorer » le SW en y ajoutant un cache d'API.
 

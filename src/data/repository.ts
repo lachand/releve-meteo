@@ -4,6 +4,7 @@ import { fetchClimate } from './clients/climate';
 import type { ClimateDaily } from '../domain/normals';
 import { recordDiagnostic } from './cache/diagnostics';
 import type { DiagnosticSource } from './cache/diagnostics';
+import type { AerodromeReport } from '../domain/aerodromes';
 import { CACHE_TTL_MS } from '../domain/constants';
 import { departmentAt } from '../domain/departments';
 import type { Department } from '../domain/departments';
@@ -25,6 +26,7 @@ import type { AirQualitySeries } from './clients/airQuality';
 import { fetchEnsemble } from './clients/ensemble';
 import { fetchForecastGrid } from './clients/forecastGrid';
 import { fetchLightningFrames } from './clients/lightning';
+import { fetchObservations } from './clients/observations';
 import type { LightningFrames } from './clients/lightning';
 import { fetchPlaces } from './clients/geocoding';
 import { request } from './clients/http';
@@ -526,6 +528,21 @@ export function loadDepartments(): Promise<readonly Department[]> {
 /** Reinitialise les contours memorises. Utilise par les tests. */
 export function resetDepartmentsForTests(): void {
   departmentsPromise = null;
+}
+
+/**
+ * Bulletins METAR des aerodromes francais, un seul jeu national : le fichier du relais est le meme pour
+ * tous les lieux, et le choix de l'aerodrome se fait sur l'appareil (domain/aerodromes.ts).
+ */
+export function getAerodromeReports(): Promise<
+  HttpResult<DatasetResult<readonly AerodromeReport[]>>
+> {
+  return throughCache({
+    kind: 'observations',
+    placeId: 'france',
+    ttlMs: CACHE_TTL_MS.observations,
+    fetcher: fetchObservations,
+  });
 }
 
 /** Vigilance Meteo-France du departement du lieu. */

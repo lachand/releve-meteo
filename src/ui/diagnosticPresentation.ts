@@ -16,6 +16,7 @@ export const DIAGNOSTIC_LABELS: Readonly<Record<DiagnosticSource, string>> = {
   marine: 'Mer et houle (Open-Meteo Marine)',
   lightning: 'Foudre observée (EUMETSAT, satellite MTG)',
   previousDay: 'Prévisions de la veille (Open-Meteo Previous Runs)',
+  observations: 'Observations d’aérodromes (METAR, NOAA, via le relais du dépôt)',
 };
 
 type Failure = NonNullable<SourceDiagnostic['lastFailure']>;
