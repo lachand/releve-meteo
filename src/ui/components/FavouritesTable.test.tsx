@@ -24,6 +24,7 @@ function ready(
   digest: FavouriteSnapshot & { status: 'ready' } extends { digest: infer D } ? D : never,
   model: 'arome' | 'ecmwf' = 'arome',
   alias: string | null = null,
+  weatherCode: number | null = 1,
 ): FavouriteSnapshot {
   return {
     place: place(name, alias),
@@ -33,7 +34,7 @@ function ready(
     manual: false,
     digest,
     point: {
-      ...hourlyPoint('2026-09-28T16:00', { temperature }),
+      ...hourlyPoint('2026-09-28T16:00', { temperature, weatherCode }),
       model,
       filledFrom: {},
     },
@@ -43,7 +44,14 @@ function ready(
 const SNAPSHOTS: readonly FavouriteSnapshot[] = [
   ready('Lyon', 21.4, { tempMin: 12, tempMax: 22, rainMm: 4.2, gustMax: 48 }),
   ready('Brest', 15.6, { tempMin: 11, tempMax: 16, rainMm: 0, gustMax: 71 }, 'ecmwf', 'Chez nous'),
-  ready('Nice', null, { tempMin: null, tempMax: null, rainMm: null, gustMax: null }),
+  ready(
+    'Nice',
+    null,
+    { tempMin: null, tempMax: null, rainMm: null, gustMax: null },
+    'arome',
+    null,
+    null,
+  ),
   { place: place('Pau'), status: 'loading' },
   { place: place('Metz'), status: 'error' },
 ];
@@ -52,7 +60,7 @@ function rowNames(): string[] {
   return screen
     .getAllByRole('row')
     .slice(1)
-    .map((row) => within(row).getAllByRole('cell')[0]?.textContent ?? '');
+    .map((row) => within(row).getAllByRole('button')[0]?.textContent ?? '');
 }
 
 describe('FavouritesTable', () => {
@@ -67,8 +75,11 @@ describe('FavouritesTable', () => {
     );
     const lyon = screen.getByRole('button', { name: /Lyon/ }).closest('tr') as HTMLElement;
     const cells = within(lyon).getAllByRole('cell');
-    expect(cells.map((c) => c.textContent)).toEqual([
-      'Lyon',
+    // Le nom, puis cinq colonnes : le temps se lit sous le nom, il n'a pas de colonne.
+    expect(cells).toHaveLength(6);
+    expect(cells[0]).toHaveTextContent('Lyon');
+    expect(within(cells[0] as HTMLElement).getByText('Peu nuageux')).toBeInTheDocument();
+    expect(cells.slice(1).map((c) => c.textContent)).toEqual([
       '21',
       '12 à 22',
       '4,2',
@@ -79,8 +90,9 @@ describe('FavouritesTable', () => {
     expect(
       within(brest)
         .getAllByRole('cell')
+        .slice(1)
         .map((c) => c.textContent),
-    ).toEqual(['Chez nous', '16', '11 à 16', '0', '71', 'ECMWF IFS']);
+    ).toEqual(['16', '11 à 16', '0', '71', 'ECMWF IFS']);
   });
 
   it('ecrit un tiret plutot qu un zero pour une grandeur absente, et dit les lieux sans prevision', () => {
@@ -96,8 +108,11 @@ describe('FavouritesTable', () => {
     expect(
       within(nice)
         .getAllByRole('cell')
+        .slice(1)
         .map((c) => c.textContent),
-    ).toEqual(['Nice', '–', '–', '–', '–', 'AROME']);
+    ).toEqual(['–', '–', '–', '–', 'AROME']);
+    // Le temps que le modele ne donne pas est un tiret aussi, sous le nom.
+    expect(within(nice).getAllByRole('cell')[0]).toHaveTextContent('Nice–');
     expect(screen.getByText('Pau').closest('tr')).toHaveTextContent('chargement');
     expect(screen.getByText('Metz').closest('tr')).toHaveTextContent('indisponible');
   });
@@ -150,5 +165,171 @@ describe('FavouritesTable', () => {
       'aria-current',
       'true',
     );
+  });
+
+  it('dit le temps du moment par son etiquette WMO, un tiret quand le modele n en donne pas', () => {
+    render(
+      <FavouritesTable
+        snapshots={[
+          ready(
+            'Pluvieux',
+            12,
+            { tempMin: 9, tempMax: 13, rainMm: 6, gustMax: 40 },
+            'arome',
+            null,
+            63,
+          ),
+          ready(
+            'Inconnu',
+            12,
+            { tempMin: 9, tempMax: 13, rainMm: 0, gustMax: 40 },
+            'arome',
+            null,
+            1234,
+          ),
+        ]}
+        activePlaceId={null}
+        windUnit="kmh"
+        onOpen={vi.fn()}
+      />,
+    );
+    // Pas de colonne pour le temps : un mot sous le nom, qui laisse six colonnes sur un telephone.
+    expect(screen.queryByRole('columnheader', { name: 'Temps' })).not.toBeInTheDocument();
+    const weather = (name: string) =>
+      (screen.getByText(name).closest('tr') as HTMLElement).querySelector('td [data-provenance]');
+    expect(weather('Pluvieux')?.textContent).toBe('Pluie');
+    // Un code que la table WMO ne connait pas n'est pas devine.
+    expect(weather('Inconnu')?.textContent).toBe('–');
+  });
+
+  it('marque chaque valeur de prevision, et rien sur une ligne qui n a pas de valeur', () => {
+    render(
+      <FavouritesTable
+        snapshots={SNAPSHOTS}
+        activePlaceId={null}
+        windUnit="kmh"
+        onOpen={vi.fn()}
+      />,
+    );
+    const lyon = screen.getByRole('button', { name: /Lyon/ }).closest('tr') as HTMLElement;
+    const cells = within(lyon).getAllByRole('cell');
+    // Actuel, sur 24 h, pluie, rafales : quatre valeurs prevues ; le nom et le modele n'en sont pas.
+    expect(cells.map((cell) => cell.getAttribute('data-provenance'))).toEqual([
+      null,
+      'forecast',
+      'forecast',
+      'forecast',
+      'forecast',
+      null,
+    ]);
+    // Le mot du temps, sous le nom, est une prevision lui aussi : cinq marques par ligne.
+    expect(lyon.querySelectorAll('[data-provenance="forecast"]')).toHaveLength(5);
+    const pau = screen.getByText('Pau').closest('tr') as HTMLElement;
+    expect(pau.querySelector('[data-provenance]')).toBeNull();
+  });
+
+  it('nomme le modele de chaque ligne : deux lieux peuvent ne pas suivre le meme', () => {
+    render(
+      <FavouritesTable
+        snapshots={SNAPSHOTS}
+        activePlaceId={null}
+        windUnit="kmh"
+        onOpen={vi.fn()}
+      />,
+    );
+    const models = screen
+      .getAllByRole('row')
+      .slice(1, 4)
+      .map((row) => within(row).getAllByRole('cell').at(-1)?.textContent);
+    expect(models).toEqual(['AROME', 'ECMWF IFS', 'AROME']);
+    expect(screen.getByRole('table')).toHaveAccessibleName(
+      /Comparaison de mes lieux .* modèle retenu pour chacun/,
+    );
+  });
+
+  it('ne classe rien et ne juge rien : l ordre est celui des favoris tant qu on ne trie pas', () => {
+    const { container } = render(
+      <FavouritesTable
+        snapshots={SNAPSHOTS}
+        activePlaceId={null}
+        windUnit="kmh"
+        onOpen={vi.fn()}
+      />,
+    );
+    expect(rowNames()).toEqual(['Lyon', 'Chez nous', 'Nice', 'Pau', 'Metz']);
+    expect(container.querySelector('[aria-sort]')).toBeNull();
+    expect(container.textContent).not.toMatch(/meilleur|idéal|classement|recommand|conseill/i);
+  });
+
+  it('dit d un lieu ouvert qui n est pas un favori qu il est hors favoris, et seulement de lui', () => {
+    render(
+      <FavouritesTable
+        snapshots={SNAPSHOTS}
+        activePlaceId="Brest"
+        guestPlaceId="Brest"
+        windUnit="kmh"
+        onOpen={vi.fn()}
+      />,
+    );
+    const brest = screen.getByRole('button', { name: /Chez nous/ }).closest('tr') as HTMLElement;
+    expect(within(brest).getAllByRole('cell')[0]).toHaveTextContent('Chez nous hors favoris');
+    expect(screen.getAllByText('hors favoris')).toHaveLength(1);
+  });
+
+  describe('lieux indisponibles', () => {
+    it('propose de reessayer, rend le focus au tableau, et ne dit rien sans echec', async () => {
+      const onRetry = vi.fn();
+      const user = userEvent.setup();
+      const { rerender } = render(
+        <FavouritesTable
+          snapshots={SNAPSHOTS}
+          activePlaceId={null}
+          windUnit="kmh"
+          onOpen={vi.fn()}
+          onRetry={onRetry}
+        />,
+      );
+      await user.click(screen.getByRole('button', { name: 'Réessayer les lieux indisponibles' }));
+      expect(onRetry).toHaveBeenCalledOnce();
+      expect(screen.getByRole('region', { name: 'Comparaison de mes lieux' })).toHaveFocus();
+
+      rerender(
+        <FavouritesTable
+          snapshots={SNAPSHOTS.filter((snapshot) => snapshot.status !== 'error')}
+          activePlaceId={null}
+          windUnit="kmh"
+          onOpen={vi.fn()}
+          onRetry={onRetry}
+        />,
+      );
+      expect(screen.queryByRole('button', { name: /Réessayer/ })).not.toBeInTheDocument();
+    });
+
+    it('n affiche pas de bouton sans fonction de reprise', () => {
+      render(
+        <FavouritesTable
+          snapshots={SNAPSHOTS}
+          activePlaceId={null}
+          windUnit="kmh"
+          onOpen={vi.fn()}
+        />,
+      );
+      expect(screen.queryByRole('button', { name: /Réessayer/ })).not.toBeInTheDocument();
+    });
+
+    it('dit la cause en mots dans chaque ligne : chargement, ou indisponible', () => {
+      render(
+        <FavouritesTable
+          snapshots={SNAPSHOTS}
+          activePlaceId={null}
+          windUnit="kmh"
+          onOpen={vi.fn()}
+        />,
+      );
+      expect(screen.getByText('Pau').closest('tr')).toHaveTextContent(
+        'prévision en cours de chargement',
+      );
+      expect(screen.getByText('Metz').closest('tr')).toHaveTextContent('prévision indisponible');
+    });
   });
 });

@@ -58,6 +58,12 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   carte) ouvre le relevé de ce point, arrondi à 1 km environ et nommé par ses
   coordonnées. Hors de la France métropolitaine, la carte dit qu'il n'y a pas
   de prévision.
+- **Comparer mes lieux.** Dans l'onglet Cartes, un tableau met côte à côte les
+  favoris et le lieu ouvert (marqué « hors favoris » quand il n'en est pas un) :
+  temps, valeur du moment, extrêmes, pluie et rafales sur 24 h, et **le modèle de
+  chaque ligne**, nommé : deux lieux peuvent suivre deux modèles différents.
+  Aucun classement ; les colonnes se trient au clic. Au plus quatre prévisions se
+  chargent à la fois ; un lieu en échec se redemande seul, sans toucher aux autres.
 - **Retrouver les lieux ouverts ces derniers temps.** Quand la recherche a le
   focus et qu'on n'a rien tapé, elle propose les cinq derniers lieux ouverts
   (sans les favoris, déjà dans la barre, ni le lieu ouvert) ; un bouton efface

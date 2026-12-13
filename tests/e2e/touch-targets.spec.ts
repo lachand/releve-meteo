@@ -1,6 +1,6 @@
 import type { Locator } from '@playwright/test';
-import { stubApis } from './apiStub';
-import { expect, openLyon, tabByLabel, test } from './fixtures';
+import { LYON_URL, stubApis } from './apiStub';
+import { expect, openLyon, seedFavourites, tabByLabel, test } from './fixtures';
 
 // Cibles tactiles : chaque bouton, onglet et sommaire visible de l'accueil
 // mesure au moins 44 px dans les deux sens (DESIGN.md, accessibilite). Les
@@ -153,4 +153,45 @@ test('a 380 px, le feuillet Désaccord de l’onglet Modèles a une cible d’au
 
   const tooSmall = await tooSmallIn(section);
   expect(tooSmall, `cibles trop petites : ${tooSmall.join(' ; ')}`).toEqual([]);
+});
+
+test('a 380 px, le tableau « Comparer mes lieux » a des cibles d’au moins 44 px et tient dans la page', async ({
+  page,
+}) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 0) > 500,
+    'Cibles tactiles : verifiees sur le profil mobile seulement',
+  );
+  await stubApis(page, { failVerification: true });
+  const broken = { name: 'Vénissieux', latitude: 45.6976, longitude: 4.8869 };
+  await seedFavourites(page, [
+    { name: 'Villeurbanne', latitude: 45.7719, longitude: 4.8902 },
+    broken,
+  ]);
+  // Un lieu indisponible : le bouton pour le redemander est mesure avec le reste.
+  await page.route('https://api.open-meteo.com/v1/forecast**', async (route) => {
+    const latitude = new URL(route.request().url()).searchParams.get('latitude');
+    if (latitude === String(broken.latitude)) {
+      await route.fulfill({ status: 429, headers: { 'access-control-allow-origin': '*' } });
+      return;
+    }
+    await route.fallback();
+  });
+  await page.goto(`${LYON_URL}&vue=carte`);
+  const retry = page.getByRole('button', { name: 'Réessayer les lieux indisponibles' });
+  await expect(retry).toBeVisible({ timeout: 20000 });
+  const section = page
+    .getByRole('heading', { name: 'Comparer mes lieux, 24 heures' })
+    .locator('xpath=ancestor::section');
+  // Garde du garde-fou : les en-tetes triables (cinq), les noms des lieux (trois) et le bouton sont mesures.
+  await expect(section.getByRole('columnheader').getByRole('button')).toHaveCount(5);
+  await expect(section.getByRole('row').getByRole('button')).toHaveCount(5 + 3);
+
+  const tooSmall = await tooSmallIn(section);
+  expect(tooSmall, `cibles trop petites : ${tooSmall.join(' ; ')}`).toEqual([]);
+  // Six colonnes a 380 px : le tableau defile dans sa region, pas la page entiere.
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
 });

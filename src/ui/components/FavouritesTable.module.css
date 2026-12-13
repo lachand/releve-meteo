@@ -38,6 +38,7 @@
 }
 
 .sort {
+  min-width: 44px;
   min-height: 44px;
   padding: 0;
   border: none;
@@ -70,6 +71,7 @@
 }
 
 .open {
+  min-width: 44px;
   min-height: 44px;
   padding: 0;
   border: none;
@@ -90,6 +92,37 @@
 
 .model {
   color: var(--encre-faible);
+}
+
+/* Le temps du moment est un mot, sous le nom du lieu : il peut passer a la ligne. */
+.weather {
+  display: block;
+  font-family: var(--font-corps);
+  font-size: var(--pas-xs);
+  color: var(--encre-faible);
+  white-space: normal;
+}
+
+.guest {
+  color: var(--encre-faible);
+  font-size: var(--pas-xs);
+  white-space: nowrap;
+}
+
+.retryRow {
+  margin: var(--esp-3) 0 0;
+}
+
+.retry {
+  min-height: 44px;
+  padding: 0 var(--esp-4);
+  border: var(--filet-encre);
+  border-radius: var(--rayon);
+  background: var(--papier-haut);
+  color: var(--encre);
+  font: inherit;
+  font-size: var(--pas-s);
+  cursor: pointer;
 }
 
 .muted {

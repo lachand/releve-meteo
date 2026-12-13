@@ -502,6 +502,7 @@ describe('App', { timeout: 30000 }, () => {
   it('compare deux favoris dans un tableau : valeur, extremes, pluie, rafales et modele', async () => {
     // Sans mesure locale, le choix tient a la maille seule : AROME, a coup sur.
     server.use(...liveHandlers({ failVerification: true }));
+    // Lyon est le lieu ouvert (meme identifiant que la geolocalisation) : deux favoris, deux lignes.
     const favourite = (name: string, latitude: number, longitude: number) => ({
       id: `${latitude.toFixed(4)}:${longitude.toFixed(4)}`,
       name,
@@ -515,7 +516,10 @@ describe('App', { timeout: 30000 }, () => {
       'meteo-fr:prefs',
       JSON.stringify({
         version: 1,
-        favourites: [favourite('Lyon', 45.7578, 4.832), favourite('Villeurbanne', 45.7719, 4.8902)],
+        favourites: [
+          favourite('Lyon', 45.74846, 4.84671),
+          favourite('Villeurbanne', 45.7719, 4.8902),
+        ],
         units: { temperature: 'C', wind: 'kmh' },
         theme: 'auto',
         solar: { peakKwp: null },
@@ -528,7 +532,7 @@ describe('App', { timeout: 30000 }, () => {
     await user.click(screen.getByRole('tab', { name: 'Cartes' }));
     const table = await screen.findByRole(
       'table',
-      { name: /Comparaison des lieux favoris/ },
+      { name: /Comparaison de mes lieux/ },
       { timeout: 8000 },
     );
     const rows = within(table).getAllByRole('row').slice(1);
@@ -536,6 +540,58 @@ describe('App', { timeout: 30000 }, () => {
     // Les deux lieux recoivent la meme prevision enregistree : modele nomme, valeurs chiffrees.
     await within(table).findAllByText('AROME', {}, { timeout: 8000 });
     expect(within(rows[0] as HTMLElement).getAllByRole('cell')[1]?.textContent).toMatch(/^\d+$/);
+  });
+
+  it('ajoute a la comparaison le lieu ouvert quand il n est pas un favori, et le dit', async () => {
+    server.use(...liveHandlers({ failVerification: true }));
+    // Un seul favori (Villeurbanne) ; Lyon, ouvert, n'en est pas un : la comparaison le compte quand meme.
+    localStorage.setItem(
+      'meteo-fr:prefs',
+      JSON.stringify({
+        version: 1,
+        favourites: [
+          {
+            id: '45.7719:4.8902',
+            name: 'Villeurbanne',
+            latitude: 45.7719,
+            longitude: 4.8902,
+            elevation: 170,
+            admin: null,
+            alias: null,
+          },
+        ],
+        units: { temperature: 'C', wind: 'kmh' },
+        theme: 'auto',
+        solar: { peakKwp: null },
+        apiKeys: { vigilance: null, infoclimat: null },
+        alerts: [],
+      }),
+    );
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await user.click(screen.getByRole('tab', { name: 'Cartes' }));
+    const table = await screen.findByRole(
+      'table',
+      { name: /Comparaison de mes lieux/ },
+      { timeout: 8000 },
+    );
+
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(2);
+    // Le lieu ouvert vient en premier, marque hors favoris ; le favori suit, sans marque.
+    expect(within(rows[0] as HTMLElement).getByRole('button', { name: 'Lyon' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    expect(rows[0]).toHaveTextContent(/hors favoris/);
+    expect(rows[1]).toHaveTextContent(/Villeurbanne/);
+    expect(rows[1]).not.toHaveTextContent(/hors favoris/);
+    // Sa ligne est celle de la cascade de la page : un modele nomme, des valeurs chiffrees.
+    expect(await within(rows[0] as HTMLElement).findByText('AROME')).toBeInTheDocument();
+    expect(within(rows[0] as HTMLElement).getAllByRole('cell')[1]?.textContent).toMatch(/^\d+$/);
+    // La carte "Mes lieux, en ce moment" ne compte que les favoris.
+    const marks = within(screen.getByRole('list', { name: 'Mes lieux, valeurs du moment' }));
+    expect(marks.getAllByRole('listitem')).toHaveLength(1);
   });
 
   it('signale une alerte personnelle franchie par la prevision', async () => {
@@ -1026,7 +1082,7 @@ describe('App', { timeout: 30000 }, () => {
     // maille d'AROME) lue au point de la station (25,9 °C,
     // tests/fixtures/stationPoint.ts), pas celle du lieu.
     expect(line).toHaveTextContent(
-      'ICON-D2 donnait 25,9 °C au même endroit à la même heure (écart −0,1 °C).',
+      'ICON-D2 donnait 25,9 °C au même endroit à la même heure (écart \u22120,1 °C).',
     );
     expect(
       screen.getByRole('button', { name: 'Tous les modèles face à la mesure' }),

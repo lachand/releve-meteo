@@ -53,18 +53,14 @@ describe('PlaceComparison', () => {
         activePlaceId="Lyon"
       />,
     );
-    expect(
-      screen.getByText(/dès que la prévision de deux favoris est chargée/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/dès que la prévision de deux lieux est chargée/)).toBeInTheDocument();
     rerender(
       <PlaceComparison
         snapshots={[LYON, { place: place('Pau'), status: 'error' }, { ...NICE, hours: [] }]}
         activePlaceId="Lyon"
       />,
     );
-    expect(
-      screen.getByText(/dès que la prévision de deux favoris est chargée/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/dès que la prévision de deux lieux est chargée/)).toBeInTheDocument();
   });
 
   it('compare le lieu ouvert au suivant, et nomme le modele de chacun, sans le cacher', () => {

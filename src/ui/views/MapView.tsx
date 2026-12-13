@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { getForecastGrid, getSpreadGrid } from '../../data/repository';
 import type { ModelId } from '../../domain/types';
 import { DisagreementMap } from '../components/DisagreementMap';
@@ -9,7 +9,7 @@ import { ForecastMap } from '../components/ForecastMap';
 import { PlaceComparison } from '../components/PlaceComparison';
 import { RadarMap } from '../components/RadarMap';
 import { useDataset } from '../hooks/useDataset';
-import { useFavouriteSnapshots } from '../hooks/useFavouriteSnapshots';
+import { snapshotFromView, useFavouriteSnapshots } from '../hooks/useFavouriteSnapshots';
 import { MODEL_LABELS } from '../modelPresentation';
 import { Section } from './Section';
 import styles from './Views.module.css';
@@ -29,7 +29,26 @@ export function MapView({ vm }: { readonly vm: ForecastViewModel }) {
     getSpreadGrid(vm.place),
   );
 
-  const favourites = useFavouriteSnapshots(vm.favourites);
+  const { snapshots: favourites, retry } = useFavouriteSnapshots(vm.favourites);
+
+  // Le lieu ouvert se compare avec les favoris, meme s'il n'en est pas un : sa ligne vient de la
+  // cascade de la page (pas d'autre requete, et le meme modele que partout ailleurs).
+  const openIsFavourite = vm.favourites.some((place) => place.id === vm.place.id);
+  const compared = useMemo(
+    () =>
+      openIsFavourite
+        ? favourites
+        : [
+            snapshotFromView({
+              place: vm.place,
+              view: vm.cascade,
+              preferred: vm.preferred,
+              now: vm.now,
+            }),
+            ...favourites,
+          ],
+    [openIsFavourite, favourites, vm.place, vm.cascade, vm.preferred, vm.now],
+  );
 
   return (
     <div className={styles.stack}>
@@ -85,19 +104,27 @@ export function MapView({ vm }: { readonly vm: ForecastViewModel }) {
           <FavouritesMap snapshots={favourites} activePlaceId={vm.place.id} onOpen={vm.openPlace} />
         </Section>
       )}
-      {favourites.length > 1 && (
-        <Section eyebrow="Favoris" title="Comparer mes lieux, 24 heures">
+      {compared.length > 1 && (
+        <Section eyebrow="Mes lieux" title="Comparer mes lieux, 24 heures">
+          <p className={styles.lede}>
+            Vos favoris et le lieu ouvert, s’il n’en est pas un. Chaque ligne est la prévision du
+            modèle que la page de ce lieu retiendrait, nommé dans la dernière colonne : deux lieux
+            peuvent suivre deux modèles différents, et une partie de leur écart peut venir de là.
+            Relevé ne classe pas vos lieux ; les colonnes se trient d’un clic, à votre guise.
+          </p>
           <FavouritesTable
-            snapshots={favourites}
+            snapshots={compared}
             activePlaceId={vm.place.id}
+            guestPlaceId={openIsFavourite ? null : vm.place.id}
             windUnit={vm.windUnit}
             onOpen={vm.openPlace}
+            onRetry={retry}
           />
         </Section>
       )}
-      {favourites.length > 1 && (
-        <Section eyebrow="Favoris" title="Comparer deux lieux, 48 heures">
-          <PlaceComparison snapshots={favourites} activePlaceId={vm.place.id} />
+      {compared.length > 1 && (
+        <Section eyebrow="Mes lieux" title="Comparer deux lieux, 48 heures">
+          <PlaceComparison snapshots={compared} activePlaceId={vm.place.id} />
         </Section>
       )}
     </div>

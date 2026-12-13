@@ -516,6 +516,41 @@ Dans « Me signaler, pour ce lieu » (onglet Aujourd'hui). Deux gestes de plus p
 - **Une pause finie reprend d'elle-même** à l'instant dit (la pause d'une règle est « jusqu'à », pas « tant qu'on ne l'a pas levée »). Le champ reste dans le stockage jusqu'à la prochaine pause ou la reprise, et ne fait plus rien.
 - **Une seule décision** : la page à l'ouverture, la veille en arrière-plan et les notifications d'Android jugent la plage et la pause par `domain/alertSchedule.ts`. Aucune des trois ne refait le calcul.
 
+### 6.10 Cartes : comparer mes lieux (J4)
+
+Onglet Cartes, sous « Mes lieux, en ce moment ». Le tableau compare les favoris et le lieu ouvert, s'il n'en est pas un.
+
+```
+┌────────────────────────────────────────────────────────────────────────────┐
+│ MES LIEUX · Comparer mes lieux, 24 heures                                  │
+│ Vos favoris et le lieu ouvert, s'il n'en est pas un. Chaque ligne est la   │
+│ prévision du modèle que la page de ce lieu retiendrait, nommé dans la      │
+│ dernière colonne : deux lieux peuvent suivre deux modèles différents, et   │
+│ une partie de leur écart peut venir de là. Relevé ne classe pas vos lieux. │
+│                                                                            │
+│ LIEU                ACTUEL   SUR 24 H    PLUIE  RAFALES  MODÈLE            │
+│                     °C       °C          mm     km/h                       │
+│ ────────────────────────────────────────────────────────────────────────── │
+│ Lyon hors favoris      19    11° à 22°   0,2      41     AROME             │
+│ Couvert                                                                    │
+│ Villeurbanne           19    11° à 21°   0,2      39     AROME             │
+│ Couvert                                                                    │
+│ Brest                  14    12° à 15°   3,1      62     ARPEGE            │
+│ Pluie faible                                                               │
+│ Metz         prévision indisponible                                        │
+│                                                                            │
+│ [ Réessayer les lieux indisponibles ]                                      │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Qui entre** : les favoris, dans leur ordre, et le lieu ouvert en tête quand il n'en est pas un (« hors favoris » à côté de son nom). Sa ligne vient de la cascade de la page, pas d'une requête de plus : même modèle, même valeur que partout ailleurs. La carte « Mes lieux, en ce moment » reste celle des favoris. La comparaison sur 48 h reçoit aussi le lieu ouvert.
+- **Chaque ligne nomme son modèle**, dans la dernière colonne : deux lieux peuvent suivre deux modèles, et la phrase d'introduction le dit. Rien n'est classé, aucun lieu n'est dit « meilleur » : l'ordre est celui des favoris tant que la personne ne trie pas, l'en-tête trié porte `aria-sort`, et une valeur absente est un tiret qui passe en dernier.
+- **Le mot du temps se lit sous le nom**, sans colonne propre : à 380 px six colonnes tiennent dans la région (avec des noms courts), une septième la ferait défiler. Un tiret quand la prévision n'en donne pas à cette heure.
+- **Provenance** : les quatre cellules chiffrées et le mot du temps portent `data-provenance="forecast"`. Le nom et le modèle n'en portent pas ; une ligne en chargement ou en échec n'en porte aucune.
+- **Réseau** : au plus quatre lieux chargent à la fois, les suivants attendent dans l'ordre, et leur ligne dit « prévision en cours de chargement ». Dix favoris ne font pas dix requêtes d'un coup.
+- **Un lieu en échec** dit « prévision indisponible » sur sa ligne, sans effacer les autres. « Réessayer les lieux indisponibles » (cible de 44 px, sous le tableau, seulement quand une ligne a échoué) ne redemande que ces lieux. Le bouton disparaît avec l'échec : au clic, le focus passe à la région du tableau avant la reprise, il ne tombe pas sur la page.
+- **Cibles** : les boutons de tri et les noms de lieux mesurent 44 px au moins dans les deux sens (ils en faisaient 24 à 39 de large). Le tableau défile dans sa région nommée quand un nom est trop long pour tenir ; la page, elle, ne défile jamais de côté.
+
 ## 7. Rédaction de l'interface
 
 - Nommer les choses par ce que l'utilisateur reconnaît. « Relevé du 17/08 à 14h », pas « cache hit, TTL expired ».
