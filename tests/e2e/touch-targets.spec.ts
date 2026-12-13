@@ -136,6 +136,31 @@ test('a 380 px, le bouton « au centre de la carte » des cartes a une cible d�
   expect(await button.boundingBox().then((box) => box?.height ?? 0)).toBeGreaterThanOrEqual(43.5);
 });
 
+test('a 380 px, le choix du produit et la boucle du satellite ont des cibles d’au moins 44 px', async ({
+  page,
+}) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 0) > 500,
+    'Cibles tactiles : verifiees sur le profil mobile seulement',
+  );
+  await stubApis(page);
+  await page.goto('/?lat=45.7578&lon=4.832&nom=Lyon&alt=170&dep=Rh%C3%B4ne&vue=carte');
+  const sheet = page
+    .getByRole('heading', { name: 'Nuages observés par satellite, deux dernières heures' })
+    .locator('xpath=ancestor::section');
+  // Garde du garde-fou : les deux produits, le bouton de lecture et le curseur sont bien mesurés.
+  await expect(
+    sheet.getByRole('group', { name: 'Produit satellite' }).getByRole('button'),
+  ).toHaveCount(2);
+  await expect(sheet.getByRole('slider', { name: 'Image du satellite' })).toBeVisible({
+    timeout: 20000,
+  });
+  await expect(sheet.getByRole('button', { name: /Pause|Lecture/ })).toBeVisible();
+
+  const tooSmall = await tooSmallIn(sheet);
+  expect(tooSmall, `cibles trop petites : ${tooSmall.join(' ; ')}`).toEqual([]);
+});
+
 test('a 380 px, le feuillet Désaccord de l’onglet Modèles a une cible d’au moins 44 px', async ({
   page,
 }) => {

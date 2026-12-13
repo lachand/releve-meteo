@@ -37,6 +37,10 @@ src/
 │   ├── stationCheck.ts    # dernier releve de station face a chaque modele
 │   ├── aerodromes.ts      # bulletin METAR de l'aerodrome voisin, son age
 │   ├── grid.ts            # grille de la carte de prevision
+│   ├── imageArea.ts       # images WMS : instants, Mercator, zone carree
+│   ├── lightning.ts       # eclairs observes : instants et zone des images
+│   ├── sun.ts             # hauteur du soleil (formule NOAA)
+│   ├── satellite.ts       # satellite observe : produits, zone, images a montrer
 │   ├── derived.ts
 │   └── time.ts
 ├── data/
@@ -50,6 +54,9 @@ src/
 │   │   ├── geocoding.ts
 │   │   ├── forecastGrid.ts    # carte de prevision : une requete multi-points
 │   │   ├── rainviewer.ts
+│   │   ├── eumetview.ts       # EUMETView (WMS d'EUMETSAT) : capacites et adresse des images
+│   │   ├── lightning.ts       # eclairs observes (imageur d'eclairs de MTG)
+│   │   ├── satellite.ts       # satellite observe : infrarouge, type de nuage
 │   │   └── http.ts
 │   ├── mappers/
 │   │   ├── openMeteoMapper.ts
@@ -541,6 +548,43 @@ export function aerodromeObservation(input: {
 - **Une valeur absente reste `null`**, jamais `0` ; un vent calme est un `0`, une mesure. L'âge n'est jamais négatif (horloge en retard) ; la liste reçue n'est jamais modifiée.
 - La couche `domain/` ne lit ni le fichier ni l'horloge : le client (`data/clients/observations.ts`) produit les `AerodromeReport`, `App.tsx` donne `now`.
 
+### 3.16 `sun.ts`, `imageArea.ts` et `satellite.ts`
+
+Le satellite observé (J6). Trois fichiers purs : le temps courant est un paramètre, aucune lecture du réseau.
+
+```ts
+// sun.ts
+export const SUN = { minimumForVisibleLight: 10 } as const;   // degres
+export function sunElevation(latitude: number, longitude: number, atMs: number): number;
+export function sunIsHighEnough(elevation: number, minimum?: number): boolean;
+
+// imageArea.ts : la geometrie commune des images WMS (eclairs, satellite)
+export interface ImageArea {
+  readonly south: number; readonly west: number; readonly north: number; readonly east: number;   // degres
+  readonly mercator: { minX: number; minY: number; maxX: number; maxY: number };                  // metres
+  readonly width: number; readonly height: number;                                                // pixels
+}
+export function frameTimes(latestMs: number, count: number, stepMinutes: number): readonly number[];
+export function squareImageArea(
+  center: { latitude: number; longitude: number }, halfExtentKm: number, width: number,
+): ImageArea;
+
+// satellite.ts
+export type SatelliteProductId = 'infrared' | 'cloudType';
+export interface SatelliteProduct { id: SatelliteProductId; layer: string; needsSunlight: boolean }
+export const SATELLITE_PRODUCTS: readonly SatelliteProduct[];
+export const SATELLITE: { frames: 13; stepMinutes: 10; halfExtentKm: 400; width: 640; gridDegrees: 0.5; format: 'image/jpeg' };
+export function satelliteArea(center: { latitude: number; longitude: number }): ImageArea;
+export function satellitePlan(input: {
+  product: SatelliteProduct; center: { latitude: number; longitude: number }; latest: number;
+}): { area: ImageArea; latest: number; times: readonly number[]; withheld: number; sunElevation: number | null };
+```
+
+- **`sunElevation`** : formule de la NOAA (déclinaison et équation du temps en série, sans réfraction), précise à 0,02 ° sur 2026-2030. Elle a été **validée contre la bibliothèque `ephem`**, hors dépôt (écart maximal 0,013 ° sur 4000 instants tirés au hasard), et ses huit cas de référence figent la comparaison dans `sun.test.ts` (tolérance 0,05 °).
+- **Pourquoi un seuil de soleil** : le « type de nuage » (Cloud Type RGB) est fait de lumière du jour ; de nuit le service renvoie une image entièrement noire. `satellitePlan` n'en demande que les images où le soleil est à `SUN.minimumForVisibleLight` (10 °) ou plus **au lieu**, et dit combien il en écarte (`withheld`) et la hauteur du soleil à la dernière image (`sunElevation`, `null` pour l'infrarouge, qui vaut de jour comme de nuit). Le seuil est un choix de prudence, pas une valeur de la source (BACKLOG.md, Écarts constatés du 2026-12-13).
+- **`satelliteArea`** : 800 km de côté, 640 pixels de large, **centre arrondi au demi-degré** : deux lieux voisins partagent les mêmes images, et le service ne reçoit pas la position exacte. Deux lieux de la même case peuvent donc avoir, au même instant, un soleil de part et d'autre du seuil (cas figé dans `satellite.test.ts`).
+- **`imageArea.ts`** est la géométrie qu'avaient les éclairs (`lightning.ts` en garde deux minces enveloppes) : instants des images à pas constant en remontant depuis la dernière, projection de Mercator et son inverse, zone carrée.
+
 ## 4. Couche données
 
 ### 4.1 Correspondance des identifiants de modèle
@@ -769,6 +813,9 @@ export function getVerifications(place: Place, models: readonly ModelId[]): Prom
 export function getAirQuality(place: Place): Promise<HttpResult<DatasetResult<AirQualitySeries>>>;
 export function getNowcast(place: Place): Promise<HttpResult<DatasetResult<Nowcast>>>;
 export async function getObservedPrecipitation(place: Place, days: number): Promise<HttpResult<readonly Measure[]>>;
+export function getSatellite(
+  product: SatelliteProductId, center: { latitude: number; longitude: number }, signal?: AbortSignal,
+): Promise<HttpResult<SatelliteFrames>>;
 export async function getReliability(place: Place): Promise<readonly ReliabilityScore[]>;
 export async function archiveForScoring(bundle: ForecastBundle): Promise<void>;
 ```
@@ -834,6 +881,39 @@ interface RelayStation {
 - **Le workflow** (`.github/workflows/observations.yml`) : à la demande, à `7,37` de chaque heure et à chaque poussée qui touche le relais. Hors branche par défaut, c'est un essai à blanc (lecture réelle, aucune publication). Les tâches planifiées de GitHub ne tournent que depuis la branche par défaut : le relais ne vit qu'après la fusion.
 - **La lecture** (`fetchObservations`) : une requête sans paramètre (la position du lieu ne quitte jamais l'appareil, le choix de l'aérodrome se fait dans `domain/aerodromes.ts`), `retries: 1`, jeu `observations` du cache générique (5 minutes, `CACHE_TTL_MS.observations`, copie périmée servie hors ligne), ligne « Observations d'aérodromes » du journal des sources. Un aérodrome illisible est écarté ; aucun lisible : échec `malformed`, la copie de l'appareil prend le relais. Le service worker n'intercepte pas l'hôte (SERVICE_WORKER.md, §7).
 - **Limites** : voir BACKLOG.md, J5 (rien avant la fusion, fraîcheur réelle, arrêt des tâches planifiées après 60 jours sans activité, `raw.githubusercontent.com` n'est pas un CDN garanti, bulletins d'aérodrome et non réseau Météo-France).
+
+### 4.10 Satellite observé (J6)
+
+Images de Meteosat (MTG, imageur FCI) du service WMS **EUMETView** d'EUMETSAT, sans clé, avec les en-têtes CORS. Deux couches de l'espace `mtg_fd` : `ir105_hrfi` (infrarouge à 10,5 µm, une image toutes les 10 minutes, de jour comme de nuit) et `rgb_cloudtype` (Cloud Type RGB, de jour seulement).
+
+```
+https://view.eumetsat.int/geoserver/mtg_fd/<couche>/ows?service=WMS&version=1.3.0&request=GetCapabilities
+    -> <Dimension name="time" default="...">debut/dernier/PT10M</Dimension>      (data/clients/eumetview.ts)
+https://view.eumetsat.int/geoserver/ows?service=WMS&version=1.3.0&request=GetMap&layers=mtg_fd:<couche>
+    &format=image/jpeg&crs=EPSG:3857&bbox=...&width=640&height=...&time=<instant>
+```
+
+```ts
+// data/clients/satellite.ts
+export interface SatelliteFrames {
+  product: SatelliteProductId; area: ImageArea;
+  latest: number;                       // derniere image publiee, epoch ms UTC
+  frames: { time: number; imageUrl: string }[];   // les images a poser, de la plus ancienne a la plus recente
+  withheld: number;                     // images ecartees faute de soleil
+  sunElevation: number | null;
+}
+export function fetchSatelliteFrames(
+  product: SatelliteProductId, center: { latitude: number; longitude: number }, signal?: AbortSignal,
+): Promise<HttpResult<SatelliteFrames>>;
+// repository.ts : getSatellite(product, center, signal), meme rendu, journal des sources 'satellite'
+```
+
+- **L'instant de la dernière image vient des capacités du service** (`parseLatestFrameTime`, attribut `default` de la dimension `time`), jamais de l'horloge locale : le service publie avec 20 à 30 minutes de retard, et `nearestValue` lui fait servir l'image la plus proche quand on demande un instant qu'il n'a pas (avertissement `99 Nearest value used`).
+- **Pas de cache applicatif** : les images sont des adresses qu'une couche Leaflet demande directement ; le serveur dit `cache-control: max-age=604800`, le navigateur les garde sept jours. Les capacités sont relues à chaque ouverture (une requête, `retries: 1`).
+- **Hors ligne** : `view.eumetsat.int` n'est ni dans `API_HOSTS` ni dans `TILE_HOSTS` du service worker : réseau seulement, sans repli (`SERVICE_WORKER.md`).
+- **Plafond du service** : en-têtes `x-rate-limit-limit: 20` (par seconde) et `x-concurrent-limit-user: 8`. Une boucle demande 13 images ; l'interface écarte celles qui échouent plutôt que de les rejouer.
+- **Journal des sources** : ligne « Satellite observé (EUMETSAT, satellite MTG) », source `satellite` (`data/cache/diagnostics.ts`).
+- **Contrat** : `tests/contract/radar.contract.ts` appelle le vrai service pour chaque produit : pas de 10 minutes déclaré, dernière image récente et jamais future, JPEG de la taille demandée et d'au moins 8 ko.
 
 ## 5. Contrat d'états de l'interface
 

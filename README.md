@@ -69,11 +69,14 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   (sans les favoris, déjà dans la barre, ni le lieu ouvert) ; un bouton efface
   la liste. Gardée sur l'appareil seulement, hors de la sauvegarde ; « Purger
   les données locales » l'efface, avec le dernier lieu.
-- **Cartographie** : radar observé sur les deux dernières heures, carte
-  de prévision sur 48 h (pluie et température du modèle retenu, une case
-  tous les 12,5 km sur 100 km autour du lieu, valeurs écrites dans les
-  cases) et carte des favoris en étiquettes de station, sur un fond de
-  carte sépia.
+- **Cartographie** : radar observé sur les deux dernières heures, satellite
+  observé sur les deux dernières heures (images de Meteosat toutes les dix
+  minutes : l'infrarouge, de jour comme de nuit, et le type de nuage, de jour
+  seulement ; le type de nuage dit pourquoi il ne montre rien quand le soleil
+  est trop bas, au lieu d'une image noire), éclairs observés, carte de
+  prévision sur 48 h (pluie et température du modèle retenu, une case tous
+  les 12,5 km sur 100 km autour du lieu, valeurs écrites dans les cases) et
+  carte des favoris en étiquettes de station, sur un fond de carte sépia.
 - **Vigilance Météo-France officielle** du département, sans clé : bandeau
   en tête du relevé dès le jaune, avec période, heure du bulletin et lien
   vers la carte officielle ; distincte des phénomènes calculés par Relevé.
@@ -189,7 +192,8 @@ Toutes gratuites et sans clé :
   d'un aérodrome voisin sous « Maintenant » ;
 - [RainViewer](https://www.rainviewer.com/) : radar ;
 - [EUMETSAT](https://view.eumetsat.int/) (EUMETView) : éclairs observés par
-  l'imageur d'éclairs du satellite MTG ;
+  l'imageur d'éclairs du satellite MTG, et images des nuages (infrarouge et
+  type de nuage) de son imageur FCI ;
 - [Vigilance Météo-France](https://vigilance.meteofrance.fr/fr) (Licence
   Ouverte) : vigilance départementale, lue sans clé sur le jeu public
   d'[Opendatasoft](https://public.opendatasoft.com/explore/dataset/weatherref-france-vigilance-meteo-departement/)

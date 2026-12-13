@@ -8,6 +8,7 @@ import { LightningMap } from '../components/LightningMap';
 import { ForecastMap } from '../components/ForecastMap';
 import { PlaceComparison } from '../components/PlaceComparison';
 import { RadarMap } from '../components/RadarMap';
+import { SatelliteMap } from '../components/SatelliteMap';
 import { useDataset } from '../hooks/useDataset';
 import { snapshotFromView, useFavouriteSnapshots } from '../hooks/useFavouriteSnapshots';
 import { MODEL_LABELS } from '../modelPresentation';
@@ -59,6 +60,15 @@ export function MapView({ vm }: { readonly vm: ForecastViewModel }) {
           Contrairement au reste du relevé, cette carte est une observation.
         </p>
         <RadarMap key={vm.place.id} place={vm.place} onOpenPoint={vm.openPoint} />
+      </Section>
+      <Section eyebrow="Satellite" title="Nuages observés par satellite, deux dernières heures">
+        <p className={styles.lede}>
+          Ce que le satellite européen Meteosat voit d’en haut, image par image toutes les dix
+          minutes : où sont les nuages et à quelle hauteur, de jour comme de nuit en infrarouge. Une
+          observation, comme le radar, mais qui montre le dessus des nuages, pas la pluie qui tombe
+          ni le temps au sol. Pour la pluie, voir le radar plus haut.
+        </p>
+        <SatelliteMap key={vm.place.id} place={vm.place} now={vm.now} />
       </Section>
       <Section eyebrow="Foudre" title="Éclairs observés par satellite, deux dernières heures">
         <p className={styles.lede}>

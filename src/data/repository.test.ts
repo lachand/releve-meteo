@@ -18,6 +18,7 @@ import {
   getForecast,
   getForecastGrid,
   getLightning,
+  getSatellite,
   getSpreadGrid,
   getNowcast,
   getStationReport,
@@ -1013,6 +1014,43 @@ describe('getLightning', () => {
     const aborted = await getLightning(LYON, controller.signal);
     expect(aborted).toMatchObject({ ok: false, failure: { kind: 'aborted' } });
     expect(readDiagnostics().lightning.lastFailure).toBeNull();
+  });
+});
+
+describe('getSatellite', () => {
+  const CAPABILITIES_URL = 'https://view.eumetsat.int/geoserver/mtg_fd/ir105_hrfi/ows';
+  const LYON = { latitude: 45.76, longitude: 4.84 };
+
+  beforeEach(() => {
+    localStorage.removeItem('meteo-fr:diagnostics');
+    resetDiagnosticsForTests();
+  });
+
+  it('rend les images et note la lecture reussie au journal', async () => {
+    server.use(
+      http.get(CAPABILITIES_URL, () =>
+        HttpResponse.text('<Dimension name="time" default="2026-12-13T15:00:00Z">x</Dimension>'),
+      ),
+    );
+    const result = await getSatellite('infrared', LYON);
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.value.frames).toHaveLength(13);
+    expect(readDiagnostics().satellite.lastSuccess).not.toBeNull();
+  });
+
+  it("note l'echec de la lecture au journal", async () => {
+    server.use(http.get(CAPABILITIES_URL, () => HttpResponse.error()));
+    const failed = await getSatellite('infrared', LYON);
+    expect(failed.ok).toBe(false);
+    expect(readDiagnostics().satellite.lastFailure?.kind).toBe('network');
+  });
+
+  it("ne note pas une lecture interrompue par l'utilisateur", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const aborted = await getSatellite('infrared', LYON, controller.signal);
+    expect(aborted).toMatchObject({ ok: false, failure: { kind: 'aborted' } });
+    expect(readDiagnostics().satellite.lastFailure).toBeNull();
   });
 });
 

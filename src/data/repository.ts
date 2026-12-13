@@ -20,14 +20,17 @@ import type { PreviousDaySeries } from '../domain/ownReadings';
 import { yesterdayReview } from '../domain/yesterdayReview';
 import type { ForecastBundle, ModelId, Place } from '../domain/types';
 import type { VigilanceBulletin } from '../domain/vigilance';
+import type { SatelliteProductId } from '../domain/satellite';
 import { fetchAirQuality } from './clients/airQuality';
 import { fetchPreviousDay } from './clients/previousDay';
 import type { AirQualitySeries } from './clients/airQuality';
 import { fetchEnsemble } from './clients/ensemble';
 import { fetchForecastGrid } from './clients/forecastGrid';
 import { fetchLightningFrames } from './clients/lightning';
+import { fetchSatelliteFrames } from './clients/satellite';
 import { fetchObservations } from './clients/observations';
 import type { LightningFrames } from './clients/lightning';
+import type { SatelliteFrames } from './clients/satellite';
 import { fetchPlaces } from './clients/geocoding';
 import { request } from './clients/http';
 import type { HttpResult } from './clients/http';
@@ -507,6 +510,23 @@ export async function getLightning(
   const result = await fetchLightningFrames(center, signal);
   if (result.ok || result.failure.kind !== 'aborted') {
     recordDiagnostic('lightning', result, Date.now());
+  }
+  return result;
+}
+
+/**
+ * Images satellite d'un produit autour du lieu (imageur FCI du satellite MTG, EUMETSAT). Meme regle
+ * que la foudre : une lecture sans cache, car ces images n'ont de sens que fraiches, et une lecture
+ * interrompue par l'utilisateur n'est pas une panne et n'entre pas au journal.
+ */
+export async function getSatellite(
+  product: SatelliteProductId,
+  center: { readonly latitude: number; readonly longitude: number },
+  signal?: AbortSignal,
+): Promise<HttpResult<SatelliteFrames>> {
+  const result = await fetchSatelliteFrames(product, center, signal);
+  if (result.ok || result.failure.kind !== 'aborted') {
+    recordDiagnostic('satellite', result, Date.now());
   }
   return result;
 }

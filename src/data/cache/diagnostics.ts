@@ -19,6 +19,7 @@ export const DIAGNOSTIC_SOURCES = [
   'normals',
   'marine',
   'lightning',
+  'satellite',
   'previousDay',
   'observations',
 ] as const;

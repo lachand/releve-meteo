@@ -113,6 +113,8 @@ Le gestionnaire `fetch` applique la première règle qui correspond, dans cet or
 | 7 | hôte de tuiles carte ou radar | cache d'abord avec expiration | `tiles` | plafond 300 entrées, 15 min pour le radar |
 | 8 | tout le reste | réseau, sans repli | aucun | |
 
+**Les images d'EUMETView** (`view.eumetsat.int` : éclairs et satellite, J6) sont dans la règle 8, par choix : réseau seulement, sans repli. Chaque adresse porte l'instant demandé et le serveur laisse déjà les images sept jours au navigateur (`cache-control: max-age=604800`) ; en garder une copie dans `tiles` ferait entrer des dizaines de ko par image (treize par produit) dans un cache plafonné à 300 entrées, au détriment des tuiles du fond de carte, pour montrer hors ligne un nuage de la veille. Hors ligne, la carte du satellite et celle des éclairs disent qu'elles sont indisponibles.
+
 Squelette :
 
 ```ts

@@ -47,11 +47,19 @@ export interface StubOptions {
    * publication) : la page reste celle des captures visuelles.
    */
   readonly relay?: { readonly ageMinutes: number };
+  /**
+   * Instant (ISO UTC) de la derniere image publiee du satellite. L'horloge reste figee a midi :
+   * un instant de nuit simule un service dont la derniere image est de nuit.
+   */
+  readonly satelliteLatest?: string;
 }
 
 export async function stubApis(page: Page, options: StubOptions = {}): Promise<void> {
   await page.clock.setFixedTime(FIXTURE_NOW);
-  await stubTileRequests(page);
+  await stubTileRequests(
+    page,
+    options.satelliteLatest === undefined ? {} : { satelliteLatest: options.satelliteLatest },
+  );
 
   await page.route('https://api.open-meteo.com/v1/forecast**', (route) => {
     const url = new URL(route.request().url());

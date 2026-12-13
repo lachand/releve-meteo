@@ -575,6 +575,44 @@ Sous « Maintenant », au-dessus de la ligne de la station de contrôle, quand u
 - **Deux mesures côte à côte** : l'aérodrome et la station de contrôle peuvent différer (deux sites, deux heures). Chacune dit son lieu, sa distance et son âge ; aucune ne corrige l'autre, et l'écart au modèle n'est calculé que pour la station.
 - **Place** : la ligne arrive après le reste de la page (le fichier du relais se lit à part) et décale ce qui est dessous, sans place réservée.
 
+### 6.12 Cartes : le satellite observé (J6)
+
+Onglet Cartes, entre le radar de pluie et les éclairs : une section à part, parce que ce n'est pas la même observation (le dessus des nuages, pas la pluie), pas le même pas (10 minutes) et pas la même provenance que les deux autres.
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ SATELLITE                                                │
+│ Nuages observés par satellite, deux dernières heures     │
+│ ──────────────────────────────────────────────────────── │
+│ Ce que le satellite européen Meteosat voit d'en haut ... │
+│ ┌────────────────┬────────────────┐                      │
+│ │ INFRAROUGE     │ TYPE DE NUAGE  │  deux boutons de 44 px│
+│ └────────────────┴────────────────┘                      │
+│ ┌──────────────────────────────────────────────────────┐ │
+│ │ carte : image à 80 % d'opacité, cadre pointillé de   │ │
+│ │ la zone couverte, point du lieu                      │ │
+│ └──────────────────────────────────────────────────────┘ │
+│ [ PAUSE ] ●───────────────────────────── 15:20 ● observé │
+│ -80 °C, blanc, très froid  ▓▓▓▒▒▒░░░  +30 °C, noir, chaud│  infrarouge
+│ Infrarouge à 10,5 µm : le satellite mesure la température│
+│ de ce qu'il voit, de jour comme de nuit. ...             │
+│ Image du satellite Meteosat (MTG, imageur FCI), EUMETSAT,│
+│ sur 800 km de côté ; dernière image de 15:20, il y a 7   │
+│ min. Le satellite voit le dessus des nuages, pas ce qu'il│
+│ y a dessous : ...                                        │
+└──────────────────────────────────────────────────────────┘
+```
+
+Au choix « Type de nuage », la barre de gris est remplacée par une **légende de huit pastilles** (liste `aria-label="Légende des couleurs du type de nuage"`) et la phrase de produit par celle du guide d'EUMETRAIN.
+
+- **Provenance** : tout est `observed`. L'étiquette de l'image courante (heure locale, « observé ») porte `data-provenance="observed"` et le curseur dit « 15:20, observé » (`aria-valuetext`). Jamais « en direct » : la dernière image est de 20 à 30 minutes en retard, et la légende le dit (« dernière image de 15:20, il y a 7 min »).
+- **L'image est posée à 80 % d'opacité** sur le fond de carte, pour que les noms de lieux restent devinables au travers ; un cadre pointillé dit où l'image s'arrête quand on s'éloigne. L'image est opaque (JPEG) : au-delà de la zone de 800 km, la carte reste la carte.
+- **L'infrarouge est le produit par défaut** : il vaut de jour comme de nuit. Sa légende est celle de la source (du blanc, très froid, à -80 °C, au noir, chaud, à +30 °C), dite **en mots à côté de la barre** (la barre est décorative, `aria-hidden`). Le texte dit ce que l'infrarouge ne sait pas faire : un nuage bas, le sol et la mer se ressemblent.
+- **Le type de nuage ne montre jamais une image noire** : de nuit ou soleil bas (moins de 10 ° au lieu), il n'y a pas d'image, une phrase `role="status"` dit pourquoi (« À Lyon, le soleil est sous l'horizon (hauteur à 17:30, dernière image publiée) : le type de nuage est fait de lumière du jour, ... Choisissez « Infrarouge », qui vaut de jour comme de nuit. »), et le produit reste choisi pour que le lecteur voie le choix qu'il a fait. En début ou fin de jour, les images où le soleil est trop bas sont écartées de la boucle, et une phrase dit combien. La couleur d'une pastille ne porte jamais seule l'information : chaque pastille a son texte.
+- **La boucle** : treize images à dix minutes, deux heures. Elle **ne démarre qu'une fois toutes les images arrivées** (« Chargement des images du satellite... » en attendant : une boucle qui saute des images est pire qu'une boucle qui attend), puis elle marque une pause de moins de deux secondes sur la dernière image avant de reprendre. Une image qui n'arrive pas est **écartée** de la boucle, du curseur et de l'âge annoncé, jamais montrée blanche. Avec « réduire les animations », elle ne démarre pas : le curseur et la pause donnent la main. Pause et curseur ont des cibles de 44 px.
+- **Indisponible** : « Satellite observé indisponible pour l'instant. », sans bandeau ; le radar et les éclairs n'en dépendent pas. Hors ligne, c'est la même phrase (réseau seulement).
+- **Attribution** : « © EUMETSAT » (lien) dans le coin de la carte, à côté de celle d'OpenStreetMap, et la source dite dans la légende : « Image du satellite Meteosat (MTG, imageur FCI), EUMETSAT, sur 800 km de côté ».
+
 ## 7. Rédaction de l'interface
 
 - Nommer les choses par ce que l'utilisateur reconnaît. « Relevé du 17/08 à 14h », pas « cache hit, TTL expired ».
