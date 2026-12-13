@@ -7,6 +7,7 @@ import {
   summarizeBackup,
 } from '../../data/cache/backup';
 import type { BackupFailure, ParsedBackup } from '../../data/cache/backup';
+import { shareFileWithApp } from '../../pwa/androidFiles';
 import styles from './Settings.module.css';
 
 const FAILURES: Readonly<Record<BackupFailure, string>> = {
@@ -35,11 +36,20 @@ export function BackupPanel({ onRestored }: BackupPanelProps) {
 
   const exportBackup = async () => {
     const backup = await collectBackup(new Date());
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const name = `releve-sauvegarde-${backup.exportedAt.slice(0, 10)}.json`;
+    const content = JSON.stringify(backup, null, 2);
+    // Dans l'application Android, une WebView ne telecharge rien : la feuille de partage d'Android
+    // s'ouvre, et la page dit ce qui est vrai (elle ne sait pas ce que l'utilisateur en fera).
+    const file = new File([content], name, { type: 'application/json' });
+    if (await shareFileWithApp(file, 'Sauvegarde de Relevé')) {
+      setMessage('Choisissez où garder la sauvegarde.');
+      return;
+    }
+    const blob = new Blob([content], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `releve-sauvegarde-${backup.exportedAt.slice(0, 10)}.json`;
+    link.download = name;
     link.click();
     URL.revokeObjectURL(url);
     setMessage('Sauvegarde exportée.');

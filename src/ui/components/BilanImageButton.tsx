@@ -13,7 +13,7 @@ interface BilanImageButtonProps {
   readonly className?: string;
 }
 
-type Outcome = 'idle' | 'saved' | 'shared' | 'failed';
+type Outcome = 'idle' | 'saved' | 'shared' | 'offered' | 'failed';
 
 const CONFIRMATION_MS = 2500;
 
@@ -21,6 +21,8 @@ const MESSAGES: Readonly<Record<Outcome, string>> = {
   idle: '',
   saved: 'Image enregistrée.',
   shared: 'Image partagée.',
+  // La feuille de partage d'Android est ouverte : ce qu'on en fait, la page ne le sait pas.
+  offered: 'Choisissez où envoyer l’image.',
   failed: 'Impossible de créer l’image sur cet appareil.',
 };
 

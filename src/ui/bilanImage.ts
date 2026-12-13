@@ -1,3 +1,4 @@
+import { appCanShareFiles, shareFileWithApp } from '../pwa/androidFiles';
 import type { BilanContent, BilanLayout, Measure, TextStyle } from './bilanLayout';
 import { layoutBilan } from './bilanLayout';
 
@@ -168,7 +169,11 @@ export function bilanFileName(placeName: string, isoDate: string): string {
   return `releve-fiabilite-${slug === '' ? 'lieu' : slug}-${isoDate}.png`;
 }
 
-export type Delivery = 'shared' | 'saved' | 'cancelled';
+/**
+ * `offered` : l'application Android a ouvert sa feuille de partage ; ce que l'utilisateur en fait, la
+ * page ne le sait pas, elle ne dit donc ni « enregistree » ni « partagee ».
+ */
+export type Delivery = 'offered' | 'shared' | 'saved' | 'cancelled';
 
 /** Ce que l'on remet au partage natif : le fichier et un titre. */
 export interface FileShare {
@@ -178,6 +183,11 @@ export interface FileShare {
 
 /** Ce que la remise demande au navigateur : injecte, pour que chaque branche se teste. */
 export interface DeliveryEnv {
+  /**
+   * Present dans l'application Android, dont la WebView ne telecharge ni ne partage de fichier :
+   * ouvre la feuille de partage d'Android. Faux quand l'application ne peut pas.
+   */
+  readonly app?: (file: File, title: string) => Promise<boolean>;
   /** Absent quand le navigateur ne partage pas de fichier. */
   readonly share?: (data: FileShare) => Promise<void>;
   readonly canShare?: (data: FileShare) => boolean;
@@ -185,16 +195,26 @@ export interface DeliveryEnv {
 }
 
 /**
- * Remet l'image : le partage natif de fichier quand le navigateur dit pouvoir le faire (mobile),
- * sinon un telechargement. Un partage ferme par l'utilisateur n'est ni une erreur ni un telechargement
- * force ; un partage refuse pour une autre raison (geste trop ancien, cible indisponible) retombe
- * sur le telechargement : l'image n'est jamais perdue.
+ * Remet l'image : la feuille de partage de l'application Android quand la page y tourne, sinon le
+ * partage natif de fichier quand le navigateur dit pouvoir le faire (mobile), sinon un telechargement.
+ * Un partage ferme par l'utilisateur n'est ni une erreur ni un telechargement force ; un partage
+ * refuse pour une autre raison (geste trop ancien, cible indisponible, application qui echoue)
+ * retombe sur le chemin suivant : l'image n'est jamais perdue.
  */
 export async function deliverBilanImage(
   file: File,
   title: string,
   env: DeliveryEnv,
 ): Promise<Delivery> {
+  if (env.app !== undefined) {
+    try {
+      if (await env.app(file, title)) {
+        return 'offered';
+      }
+    } catch {
+      // L'application n'a pas pu : le navigateur essaie a son tour.
+    }
+  }
   const data: FileShare = { files: [file], title };
   if (env.share !== undefined && env.canShare !== undefined && env.canShare(data)) {
     try {
@@ -214,6 +234,7 @@ const REVOKE_DELAY_MS = 10_000;
 
 export function browserDeliveryEnv(): DeliveryEnv {
   return {
+    ...(appCanShareFiles() ? { app: shareFileWithApp } : {}),
     ...(typeof navigator.share === 'function' && typeof navigator.canShare === 'function'
       ? {
           share: (data: FileShare) => navigator.share(data),

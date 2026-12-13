@@ -41,6 +41,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  delete (window as unknown as Record<string, unknown>).ReleveAndroid;
   vi.restoreAllMocks();
 });
 
@@ -68,6 +69,46 @@ describe('BackupPanel', () => {
     expect(clicks[0]).toMatch(/^releve-sauvegarde-\d{4}-\d{2}-\d{2}\.json$/);
     const content = JSON.parse(await (created[0] as Blob).text()) as { app: string };
     expect(content.app).toBe('releve-meteo');
+  });
+
+  it('remet la sauvegarde à l’application Android quand elle sait remettre un fichier, sans télécharger', async () => {
+    const shareFile = vi.fn().mockReturnValue(true);
+    Object.defineProperty(window, 'ReleveAndroid', { configurable: true, value: { shareFile } });
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    render(<BackupPanel onRestored={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Exporter mes données' }));
+    // Dans une WebView, rien n'est téléchargé : on dit que le choix se fait dans la feuille d'Android.
+    expect(await screen.findByText('Choisissez où garder la sauvegarde.')).toBeInTheDocument();
+    expect(screen.queryByText('Sauvegarde exportée.')).not.toBeInTheDocument();
+    expect(click).not.toHaveBeenCalled();
+    const [name, type, base64, title] = shareFile.mock.calls[0] as [string, string, string, string];
+    expect(name).toMatch(/^releve-sauvegarde-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(type).toBe('application/json');
+    expect(title).toBe('Sauvegarde de Relevé');
+    const bytes = Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
+    expect((JSON.parse(new TextDecoder().decode(bytes)) as { app: string }).app).toBe(
+      'releve-meteo',
+    );
+  });
+
+  it('retombe sur le téléchargement quand l’application ne peut pas remettre le fichier', async () => {
+    Object.defineProperty(window, 'ReleveAndroid', {
+      configurable: true,
+      value: { shareFile: vi.fn().mockReturnValue(false) },
+    });
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: () => 'blob:test' });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    render(<BackupPanel onRestored={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Exporter mes données' }));
+    expect(await screen.findByText('Sauvegarde exportée.')).toBeInTheDocument();
+    expect(click).toHaveBeenCalledTimes(1);
   });
 
   it('montre le contenu d une sauvegarde avant de remplacer quoi que ce soit, puis la restaure', async () => {

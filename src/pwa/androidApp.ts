@@ -11,6 +11,12 @@ export interface AndroidAppBridge {
   readonly notificationsState?: () => string;
   /** Active ou coupe les notifications d'alerte (demande l'autorisation a Android si besoin). */
   readonly setNotifications?: (on: boolean) => void;
+  /**
+   * Remet un fichier a l'utilisateur par la feuille de partage d'Android : une WebView ne telecharge
+   * ni ne partage de fichier. Le contenu passe en base 64 (le pont ne porte que du texte). Vrai quand
+   * la feuille s'ouvre, faux quand l'application n'a pas pu preparer le fichier.
+   */
+  readonly shareFile?: (name: string, mimeType: string, base64: string, title: string) => boolean;
 }
 
 export type AndroidNotificationsState = 'on' | 'off' | 'denied';

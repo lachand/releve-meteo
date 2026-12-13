@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Les fichiers que la page remet a l'utilisateur (image du bilan, sauvegarde) : le cache de l'application, dossier shared/. -->
+<paths>
+    <cache-path name="shared" path="shared/" />
+</paths>

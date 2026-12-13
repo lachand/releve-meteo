@@ -76,6 +76,17 @@ describe('BilanImageButton', () => {
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
+  it('dit que la feuille de partage d’Android est ouverte, sans prétendre que l’image est partie', async () => {
+    rendering.deliverBilanImage.mockResolvedValue('offered');
+    const user = userEvent.setup();
+    render(button());
+    await user.click(screen.getByRole('button', { name: 'Enregistrer l’image' }));
+    expect(await screen.findByText('Choisissez où envoyer l’image.')).toBeInTheDocument();
+    // L'application ne sait pas ce que l'utilisateur choisira : jamais « enregistrée » ni « partagée ».
+    expect(screen.queryByText('Image enregistrée.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Image partagée.')).not.toBeInTheDocument();
+  });
+
   it('dit que l’image est impossible plutôt que de ne rien faire', async () => {
     rendering.renderBilanImage.mockRejectedValue(new Error('Canevas indisponible'));
     const user = userEvent.setup();

@@ -352,18 +352,52 @@ describe('deliverBilanImage', () => {
   });
 });
 
+describe('deliverBilanImage dans l’application Android', () => {
+  it('remet l’image à l’application quand elle sait la partager, sans autre chemin', async () => {
+    const app = vi.fn().mockResolvedValue(true);
+    const share = vi.fn();
+    const download = vi.fn();
+    const env: DeliveryEnv = { app, share, canShare: () => true, download };
+    const image = file();
+    await expect(deliverBilanImage(image, 'Lyon', env)).resolves.toBe('offered');
+    expect(app).toHaveBeenCalledWith(image, 'Lyon');
+    expect(share).not.toHaveBeenCalled();
+    expect(download).not.toHaveBeenCalled();
+  });
+
+  it('passe au partage du navigateur quand l’application ne peut pas remettre le fichier', async () => {
+    const app = vi.fn().mockResolvedValue(false);
+    const share = vi.fn().mockResolvedValue(undefined);
+    const download = vi.fn();
+    const env: DeliveryEnv = { app, share, canShare: () => true, download };
+    await expect(deliverBilanImage(file(), 'Lyon', env)).resolves.toBe('shared');
+    expect(download).not.toHaveBeenCalled();
+  });
+
+  it('télécharge quand l’application échoue et que le navigateur ne partage pas', async () => {
+    const app = vi.fn().mockRejectedValue(new Error('pont indisponible'));
+    const download = vi.fn();
+    const image = file();
+    await expect(deliverBilanImage(image, 'Lyon', { app, download })).resolves.toBe('saved');
+    expect(download).toHaveBeenCalledWith(image);
+  });
+});
+
 describe('browserDeliveryEnv', () => {
   afterEach(() => {
     Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
     Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined });
     Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: undefined });
     Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: undefined });
+    delete (window as unknown as Record<string, unknown>).ReleveAndroid;
     vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
   it('n’offre pas le partage quand le navigateur ne partage pas de fichier', () => {
     const env = browserDeliveryEnv();
+    // Hors de l'application Android, rien n'est offert a sa place non plus.
+    expect(env.app).toBeUndefined();
     expect(env.share).toBeUndefined();
     expect(env.canShare).toBeUndefined();
   });
@@ -379,6 +413,20 @@ describe('browserDeliveryEnv', () => {
     await env.share?.(data);
     expect(canShare).toHaveBeenCalledWith(data);
     expect(share).toHaveBeenCalledWith(data);
+  });
+
+  it('remet l’image à l’application Android par son pont quand elle sait remettre un fichier', async () => {
+    const shareFile = vi.fn().mockReturnValue(true);
+    Object.defineProperty(window, 'ReleveAndroid', { configurable: true, value: { shareFile } });
+    const env = browserDeliveryEnv();
+    expect(env.app).toBeDefined();
+    await expect(env.app?.(file(), 'Lyon')).resolves.toBe(true);
+    expect(shareFile).toHaveBeenCalledWith(
+      'releve-fiabilite-lyon-2026-09-28.png',
+      'image/png',
+      expect.any(String),
+      'Lyon',
+    );
   });
 
   it('télécharge par un lien éphémère, retiré de la page, dont l’adresse est libérée plus tard', () => {
