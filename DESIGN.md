@@ -452,6 +452,41 @@ Sous le champ « Chercher une commune », quand il a le focus et que rien n'est 
 - **Où elle vit** : une clé à part dans le stockage du navigateur, comme le dernier lieu ; hors des préférences et hors de la sauvegarde (elle se reconstitue en quelques ouvertures). « Effacer cette liste » la vide ; « Purger les données locales » aussi, avec le dernier lieu.
 - **Ce que le lieu enregistré porte** : celui de la prévision, avec l'altitude lue, et non le lieu tel qu'on l'avait demandé (0 m pour une position, un lien sans altitude ou un point de carte).
 
+### 6.8 Modèles : le désaccord (J2)
+
+Un feuillet de l'onglet Modèles, entre « Votre choix » et « Comparaison » : où et de combien les modèles s'écartent sur les 24 prochaines heures. Il ne dit pas pourquoi.
+
+```
+┌────────────────────────────────────────────────────────────────────────────┐
+│ DÉSACCORD · Où les modèles s'écartent le plus                              │
+│ Pour chaque grandeur, l'heure des 24 prochaines où les modèles             │
+│ s'écartent le plus, et qui s'oppose à qui. Un écart ne dit pas lequel...   │
+│ ────────────────────────────────────────────────────────────────────────── │
+│ Température                                                                │
+│ Plus grand écart mardi 07h : 4,8 °C entre AROME (19,5 °C) et ECMWF IFS ... │
+│ MODÈLE          MAILLE            TEMPÉRATURE                              │
+│ ● AROME         1,3 km                 19,5 °C   gras : fait l'écart        │
+│ ● ARPEGE        10 km                  18,0 °C                              │
+│ ● ECMWF IFS     25 km                  14,7 °C   gras : fait l'écart        │
+│ Plus haute température annoncée sur 24 h : 29,0 °C, selon AROME.          │
+│ Ici, la prévision de la veille s'est écartée en moyenne de 1,2 °C pour     │
+│ AROME et de 1,4 °C pour ECMWF IFS, d'après les mesures de la station.      │
+│ ────────────────────────────────────────────────────────────────────────── │
+│ Vent · Précipitations (même forme)                                         │
+│ Voir qui a vu juste ici, dans Fiabilité                                    │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Une carte par grandeur** (température, vent, pluie, dans cet ordre), titrée par un `h3`, et dans une région nommée par la grandeur. Une grandeur que moins de deux modèles donnent n'a pas de carte ; si aucune n'en a, une phrase le dit (« Moins de deux modèles couvrent les prochaines heures ici : il n'y a rien à comparer. »).
+- **Chaque chiffre nomme son modèle** : l'écart est dit avec les deux modèles et leur valeur, la plus haute valeur de la fenêtre avec son modèle, l'erreur passée avec celui à qui elle appartient. Aucun chiffre sans modèle.
+- **Les chiffres se soustraient** : l'écart est calculé sur les valeurs arrondies à une décimale que l'on montre, jamais sur les valeurs brutes. Un lecteur qui refait la soustraction trouve le même résultat.
+- **Le tableau** donne tous les modèles qui répondent à l'heure de l'écart, du plus haut au plus bas, avec leur maille (un fait du catalogue, pas une explication). Les deux modèles qui font l'écart ont leur valeur en gras : le poids le dit, pas seulement la couleur du point. Sa légende, cachée à l'écran, nomme la grandeur et l'heure.
+- **Les modèles s'accordent** : quand l'écart affiché est nul, la carte le dit (« Les modèles s'accordent à moins de 0,1 °C sur 24 h. ») sans tableau ni erreur passée : une heure choisie au hasard parmi des heures identiques ne dirait rien.
+- **La pluie** ajoute, quand les modèles se partagent de part et d'autre du seuil de 0,2 mm, qui annonce de la pluie et qui n'en annonce pas, tous nommés.
+- **Provenance** : la phrase de l'écart, le tableau, la plus haute valeur et le partage de la pluie portent `data-provenance="forecast"`. L'erreur passée porte `observed` (mesures de la station) ou `estimated` (réanalyse ERA5, dite « une estimation et non une mesure », avec la mention qu'ERA5 vient de l'ECMWF et l'avantage quand il est l'un des deux). Une phrase sans chiffre (« pas encore assez de jours », « vérification en cours », « indisponible », le renvoi vers la colonne « Pluie ou sec J+1 ») ne porte aucune provenance : elle n'affirme rien.
+- **Aucune cause météorologique** : pas de « parce que », de « à cause de », de « en raison de ». Le feuillet donne où, de combien, qui, la maille et l'erreur passée ; il laisse conclure et le dit (« Un écart ne dit pas lequel des modèles a raison »).
+- **Le vent** suit l'unité choisie (km/h ou nœuds), valeurs, écart et erreur passée convertis ensemble ; c'est le vent moyen, pas les rafales.
+
 ## 7. Rédaction de l'interface
 
 - Nommer les choses par ce que l'utilisateur reconnaît. « Relevé du 17/08 à 14h », pas « cache hit, TTL expired ».

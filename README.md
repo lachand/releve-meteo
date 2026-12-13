@@ -20,6 +20,13 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   sept jours avant sont comparées, sur 30 jours, aux mesures de la station
   la plus proche (Meteostat), à défaut à la réanalyse ERA5, signalée comme
   estimation. Ces scores alimentent directement le choix du modèle.
+- **Montre où les modèles se contredisent.** Dans l'onglet Modèles, le
+  feuillet « Désaccord » donne, pour la température, le vent et la pluie,
+  l'heure des 24 prochaines où les modèles s'écartent le plus, les deux modèles
+  qui s'opposent avec leur valeur, la maille de chacun et ce que chacun a
+  mesuré ici la veille (mesure de la station ou estimation ERA5, dite). Il dit
+  où et de combien, jamais pourquoi : aucune cause météorologique n'est
+  inventée.
 - **Confronte le modèle au dernier relevé.** Sous la valeur du moment, la
   dernière mesure de la station représentative du lieu et l'écart du
   modèle retenu ; dans l'onglet Fiabilité, chaque modèle face à cette

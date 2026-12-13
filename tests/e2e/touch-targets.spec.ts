@@ -135,3 +135,22 @@ test('a 380 px, le bouton « au centre de la carte » des cartes a une cible d�
   // Garde du garde-fou : le bouton est bien dans ce qui est mesure.
   expect(await button.boundingBox().then((box) => box?.height ?? 0)).toBeGreaterThanOrEqual(43.5);
 });
+
+test('a 380 px, le feuillet Désaccord de l’onglet Modèles a une cible d’au moins 44 px', async ({
+  page,
+}) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 0) > 500,
+    'Cibles tactiles : verifiees sur le profil mobile seulement',
+  );
+  await stubApis(page);
+  await openLyon(page);
+  await tabByLabel(page, 'Modèles').click();
+  const section = page
+    .getByRole('heading', { name: 'Où les modèles s’écartent le plus' })
+    .locator('xpath=ancestor::section');
+  await expect(section).toBeVisible();
+
+  const tooSmall = await tooSmallIn(section);
+  expect(tooSmall, `cibles trop petites : ${tooSmall.join(' ; ')}`).toEqual([]);
+});

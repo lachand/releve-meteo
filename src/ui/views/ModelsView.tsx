@@ -1,5 +1,6 @@
 import { CascadeFrieze } from '../components/CascadeFrieze';
 import { ComparisonView } from '../components/ComparisonView';
+import { DivergencePanel } from '../components/DivergencePanel';
 import { ModelChooser } from '../components/ModelChooser';
 import { ModelRankingTable } from '../components/ModelRanking';
 import { ModelStamp } from '../components/ModelStamp';
@@ -84,6 +85,24 @@ export function ModelsView({ vm }: { readonly vm: ForecastViewModel }) {
           verification={verification}
           automaticModel={automatic}
         />
+      </Section>
+
+      <Section eyebrow="Désaccord" title="Où les modèles s’écartent le plus">
+        <DivergencePanel
+          bundle={vm.bundle}
+          nowIndex={cascade.nowIndex}
+          windUnit={vm.windUnit}
+          verification={vm.verification}
+        />
+        <p className={styles.muted}>
+          <button
+            type="button"
+            className={styles.link}
+            onClick={() => vm.navigate('fiabilite', 'qui-a-vu-juste')}
+          >
+            Voir qui a vu juste ici, dans Fiabilité
+          </button>
+        </p>
       </Section>
 
       <Section eyebrow="Comparaison" title="Tous les modèles superposés">
