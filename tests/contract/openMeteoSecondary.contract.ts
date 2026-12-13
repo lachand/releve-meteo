@@ -7,7 +7,8 @@ import { buildGeocodingUrl, fetchPlaces } from '../../src/data/clients/geocoding
 import { request } from '../../src/data/clients/http';
 import { buildMarineUrl, mapMarine } from '../../src/data/clients/marine';
 import { gridPoints } from '../../src/domain/grid';
-import { LYON, MARSEILLE, check, expectOk, expectSameShape, hasValue } from './support';
+import { seaLevelOutlook } from '../../src/domain/marine';
+import { DUNKERQUE, LYON, MARSEILLE, check, expectOk, expectSameShape, hasValue } from './support';
 
 /** Le type de l'argument d'un mapper dont l'interface brute n'est pas exportee. */
 type RawOf<F extends (raw: never) => unknown> = Parameters<F>[0];
@@ -70,11 +71,13 @@ describe('Open-Meteo : qualité de l’air et pollens (air-quality-api.open-mete
 });
 
 describe('Open-Meteo : mer et houle (marine-api.open-meteo.com)', () => {
-  it('donne la hauteur, la période et la direction des vagues d’un point côtier', async () => {
+  it('donne les vagues, la houle, le clapot, l’eau et le niveau de la mer d’un point côtier', async () => {
     const raw = expectOk(
       'mer',
       await request<unknown>(buildMarineUrl(MARSEILLE.latitude, MARSEILLE.longitude)),
     );
+    // Les onze variables demandees, avec leurs unites : cles et types de la capture du 13 decembre.
+    expectSameShape('mer', raw, 'marine-marseille.json');
     const marine = expectOk('mer (lecture)', mapMarine(raw as RawOf<typeof mapMarine>));
     check('mer', marine.timeline.length >= 48, `${marine.timeline.length} heures seulement`);
     check('mer', hasValue(marine.waveHeight), 'hauteur des vagues vide');
@@ -82,6 +85,61 @@ describe('Open-Meteo : mer et houle (marine-api.open-meteo.com)', () => {
       'mer',
       hasValue(marine.wavePeriod) && hasValue(marine.waveDirection),
       'période ou direction vide',
+    );
+    check(
+      'mer',
+      hasValue(marine.swellHeight) &&
+        hasValue(marine.swellPeriod) &&
+        hasValue(marine.swellDirection),
+      'houle vide',
+    );
+    check(
+      'mer',
+      hasValue(marine.windWaveHeight) &&
+        hasValue(marine.windWavePeriod) &&
+        hasValue(marine.windWaveDirection),
+      'clapot vide',
+    );
+    check('mer', hasValue(marine.seaTemperature), 'température de l’eau vide');
+    check('mer', hasValue(marine.seaLevel), 'niveau de la mer vide');
+    // Le code lit des metres, des secondes et des degres Celsius : une autre unite fausserait tout sans erreur.
+    const units = (raw as { readonly hourly_units?: Readonly<Record<string, string>> })
+      .hourly_units;
+    check(
+      'mer',
+      units?.wave_height === 'm' &&
+        units.wave_period === 's' &&
+        units.sea_surface_temperature === '°C' &&
+        units.sea_level_height_msl === 'm',
+      `unités lues : ${JSON.stringify(units)}`,
+    );
+    // Une eau de mer entre -2 et 35 degres : un autre ordre de grandeur serait une autre variable.
+    const water = marine.seaTemperature.filter((value): value is number => value !== null);
+    check(
+      'mer',
+      water.every((value) => value > -2 && value < 35),
+      `température de l’eau hors de l’échelle : ${water.slice(0, 3).join(', ')}`,
+    );
+  });
+
+  it('donne à Dunkerque un niveau de la mer qui varie assez pour dire une marée', async () => {
+    const raw = expectOk(
+      'mer (Dunkerque)',
+      await request<unknown>(buildMarineUrl(DUNKERQUE.latitude, DUNKERQUE.longitude)),
+    );
+    const marine = expectOk('mer (Dunkerque, lecture)', mapMarine(raw as RawOf<typeof mapMarine>));
+    // Maintenant, le premier instant de la serie : la fenetre de 48 h tombe sur les valeurs du jour.
+    const outlook = seaLevelOutlook({ series: marine, now: new Date() });
+    check('mer', outlook !== null, 'aucun niveau de la mer à Dunkerque');
+    check(
+      'mer',
+      outlook !== null && outlook.significant,
+      `écart du niveau de la mer à Dunkerque : ${String(outlook?.range)} m seulement`,
+    );
+    check(
+      'mer',
+      outlook !== null && outlook.extremes.length >= 2,
+      'moins de deux pleines ou basses mers sur 48 h à Dunkerque',
     );
   });
 });

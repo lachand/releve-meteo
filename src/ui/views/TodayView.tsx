@@ -249,7 +249,11 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
 
           {vm.marine !== null && (
             <Collapsible id="marine" eyebrow="Littoral" title="Mer et houle" defaultOpen>
-              <MarinePanel state={vm.marine.state} outlook={vm.marine.outlook} />
+              <MarinePanel
+                state={vm.marine.state}
+                outlook={vm.marine.outlook}
+                seaLevel={vm.marine.seaLevel}
+              />
             </Collapsible>
           )}
 

@@ -613,6 +613,43 @@ Au choix « Type de nuage », la barre de gris est remplacée par une **légende
 - **Indisponible** : « Satellite observé indisponible pour l'instant. », sans bandeau ; le radar et les éclairs n'en dépendent pas. Hors ligne, c'est la même phrase (réseau seulement).
 - **Attribution** : « © EUMETSAT » (lien) dans le coin de la carte, à côté de celle d'OpenStreetMap, et la source dite dans la légende : « Image du satellite Meteosat (MTG, imageur FCI), EUMETSAT, sur 800 km de côté ».
 
+### 6.13 Aujourd'hui : mer et houle (J7)
+
+Feuillet « Mer et houle » de la rubrique « Littoral », ouvert d'office, **pour les lieux du littoral seulement** (terrain côtier, à moins de 10 km du trait de côte). Un lieu à l'intérieur des terres ne montre rien de plus qu'avant : ni feuillet, ni requête.
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ LITTORAL                                                 │
+│ Mer et houle                                          ^  │
+│ ──────────────────────────────────────────────────────── │
+│ Mer agitée : vagues de 1,3 m, période 5 s, venant du NO. │  police de titre
+│ Houle de 0,6 m, période 5 s, venant du N ; clapot de     │
+│ 1,1 m, période 4 s, venant du NO.                        │
+│ Température de l'eau en surface : 9 °C.                  │
+│ Pic des 48 prochaines heures : 1,3 m lundi 15h, ...      │
+│ La mer descend : niveau actuel +2,3 m.                   │
+│  - Basse mer lundi vers 22h : -2,0 m                     │  liste nommée,
+│  - Pleine mer mardi vers 03h : +1,8 m                    │  quatre au plus
+│  - Basse mer mardi vers 10h : -2,6 m                     │
+│  - Pleine mer mardi vers 15h : +1,7 m                    │
+│ HEURE  VAGUES  PÉRIODE  DU  HOULE  CLAPOT  NIVEAU        │  region nommée,
+│ 15h    1,3 m    5 s     NO  0,6 m  1,1 m   +2,3 m        │  focalisable, defile
+│ 18h    1,2 m    5 s     NO  0,7 m  0,9 m   +0,3 m        │  a 380 px
+│ ...                                                      │
+│ Réserves, une par grandeur montrée : vagues, houle et    │  petit, ton faible
+│ clapot, température de l'eau, niveau de la mer           │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **Provenance** : tout est `forecast` (un modèle, jamais une bouée, une plage ni un marégraphe). Chaque phrase qui porte un chiffre, la liste des marées et chaque case du tableau portent `data-provenance="forecast"` ; une phrase sans chiffre (« Hauteur actuelle inconnue. », « Non fourni par le service... ») n'en porte pas.
+- **Houle et clapot, les deux mots** : la houle vient de loin (vagues longues et régulières), le clapot est levé par le vent sur place (vagues courtes et désordonnées), et la hauteur totale n'est pas la somme des deux. Le tableau ne donne que leurs hauteurs ; leur période et leur origine sont dites pour l'heure courante.
+- **Température de l'eau** : au degré entier, sans fausse précision (grille d'environ 8 km, au point de mer le plus proche, pas la mesure d'une plage).
+- **Niveau de la mer** : signé, signe moins typographique, compté depuis **le niveau moyen de la mer** (pas le zéro des cartes marines), dit tel quel dans la réserve. La phrase de tendance (« La mer monte / descend : niveau actuel +2,3 m. »), la liste des pleines et basses mers et la colonne « Niveau » n'existent que si le niveau varie **de 0,5 m ou plus** sur 48 heures. En dessous (Marseille : 0,24 m), une seule phrase de fait : « Le niveau de la mer ne varie que de 0,24 m sur 48 heures : pas de marée sensible ici. » (deux décimales : un écart de 0,49 m ne s'affiche jamais 0,5 m, le seuil).
+- **Pleines et basses mers** : « vers 15h », parce que ce sont des valeurs horaires (la réserve dit « à une heure près »). Quatre au plus, les prochaines. Ni coefficient, ni heure de marée « du port » : le point lu peut être à plusieurs kilomètres du port, et le SHOM reste la référence, nommée.
+- **Ce que le service ne donne pas** est dit en une ligne (« Non fourni par le service pour ce point : la houle, le clapot... »), avec sa colonne et sa réserve retirées. Jamais un zéro, jamais une colonne de tirets entière.
+- **Réserves** : une par grandeur effectivement montrée (vagues, houle et clapot, eau, niveau), en ton faible et petite taille. Ni avis de navigation, ni mesure.
+- **380 px** : le tableau défile dans sa région (« Mer, toutes les trois heures », focalisable au clavier) ; la page ne déborde jamais.
+
 ## 7. Rédaction de l'interface
 
 - Nommer les choses par ce que l'utilisateur reconnaît. « Relevé du 17/08 à 14h », pas « cache hit, TTL expired ».

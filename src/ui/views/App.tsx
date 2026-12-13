@@ -26,7 +26,7 @@ import { summarizeDays } from '../../domain/forecastDrift';
 import { dailyEnsemble, rainOutlook, temperatureSpaghetti } from '../../domain/ensemble';
 import { MODEL_ORDER } from '../../domain/models';
 import { detectPhenomena } from '../../domain/phenomena';
-import { waveOutlook } from '../../domain/marine';
+import { seaLevelOutlook, waveOutlook } from '../../domain/marine';
 import { dayNormal } from '../../domain/normals';
 import { rainCheck } from '../../domain/rainCheck';
 import { recentPlacesToShow } from '../../domain/recentPlaces';
@@ -379,6 +379,7 @@ export function App() {
         ? {
             state: marine,
             outlook: marineValue === null ? null : waveOutlook({ series: marineValue, now }),
+            seaLevel: marineValue === null ? null : seaLevelOutlook({ series: marineValue, now }),
           }
         : null,
       todayNormal: climateValue === null ? null : dayNormal(climateValue, today.slice(5)),

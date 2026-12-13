@@ -49,6 +49,17 @@ export const MARSEILLE: Place = {
   alias: null,
 };
 
+/** Point cotier de la mer du Nord, ou la maree depasse quatre metres (Marseille n'en a presque pas). */
+export const DUNKERQUE: Place = {
+  id: '51.0343:2.3768',
+  name: 'Dunkerque',
+  latitude: 51.0343,
+  longitude: 2.3768,
+  elevation: 2,
+  admin: 'Nord',
+  alias: null,
+};
+
 const CAPTURES = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'live');
 
 /** Une capture figee de `tests/fixtures/live/`, lue telle quelle (JSON ou JSON compresse). */

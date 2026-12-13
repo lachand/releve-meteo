@@ -11,7 +11,7 @@ import type { ConfidenceVerdict } from '../../domain/confidence';
 import type { BlendedDay } from '../../domain/dailyBlend';
 import type { EnsembleDay, RainOutlookHour, TemperatureSpaghetti } from '../../domain/ensemble';
 import type { PhenomenonEpisode } from '../../domain/phenomena';
-import type { MarineHourly, WaveOutlook } from '../../domain/marine';
+import type { MarineHourly, SeaLevelOutlook, WaveOutlook } from '../../domain/marine';
 import type { DayNormal } from '../../domain/normals';
 import type { RainCheck } from '../../domain/rainCheck';
 import type { StationCheck } from '../../domain/stationCheck';
@@ -62,6 +62,8 @@ export interface ForecastViewModel {
   readonly marine: {
     readonly state: DatasetState<MarineHourly>;
     readonly outlook: WaveOutlook | null;
+    /** Niveau de la mer et marée ; null sans deux niveaux connus. */
+    readonly seaLevel: SeaLevelOutlook | null;
   } | null;
   readonly ensembleMembers: number;
   readonly ensembleState: DatasetState<unknown>['status'];

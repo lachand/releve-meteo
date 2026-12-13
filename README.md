@@ -77,6 +77,15 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   prévision sur 48 h (pluie et température du modèle retenu, une case tous
   les 12,5 km sur 100 km autour du lieu, valeurs écrites dans les cases) et
   carte des favoris en étiquettes de station, sur un fond de carte sépia.
+- **Mer et houle** pour les lieux du littoral seulement : hauteur, période et
+  origine des vagues, **houle** (vagues venues de loin) et **clapot** (levé par
+  le vent sur place) séparés, température de l'eau en surface, et niveau de la
+  mer avec les prochaines pleines et basses mers quand il varie d'au moins
+  0,5 m (sinon l'écart est dit, et rien n'est annoncé : « pas de marée sensible
+  ici »). Tout est une prévision de modèle, dite telle : ni mesure de bouée ni
+  marégraphe, ni avis de navigation (le SHOM et la vigilance « vagues-submersion »
+  restent la référence). Une grandeur que le service ne donne pas est dite, jamais
+  remplacée par un zéro.
 - **Vigilance Météo-France officielle** du département, sans clé : bandeau
   en tête du relevé dès le jaune, avec période, heure du bulletin et lien
   vers la carte officielle ; distincte des phénomènes calculés par Relevé.
@@ -182,7 +191,8 @@ Toutes gratuites et sans clé :
 
 - [Open-Meteo](https://open-meteo.com/) (CC BY 4.0) : les sept modèles
   déterministes, l'ensemble ECMWF, les prévisions passées (Previous Runs),
-  la réanalyse ERA5, la qualité de l'air et les pollens CAMS, le géocodage ;
+  la réanalyse ERA5, la qualité de l'air et les pollens CAMS, la mer (vagues,
+  houle, température de l'eau, niveau de la mer), le géocodage ;
 - [Meteostat](https://meteostat.net/) (CC BY-NC 4.0) : relevés horaires
   des stations, seules les sources d'observation étant retenues ;
 - [NOAA Aviation Weather Center](https://aviationweather.gov/) : bulletins METAR

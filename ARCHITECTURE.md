@@ -41,6 +41,7 @@ src/
 │   ├── lightning.ts       # eclairs observes : instants et zone des images
 │   ├── sun.ts             # hauteur du soleil (formule NOAA)
 │   ├── satellite.ts       # satellite observe : produits, zone, images a montrer
+│   ├── marine.ts          # mer : vagues, houle, clapot, eau, niveau de la mer et marees
 │   ├── derived.ts
 │   └── time.ts
 ├── data/
@@ -57,6 +58,7 @@ src/
 │   │   ├── eumetview.ts       # EUMETView (WMS d'EUMETSAT) : capacites et adresse des images
 │   │   ├── lightning.ts       # eclairs observes (imageur d'eclairs de MTG)
 │   │   ├── satellite.ts       # satellite observe : infrarouge, type de nuage
+│   │   ├── marine.ts          # mer et houle (Open-Meteo Marine)
 │   │   └── http.ts
 │   ├── mappers/
 │   │   ├── openMeteoMapper.ts
@@ -585,6 +587,32 @@ export function satellitePlan(input: {
 - **`satelliteArea`** : 800 km de côté, 640 pixels de large, **centre arrondi au demi-degré** : deux lieux voisins partagent les mêmes images, et le service ne reçoit pas la position exacte. Deux lieux de la même case peuvent donc avoir, au même instant, un soleil de part et d'autre du seuil (cas figé dans `satellite.test.ts`).
 - **`imageArea.ts`** est la géométrie qu'avaient les éclairs (`lightning.ts` en garde deux minces enveloppes) : instants des images à pas constant en remontant depuis la dernière, projection de Mercator et son inverse, zone carrée.
 
+### 3.17 `marine.ts`
+
+La mer des lieux du littoral (E4, étendue en J7). Pur : le temps courant est un paramètre, aucune lecture du réseau.
+
+```ts
+export interface MarineHourly {
+  timeline: LocalIsoHour[];
+  waveHeight; wavePeriod; waveDirection;              // vagues : hauteur significative (m), periode (s), origine (degres)
+  swellHeight; swellPeriod; swellDirection;           // houle : vagues venues de loin
+  windWaveHeight; windWavePeriod; windWaveDirection;  // clapot : vagues levees par le vent sur place
+  seaTemperature;                                     // eau en surface, degres Celsius
+  seaLevel;                                           // niveau de la mer, m au-dessus du niveau moyen
+}   // chaque serie : (number | null)[], la case i va avec timeline[i] ; une serie absente est vide
+
+export function waveOutlook(input: { series: MarineHourly; now: Date; hours?: number }): WaveOutlook | null;
+export function waveForm(heightM: number): string;                 // echelle de Douglas
+export const SEA_LEVEL = { significantRange: 0.5, extremeRadiusHours: 3 } as const;
+export function seaLevelOutlook(input: { series: MarineHourly; now: Date; hours?: number }): SeaLevelOutlook | null;
+```
+
+- **Une grandeur absente reste `null`**, jamais `0` : une houle absente n'est pas une mer sans houle, une eau sans température n'est pas une eau à 0 °C, un niveau absent n'est pas un niveau de zéro.
+- **`waveOutlook`** : fenêtre de 1 heure avant à 48 heures après `now` ; `null` sans aucune hauteur de vagues connue (un point trop à l'intérieur des terres) ; `current` est l'heure courante quand sa hauteur totale est connue ; chaque heure porte aussi sa houle, son clapot (`WaveComponent` : hauteur, période, direction), la température de l'eau et le niveau.
+- **`seaLevelOutlook`** : `null` avec moins de deux niveaux connus sur la fenêtre. `significant` quand l'écart entre le plus haut et le plus bas niveau (arrondi au centimètre) atteint `SEA_LEVEL.significantRange` (0,5 m) : en dessous (Marseille : 0,24 m sur 48 h), le niveau suit surtout la pression et les bruits du modèle, et **aucune pleine ni basse mer n'est annoncée**. Une pleine (ou basse) mer est le plus haut (ou bas) niveau des `extremeRadiusHours` (3) heures de part et d'autre, **confirmé par des niveaux connus des deux côtés** (jamais une extrémité de série ni une case manquante) ; un palier de niveaux égaux ne compte qu'une fois, à son début ; seules les heures à venir comptent. La tendance (`rising` ou `falling`) se lit sur l'heure suivante. Ces deux seuils sont des **choix de prudence**, pas des valeurs de la source (BACKLOG, « Écarts constatés »).
+- Les heures de pleine et de basse mer sont celles de **valeurs horaires** : à une heure près, ce que dit l'interface.
+- Tests : `marine.test.ts` (19, **100 % de couverture**), dont les deux captures réelles (Marseille, Dunkerque : 8 extrêmes alternés sur 48 h, écart de 4,87 m).
+
 ## 4. Couche données
 
 ### 4.1 Correspondance des identifiants de modèle
@@ -831,6 +859,7 @@ export async function archiveForScoring(bundle: ForecastBundle): Promise<void>;
 | `verification.ts` | `archive-api.open-meteo.com` | ERA5, fenêtre se terminant 6 jours avant aujourd'hui | `estimated` |
 | `meteostat.ts` | `data.meteostat.net` | CSV gzip annuel par station, UTC, sources filtrées (`metar`, `dwd_poi`...) | `observed` |
 | `airQuality.ts` | `air-quality-api.open-meteo.com` | CAMS : indice européen, PM2,5, PM10, O3, NO2, UV, pollens | `forecast` |
+| `marine.ts` | `marine-api.open-meteo.com` | Mer : vagues, houle, clapot, température de l'eau, niveau de la mer, 3 jours horaires, lieux du littoral seulement (§4.11) | `forecast` |
 | `observations.ts` | `raw.githubusercontent.com` | Bulletins METAR des aérodromes français (63 vus), un fichier statique renouvelé par une tâche planifiée du dépôt (§4.9) | `observed` |
 
 La vérification compare la prévision **au point de la station** de référence quand il y en a une (sinon au point du lieu), variable par variable : station si elle a mesuré au moins la moitié de la fenêtre, sinon réanalyse. La liste des stations (`public/data/stations-fr.json`) est générée par `scripts/generate-stations.py` : seules les stations qui publient réellement des observations récentes sont retenues.
@@ -914,6 +943,33 @@ export function fetchSatelliteFrames(
 - **Plafond du service** : en-têtes `x-rate-limit-limit: 20` (par seconde) et `x-concurrent-limit-user: 8`. Une boucle demande 13 images ; l'interface écarte celles qui échouent plutôt que de les rejouer.
 - **Journal des sources** : ligne « Satellite observé (EUMETSAT, satellite MTG) », source `satellite` (`data/cache/diagnostics.ts`).
 - **Contrat** : `tests/contract/radar.contract.ts` appelle le vrai service pour chaque produit : pas de 10 minutes déclaré, dernière image récente et jamais future, JPEG de la taille demandée et d'au moins 8 ko.
+
+### 4.11 Mer (J7)
+
+Open-Meteo Marine, sans clé, avec les en-têtes CORS. Une requête par lieu du littoral (terrain `coastal`, à moins de 10 km du trait de côte), trois jours horaires.
+
+```
+https://marine-api.open-meteo.com/v1/marine?latitude=<lat>&longitude=<lon>&timezone=Europe/Paris&forecast_days=3
+    &hourly=wave_height,wave_period,wave_direction,wind_wave_height,wind_wave_period,wind_wave_direction,
+            swell_wave_height,swell_wave_period,swell_wave_direction,sea_surface_temperature,sea_level_height_msl
+```
+
+```ts
+// data/clients/marine.ts
+export function buildMarineUrl(latitude: number, longitude: number): string;
+export function mapMarine(raw: RawMarine): HttpResult<MarineHourly>;      // une serie absente devient []
+export function fetchMarine(latitude: number, longitude: number, signal?: AbortSignal): Promise<HttpResult<MarineHourly>>;
+// repository.ts : getMarine(place), genre 'marine', duree de vie 3 h, version de forme 2
+```
+
+- **Aucun paramètre `models`** : avec le modèle par défaut, les onze variables arrivent pour un point côtier. Un modèle de vagues seul (`meteofrance_wave`) laisse la température de l'eau vide (vérifié le 13 décembre 2026).
+- **À l'intérieur des terres** (Lyon), les onze séries sont entièrement nulles (72 `null`) : `waveOutlook` rend `null` et le feuillet dit que le point est peut-être trop à l'intérieur des terres. Un lieu non côtier ne déclenche aucune requête.
+- **Le service lit la case de mer la plus proche** (`cell_selection=sea`, par défaut), sur une grille de 1/12 de degré (environ 8 km) : le point lu peut être à plusieurs kilomètres du lieu (Dunkerque : 51,2083 °N pour un lieu à 51,0343 °N, soit 19 km). Sa distance n'est pas encore dite à l'écran (BACKLOG, « Idées non planifiées »).
+- **Le niveau de la mer** (`sea_level_height_msl`, m) compte « la marée, l'effet de la pression, la hauteur de la surface de la mer et les variations moyennes mondiales » par rapport au niveau moyen mondial de la mer, **pas au zéro des cartes marines** ; la documentation du service le dit peu précis près des côtes et « pas adapté à la navigation côtière ». Écart sur 48 h : 0,24 m à Marseille, 4,87 m à Dunkerque.
+- **Version de forme 2 du cache** (`DATASET_SCHEMA.marine`) : un document de la version 1 n'avait que les vagues ; le relire montrerait des colonnes vides au lieu de redemander.
+- **Journal des sources** : ligne « Mer et houle (Open-Meteo Marine) », source `marine`.
+- **Captures** : `tests/fixtures/live/marine-marseille.json` et `marine-dunkerque.json` (13 décembre 2026, l'adresse exacte que construit le client, 72 heures). Les essais de bout en bout les servent avec l'axe du temps décalé sur le jour figé de l'horloge (`tests/fixtures/marine.ts`) : seules les heures changent.
+- **Contrat** : `tests/contract/openMeteoSecondary.contract.ts` appelle le vrai service : forme de la capture de Marseille (clés et types), les onze séries ont des valeurs, unités `m`, `s` et `°C`, eau entre -2 et 35 °C ; à Dunkerque, un niveau de la mer qui varie assez pour dire une marée et au moins deux pleines ou basses mers sur 48 h.
 
 ## 5. Contrat d'états de l'interface
 

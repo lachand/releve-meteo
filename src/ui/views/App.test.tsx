@@ -766,6 +766,18 @@ describe('App', { timeout: 30000 }, () => {
             wave_height: hours.map(() => 1.6),
             wave_period: hours.map(() => 9),
             wave_direction: hours.map(() => 300),
+            swell_wave_height: hours.map(() => 1.2),
+            swell_wave_period: hours.map(() => 12),
+            swell_wave_direction: hours.map(() => 290),
+            wind_wave_height: hours.map(() => 0.9),
+            wind_wave_period: hours.map(() => 5),
+            wind_wave_direction: hours.map(() => 310),
+            sea_surface_temperature: hours.map(() => 16.4),
+            // Une maree de 3 m d'amplitude qui monte a 15h (l'heure figee de l'essai) : la mer monte,
+            // et ses pleines et basses mers a venir sont dites.
+            sea_level_height_msl: hours.map(
+              (_, i) => Math.round(Math.sin((2 * Math.PI * (i - 14.9)) / 12.4) * 300) / 100,
+            ),
           },
         }),
       ),
@@ -778,6 +790,17 @@ describe('App', { timeout: 30000 }, () => {
     expect(
       await screen.findByText(/^Mer agitée : vagues de 1,6/, {}, { timeout: 10000 }),
     ).toBeInTheDocument();
+    // Houle, clapot, eau et niveau de la mer arrivent jusqu'a la page, marques comme previsions.
+    expect(
+      screen.getByText(/^Houle de 1,2 m, période 12 s, venant du O ; clapot de 0,9 m/),
+    ).toHaveAttribute('data-provenance', 'forecast');
+    expect(screen.getByText(/^Température de l’eau en surface : 16/)).toBeInTheDocument();
+    expect(screen.getByText(/^La mer monte : niveau actuel \+0,\d m\./)).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('list', { name: 'Prochaines pleines et basses mers' })).getAllByRole(
+        'listitem',
+      ).length,
+    ).toBeGreaterThan(0);
   }, 30000);
 
   it('ne montre pas de mer pour un lieu a l interieur des terres', async () => {

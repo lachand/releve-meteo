@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
+import { shiftedMarine } from '../fixtures/marine';
+import type { MarineCapture } from '../fixtures/marine';
 import { shiftedRelay } from '../fixtures/relay';
 import type { RelayFile } from '../fixtures/relay';
 import { stationPointPayload } from '../fixtures/stationPoint';
@@ -114,6 +116,16 @@ export async function stubApis(page: Page, options: StubOptions = {}): Promise<v
   await page.route('https://public.opendatasoft.com/**', (route) =>
     route.fulfill(json(fixture('vigilance-rhone.json'))),
   );
+  // Mer : les captures reelles de Marseille (Mediterranee, sans maree sensible) et de Dunkerque
+  // (mer du Nord, maree de presque 5 m), dont l'axe du temps est decale sur le jour fige de l'horloge.
+  // La latitude demandee choisit la capture : le reste de la reponse est celui du service.
+  await page.route('https://marine-api.open-meteo.com/**', (route) => {
+    const latitude = Number(new URL(route.request().url()).searchParams.get('latitude'));
+    const capture = JSON.parse(
+      fixture(latitude > 50 ? 'marine-dunkerque.json' : 'marine-marseille.json').toString('utf8'),
+    ) as MarineCapture;
+    return route.fulfill(json(Buffer.from(JSON.stringify(shiftedMarine(capture, '2026-09-28')))));
+  });
   // Relais des observations : raw.githubusercontent.com repond avec l'en-tete CORS, 404 compris.
   await page.route('https://raw.githubusercontent.com/**', (route) =>
     options.relay === undefined
