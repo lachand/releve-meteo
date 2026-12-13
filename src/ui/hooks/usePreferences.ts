@@ -1,6 +1,7 @@
 import { clearDiagnostics } from '../../data/cache/diagnostics';
 import { useCallback, useState } from 'react';
 import { clearAllLocalData } from '../../data/cache/db';
+import { clearLastPlace } from '../../data/cache/lastPlace';
 import { clearModelChoices } from '../../data/cache/modelChoice';
 import {
   addAlert as addAlertToPrefs,
@@ -18,6 +19,7 @@ import {
   toggleAlert as toggleAlertInPrefs,
   writePreferences,
 } from '../../data/cache/preferences';
+import { clearRecentPlaces } from '../../data/cache/recentPlaces';
 import type { NewAlertRule, Place, Preferences } from '../../domain/types';
 import { requestPersistentStorageOnce } from '../../pwa/storage';
 
@@ -144,6 +146,9 @@ export function usePreferences(): PreferencesApi {
     await clearAllLocalData();
     clearDiagnostics();
     clearModelChoices();
+    // Ou l'on a regarde la meteo s'efface avec le reste.
+    clearLastPlace();
+    clearRecentPlaces();
     const defaults = defaultPreferences();
     writePreferences(defaults);
     setPreferences(defaults);

@@ -51,6 +51,11 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   carte) ouvre le relevé de ce point, arrondi à 1 km environ et nommé par ses
   coordonnées. Hors de la France métropolitaine, la carte dit qu'il n'y a pas
   de prévision.
+- **Retrouver les lieux ouverts ces derniers temps.** Quand la recherche a le
+  focus et qu'on n'a rien tapé, elle propose les cinq derniers lieux ouverts
+  (sans les favoris, déjà dans la barre, ni le lieu ouvert) ; un bouton efface
+  la liste. Gardée sur l'appareil seulement, hors de la sauvegarde ; « Purger
+  les données locales » l'efface, avec le dernier lieu.
 - **Cartographie** : radar observé sur les deux dernières heures, carte
   de prévision sur 48 h (pluie et température du modèle retenu, une case
   tous les 12,5 km sur 100 km autour du lieu, valeurs écrites dans les

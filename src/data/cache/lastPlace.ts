@@ -11,7 +11,8 @@ const STORAGE_KEY = 'meteo-fr:last-place';
 // Repli en memoire quand localStorage est indisponible (mode prive strict, quota).
 let memoryFallback: Place | null = null;
 
-function isPlace(value: unknown): value is Place {
+/** Un lieu lu dans le stockage : champ par champ, jamais sur la foi du JSON. */
+export function isStoredPlace(value: unknown): value is Place {
   if (typeof value !== 'object' || value === null) {
     return false;
   }
@@ -41,7 +42,7 @@ export function readLastPlace(): Place | null {
       return null;
     }
     const parsed: unknown = JSON.parse(raw);
-    return isPlace(parsed) ? parsed : null;
+    return isStoredPlace(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -53,6 +54,16 @@ export function writeLastPlace(place: Place): void {
     memoryFallback = null;
   } catch {
     memoryFallback = place;
+  }
+}
+
+/** Oublie le dernier lieu : « Purger les donnees locales » efface aussi ou l'on a regarde la meteo. */
+export function clearLastPlace(): void {
+  memoryFallback = null;
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Stockage ferme : il n'y a rien d'ecrit a retirer, la copie en memoire est deja videe.
   }
 }
 

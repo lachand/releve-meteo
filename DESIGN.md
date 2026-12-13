@@ -428,6 +428,30 @@ Sous la carte radar et sous la carte de prévision de l'onglet Cartes (pas sous 
 - **Hors de la France métropolitaine, rien ne s'ouvre et la carte le dit** : « Ce point est hors de la France métropolitaine : il n'y a pas de prévision pour lui. », dans un `role="status"` sous le bouton (toujours dans le document, même vide : une région vivante qui n'existe pas encore n'annonce rien). La phrase tombe dès que la carte bouge. Le lieu et l'adresse ne changent pas.
 - **Le titre du lieu prend le focus** : l'ancienne carte et son bouton disparaissent avec l'ancien lieu, le focus ne doit pas tomber dans le vide, et pour un lecteur d'écran c'est la phrase qui dit où l'on est arrivé. La page remonte en haut, là où le nouveau nom s'affiche. L'onglet reste celui des cartes (`vue=carte` dans l'adresse) et l'adresse du point se partage comme celle de tout lieu.
 
+### 6.7 Recherche : les lieux récents (J1)
+
+Sous le champ « Chercher une commune », quand il a le focus et que rien n'est tapé. Les lieux ouverts ces derniers temps se rouvrent d'un geste.
+
+```
+┌──────────────────────────────────┐
+│ [ Chercher une commune ]    ⌖    │  le focus est dans la recherche
+│ ┌──────────────────────────────┐ │
+│ │ Lieux récents                │ │  petit texte, encre faible
+│ │ Annecy, Haute-Savoie         │ │  boutons de 44 px
+│ │ ──────────────────────────── │ │
+│ │ Gap, Hautes-Alpes            │ │
+│ │ ──────────────────────────── │ │
+│ │ Effacer cette liste          │ │  encre faible, petit
+│ └──────────────────────────────┘ │
+└──────────────────────────────────┘
+```
+
+- **Quand** : la recherche a le focus et rien n'est tapé. Dès la première lettre, les résultats de la recherche prennent la place ; le focus qui sort de la recherche (clic ailleurs, Tab au-delà de la liste) ferme la liste ; un choix aussi. Tab depuis le champ passe par le bouton de position, puis par la liste.
+- **Quoi** : cinq lieux au plus, du plus récent au plus ancien, nommés comme les résultats de la recherche (« nom, département »). Un point de carte (I8) garde son nom de coordonnées. Ni les favoris (déjà dans la barre) ni le lieu ouvert. Dix sont gardés, pour que des favoris n'occupent pas la place des lieux que la barre ne montre pas.
+- **Pas dans la barre des favoris** : ce serait une seconde rangée en permanence à l'écran, pour une commodité. La liste n'apparaît que quand on cherche un lieu, c'est-à-dire quand elle sert.
+- **Où elle vit** : une clé à part dans le stockage du navigateur, comme le dernier lieu ; hors des préférences et hors de la sauvegarde (elle se reconstitue en quelques ouvertures). « Effacer cette liste » la vide ; « Purger les données locales » aussi, avec le dernier lieu.
+- **Ce que le lieu enregistré porte** : celui de la prévision, avec l'altitude lue, et non le lieu tel qu'on l'avait demandé (0 m pour une position, un lien sans altitude ou un point de carte).
+
 ## 7. Rédaction de l'interface
 
 - Nommer les choses par ce que l'utilisateur reconnaît. « Relevé du 17/08 à 14h », pas « cache hit, TTL expired ».

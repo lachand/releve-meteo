@@ -28,6 +28,7 @@ import { detectPhenomena } from '../../domain/phenomena';
 import { waveOutlook } from '../../domain/marine';
 import { dayNormal } from '../../domain/normals';
 import { rainCheck } from '../../domain/rainCheck';
+import { recentPlacesToShow } from '../../domain/recentPlaces';
 import { stationCheck } from '../../domain/stationCheck';
 import { stationTrace } from '../../domain/stationTrace';
 import { leadScores } from '../../domain/leadScores';
@@ -59,6 +60,7 @@ import { useGeolocation } from '../hooks/useGeolocation';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { useModelChoice } from '../hooks/useModelChoice';
 import { usePreferences } from '../hooks/usePreferences';
+import { useRecentPlaces } from '../hooks/useRecentPlaces';
 import { useServiceWorkerUpdate } from '../hooks/useServiceWorkerUpdate';
 import { useTerrain } from '../hooks/useTerrain';
 import { TERRAIN_KIND_LABELS } from '../modelPresentation';
@@ -191,6 +193,9 @@ export function App() {
   // d'Open-Meteo quand la position n'en donnait pas) : c'est lui qui sert
   // au terrain et au choix de la station de reference.
   const resolvedPlace = bundle?.place ?? place;
+  // Les lieux ouverts ces derniers temps se proposent sous la recherche ; celui de la prevision (avec son
+  // altitude lue) remplace le lieu tel qu'on l'a demande.
+  const recentPlaces = useRecentPlaces(resolvedPlace);
   const terrain = useTerrain(resolvedPlace);
   const geolocation = useGeolocation(setPlace);
 
@@ -550,7 +555,15 @@ export function App() {
         </div>
         <div className={styles.actions}>
           <div className={styles.searchColumn}>
-            <PlaceSearch onSelect={setPlace} />
+            <PlaceSearch
+              onSelect={setPlace}
+              recents={recentPlacesToShow(
+                recentPlaces.recents,
+                preferences.preferences.favourites,
+                place?.id ?? null,
+              )}
+              onClearRecents={recentPlaces.clear}
+            />
           </div>
           <div className={styles.buttons}>
             {place !== null && (

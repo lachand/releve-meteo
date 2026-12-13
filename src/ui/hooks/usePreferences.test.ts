@@ -1,7 +1,9 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as db from '../../data/cache/db';
+import { readLastPlace, writeLastPlace } from '../../data/cache/lastPlace';
 import { defaultPreferences, resetMemoryPreferencesForTests } from '../../data/cache/preferences';
+import { readRecentPlaces, writeRecentPlaces } from '../../data/cache/recentPlaces';
 import type { Place } from '../../domain/types';
 import * as storage from '../../pwa/storage';
 import { usePreferences } from './usePreferences';
@@ -105,6 +107,20 @@ describe('usePreferences', () => {
 
     expect(db.clearAllLocalData).toHaveBeenCalledOnce();
     expect(result.current.preferences).toEqual(defaultPreferences());
+  });
+
+  it('purgeLocalData oublie aussi le dernier lieu et les lieux récents', async () => {
+    // Ces deux listes disent où l'on a regardé la météo : « Purger » doit les effacer avec le reste.
+    writeLastPlace(virieu);
+    writeRecentPlaces([virieu, golfeDuMorbihan]);
+    const { result } = renderHook(() => usePreferences());
+
+    await act(async () => {
+      await result.current.purgeLocalData();
+    });
+
+    expect(readLastPlace()).toBeNull();
+    expect(readRecentPlaces()).toEqual([]);
   });
 
   it('enregistre la puissance crete valide et la persiste, null hors limites', () => {

@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Place } from '../../domain/types';
-import { readLastPlace, resetMemoryLastPlaceForTests, writeLastPlace } from './lastPlace';
+import {
+  clearLastPlace,
+  readLastPlace,
+  resetMemoryLastPlaceForTests,
+  writeLastPlace,
+} from './lastPlace';
 
 const VIRIEU: Place = {
   id: '45.4900:5.4700',
@@ -59,6 +64,24 @@ describe('lastPlace', () => {
       throw new Error('bloque');
     });
     resetMemoryLastPlaceForTests();
+    expect(readLastPlace()).toBeNull();
+  });
+
+  it('oublie le dernier lieu à la demande', () => {
+    writeLastPlace(VIRIEU);
+    clearLastPlace();
+    expect(readLastPlace()).toBeNull();
+  });
+
+  it('oublie aussi le dernier lieu gardé en mémoire quand le stockage est fermé', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('quota', 'QuotaExceededError');
+    });
+    writeLastPlace(VIRIEU);
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new DOMException('fermé', 'SecurityError');
+    });
+    clearLastPlace();
     expect(readLastPlace()).toBeNull();
   });
 });
