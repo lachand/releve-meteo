@@ -91,11 +91,15 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          target: google_apis
-          # Memoire explicite. Sur 877c46f et fa09cec (executions de PR), le processus de l'essai a ete tue
-          # (signal 9, « Process crashed », aucune assertion en echec) en pleine WidgetScreenshotTest, pendant
-          # que Play Services redemarrait ; les executions « push » des memes commits passaient. Si cela
-          # revient avec 4 Go, passer a `target: default` (image sans Play Services).
+          # Image AOSP, sans Play Services. Sur 877c46f, fa09cec puis e8eb5c8 (executions de PR), le
+          # processus de l'essai a ete tue (signal 9, « Process crashed », aucune assertion en echec) en
+          # pleine WidgetScreenshotTest ; les executions « push » des memes commits passaient. Le journal
+          # de l'emulateur de e8eb5c8 dit pourquoi : « Killing fr.releve.meteo: depends on provider
+          # com.google.android.gms/.fonts.provider.FontsProvider in dying proc com.google.android.gms
+          # .persistent ». Android tue un processus lie a un fournisseur de Play Services quand ce service
+          # plante, et il plante pendant la mise en route de l'emulateur. Sans Play Services, il n'y a
+          # plus rien a planter. La memoire explicite ci-dessous reste : elle n'etait pas la cause.
+          target: default
           ram-size: 4096M
           heap-size: 576M
           # Les deux essais qui lisent Open-Meteo en vrai (WidgetWorkerTest, SharedStorageTest) ont rendu
