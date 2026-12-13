@@ -486,6 +486,22 @@ export function isQuickObservation(value: unknown): value is QuickObservation;
 - **Réunion** : `mergeObservations(base, preferred)` garde une observation par identifiant, celle de `preferred` l'emporte, la plus récente en tête, 400 au plus. La restauration d'une sauvegarde l'appelle avec les observations de l'appareil comme `preferred` : restaurer ne fait jamais perdre une observation déjà gardée.
 - Le magasin (`data/cache/quickObservationsStore.ts`, clé `meteo-fr:quick-observations`, repli mémoire), le hook (`ui/hooks/useQuickObservations.ts`, objet à identité stable) et le fichier de sauvegarde (champ optionnel `quickObservations`, `isQuickObservation` pour chaque enregistrement) sont dans leurs couches ; la couche `domain/` n'en connaît rien.
 
+### 3.14 `freePoint.ts`
+
+Lieu libre : un point de la carte devient un lieu (I8). Pur : les coordonnées sont des paramètres, la carte n'est pas lue ici.
+
+```ts
+export const FREE_POINT = { decimals: 2 } as const; // un centième de degré, environ 1,1 km
+export function wrapLongitude(longitude: number): number;
+export function freePlace(latitude: number, longitude: number): Place | null;
+```
+
+- **Arrondi d'abord, jugement ensuite** : `freePlace` arrondit le point au centième de degré, puis le juge (`isWithinMetropolitanFrance`) : c'est le point que l'on ouvre qui doit être en France. Hors de France, ou coordonnées non finies, `null` : rien à ouvrir, l'interface le dit.
+- **Même identifiant que les liens partagés** : `lat.toFixed(4):lon.toFixed(4)`, de sorte qu'un lien vers les mêmes coordonnées rouvre le même lieu. Le nom est celui des coordonnées (« Point 45,76° N, 4,84° E »), `admin` et `alias` valent `null` : un point de carte n'est pas une commune.
+- **L'altitude vaut 0**, valeur que `openMeteoMapper` remplace par celle de la réponse du modèle (`place.elevation === 0` : « non résolue »). Elle n'est jamais inventée ici ; tout ce qui s'appuie sur l'altitude doit donc lire le lieu résolu (`bundle.place`), pas celui qui a été ouvert : l'étoile des favoris et les normales climatiques le font depuis I8.
+- **`wrapLongitude`** rend une longitude dans [-180, 180[ telle quelle (le calcul modulo y ajouterait une erreur d'arrondi : 4,84 deviendrait 4,840000000000032) et ramène les autres (Leaflet en rend de plus grandes quand le monde est répété à l'écran). Un zéro n'est jamais négatif (`|| 0`).
+- Le branchement est dans l'interface : `ui/hooks/useMapPicker.ts` écoute `contextmenu` (clic droit et appui long) et lit le centre de la carte pour le bouton, `ui/components/MapPicker.tsx` porte le réticule et le bouton, `viewModel.openPoint` ouvre le lieu et donne le focus au titre. La couche `domain/` n'en connaît rien.
+
 ## 4. Couche données
 
 ### 4.1 Correspondance des identifiants de modèle

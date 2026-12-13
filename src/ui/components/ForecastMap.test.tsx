@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { gridPoints } from '../../domain/grid';
 import type { ForecastGrid, GridSeries } from '../../domain/grid';
 import type { Place } from '../../domain/types';
@@ -242,5 +242,61 @@ describe('ForecastMap', () => {
     expect(
       screen.getByText('Orage prévu sur 1 case sur 9, niveau le plus élevé : orage fort.'),
     ).toBeInTheDocument();
+  });
+
+  describe('ouvrir un point de la carte (I8)', () => {
+    it('sans fonction d’ouverture (la carte du désaccord), ne propose ni bouton ni réticule', () => {
+      const { container } = render(
+        <ForecastMap place={place} model="arome" state={ready()} now={NOW} />,
+      );
+      expect(screen.queryByRole('button', { name: /Ouvrir le point/ })).not.toBeInTheDocument();
+      expect(container.querySelector('svg[aria-hidden="true"][focusable="false"]')).toBeNull();
+    });
+
+    it('ouvre le point au centre de la carte au bouton, sans altitude', async () => {
+      const onOpenPoint = vi.fn();
+      const user = userEvent.setup();
+      render(
+        <ForecastMap
+          place={place}
+          model="arome"
+          state={ready()}
+          now={NOW}
+          onOpenPoint={onOpenPoint}
+        />,
+      );
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Ouvrir le point au centre de la carte de prévision',
+        }),
+      );
+      expect(onOpenPoint).toHaveBeenCalledTimes(1);
+      expect(onOpenPoint).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: '45.7500:4.8500',
+          name: 'Point 45,75° N, 4,85° E',
+          elevation: 0,
+        }),
+      );
+    });
+
+    it('ouvre le point d’un clic droit ou d’un appui long', () => {
+      const onOpenPoint = vi.fn();
+      render(
+        <ForecastMap
+          place={place}
+          model="arome"
+          state={{ status: 'loading' }}
+          now={NOW}
+          onOpenPoint={onOpenPoint}
+        />,
+      );
+      fireEvent.contextMenu(screen.getByLabelText('Carte de prévision AROME autour de Lyon'), {
+        clientX: 0,
+        clientY: 0,
+      });
+      expect(onOpenPoint).toHaveBeenCalledTimes(1);
+      expect(onOpenPoint.mock.calls[0]?.[0]).toMatchObject({ id: '45.7500:4.8500' });
+    });
   });
 });

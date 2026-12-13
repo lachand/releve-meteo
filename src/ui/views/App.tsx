@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   getAirQuality,
   getClimate,
@@ -194,6 +194,32 @@ export function App() {
   const terrain = useTerrain(resolvedPlace);
   const geolocation = useGeolocation(setPlace);
 
+  // Un point de carte ouvert : le titre du lieu prend le focus au rendu suivant. L'ancienne carte (et
+  // son bouton) disparait avec le lieu, et un lecteur d'ecran ne dirait rien d'un lieu sans nom de commune.
+  // La demande passe par un etat, pas par une reference : la fonction d'ouverture part dans le modele de
+  // vue, qui se lit au rendu, et une reference ne se touche qu'en evenement ou en effet.
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const [pointRequest, setPointRequest] = useState<{
+    readonly id: string;
+    readonly count: number;
+  } | null>(null);
+  const openPoint = useCallback((point: Place) => {
+    setPointRequest((previous) => ({ id: point.id, count: (previous?.count ?? 0) + 1 }));
+    setPlace(point);
+  }, []);
+  // Chaque demande ne donne le focus qu'une fois, quand le lieu ouvert est bien celui qu'elle nomme.
+  const focusedRequest = useRef(0);
+  useEffect(() => {
+    if (
+      pointRequest !== null &&
+      pointRequest.count !== focusedRequest.current &&
+      place?.id === pointRequest.id
+    ) {
+      focusedRequest.current = pointRequest.count;
+      titleRef.current?.focus();
+    }
+  }, [place, pointRequest]);
+
   // La verification attend la prevision : elle a besoin de l'altitude
   // resolue pour retenir une station representative.
   const verification = useDataset(bundle === null ? null : `verification|${bundle.place.id}`, () =>
@@ -218,8 +244,12 @@ export function App() {
   const marine = useDataset(place !== null && coastal ? `marine|${place.id}` : null, () =>
     getMarine(place as Place),
   );
-  const climate = useDataset(place === null ? null : `normals|${place.id}`, () =>
-    getClimate(place as Place),
+  // Les normales se demandent a l'altitude du lieu que la prevision a resolu, jamais au 0 m d'un lieu
+  // ouvert sans altitude (lien sans `alt`, position, point de carte) : une normale au niveau de la
+  // mer, gardee un mois, fausserait l'ecart annonce (6,5 degres par kilometre).
+  const climate = useDataset(
+    bundle === null ? null : `normals|${bundle.place.id}|${Math.round(bundle.place.elevation)}`,
+    () => getClimate((bundle as ForecastBundle).place),
   );
   const vigilance = useDataset(place === null ? null : `vigilance|${place.id}`, () =>
     getVigilance(place as Place),
@@ -389,6 +419,7 @@ export function App() {
       navigate,
       favourites: preferences.preferences.favourites,
       openPlace: setPlace,
+      openPoint,
       quick: preferences.preferences.display.quick,
       alertRules: preferences.preferences.alerts.filter((rule) => rule.placeId === place.id),
       alertHits: evaluateAlerts({
@@ -448,6 +479,7 @@ export function App() {
     preferred,
     setPreferred,
     navigate,
+    openPoint,
     preferences.preferences.favourites,
     preferences.preferences.alerts,
     preferences.preferences.display.quick,
@@ -526,10 +558,12 @@ export function App() {
                 type="button"
                 className={styles.iconButton}
                 aria-pressed={isFavourite}
+                // Le lieu de la prevision, pas celui demande : un lieu ouvert sans altitude (position,
+                // lien partage, point de carte) est a 0 m jusqu'a la reponse du modele, qui lit la vraie.
                 onClick={() =>
                   isFavourite
                     ? preferences.removeFavourite(place.id)
-                    : preferences.addFavourite(place)
+                    : preferences.addFavourite(bundle?.place ?? place)
                 }
                 aria-label={isFavourite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
                 title={isFavourite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
@@ -569,7 +603,9 @@ export function App() {
         </div>
         {place !== null && (
           <div className={styles.placeBlock}>
-            <h1 className={styles.placeName}>{displayName}</h1>
+            <h1 ref={titleRef} tabIndex={-1} className={styles.placeName}>
+              {displayName}
+            </h1>
             <p className={styles.placeMeta}>
               {[
                 place.admin,

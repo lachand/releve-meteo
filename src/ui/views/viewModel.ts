@@ -103,6 +103,12 @@ export interface ForecastViewModel {
   readonly favourites: readonly Place[];
   /** Ouvre le releve d'un autre lieu, dans la vue courante. */
   readonly openPlace: (place: Place) => void;
+  /**
+   * Ouvre le releve d'un point de la carte (appui long, clic droit, bouton au centre). Comme
+   * `openPlace`, puis le titre du lieu prend le focus : le point n'a pas de nom de commune, c'est
+   * le titre qui le dit, et la carte qui portait le bouton disparait avec l'ancien lieu.
+   */
+  readonly openPoint: (place: Place) => void;
   /** Alertes personnelles de ce lieu, et celles que la prevision franchit. */
   /** Lecture rapide : l'accueil ne garde que l'essentiel. */
   readonly quick: boolean;

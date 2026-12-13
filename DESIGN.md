@@ -393,6 +393,41 @@ AUCUN LIEU                          VÉRIFICATION INDISPONIBLE
 
 Le contenu périmé n'est jamais grisé. Griser suggère « désactivé ». L'horodatage suffit à dire ce qu'il en est. Chaque jeu secondaire (ensemble, vérification, qualité de l'air, nowcast) a ses propres états : son absence ne bloque jamais la prévision principale.
 
+### 6.6 Cartes : ouvrir un point (I8)
+
+Sous la carte radar et sous la carte de prévision de l'onglet Cartes (pas sous celle du désaccord entre modèles : un troisième bouton identique ne dirait rien de plus). Un point de la carte devient un lieu, avec son relevé complet.
+
+```
+┌──────────────────────────────────────────────┐
+│ RADAR                                        │
+│ Pluie observée, deux dernières heures        │
+│ ┌────────────────────────────────────────┐   │
+│ │                   ┃                    │   │
+│ │                   ┃                    │   │
+│ │        ━━━━━━━         ━━━━━━━         │   │  le réticule, décoratif
+│ │                   ┃                    │   │
+│ │                   ┃                    │   │
+│ └────────────────────────────────────────┘   │
+│ [ Ouvrir le point au centre de la    ]       │  bouton de 44 px
+│ [ carte radar                        ]       │
+│ Un appui long ou un clic droit sur la        │
+│ carte en ouvre le point. Sans souris :       │
+│ déplacez la carte avec les flèches du        │
+│ clavier, puis ce bouton ouvre le point       │
+│ sous le réticule, au centre.                 │
+│ ┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈ │
+│ Ce point est hors de la France               │  la phrase du refus (role="status")
+│ métropolitaine : il n'y a pas de             │
+│ prévision pour lui.                          │
+└──────────────────────────────────────────────┘
+```
+
+- **Trois gestes, un résultat** : un clic droit, un appui long (l'événement `contextmenu` de Leaflet ; `TapHold` le simule sur Safari mobile) ou le bouton ouvrent le relevé du point. Le bouton est l'équivalent sans pointeur : le clavier déplace la carte avec les flèches, le bouton ouvre le point sous le réticule. Il fait 44 px et **nomme sa carte** (« Ouvrir le point au centre de la carte radar », « ... de la carte de prévision »), deux cartes cohabitant sur l'onglet. La phrase d'aide dit les trois gestes.
+- **Le réticule** : quatre traits fins au centre de la carte, de l'encre sur un trait de papier (lisible sur toutes les tuiles, en clair comme en sombre). Il est décoratif (`aria-hidden`, `pointer-events: none` : un clic au centre le traverse) et n'existe que sur les cartes qui savent ouvrir un point.
+- **Un point est nommé par ses coordonnées** : « Point 45,76° N, 4,84° E », au centième de degré (environ 1,1 km : la maille des modèles ne distingue rien de plus fin, deux appuis voisins rouvrent le même lieu). Pas de nom de commune : la pile gratuite n'a pas de géocodage inverse, et un nom deviné serait faux. L'altitude vient de la réponse du modèle, jamais d'une valeur inventée. Le lieu se met en favori et se renomme comme les autres.
+- **Hors de la France métropolitaine, rien ne s'ouvre et la carte le dit** : « Ce point est hors de la France métropolitaine : il n'y a pas de prévision pour lui. », dans un `role="status"` sous le bouton (toujours dans le document, même vide : une région vivante qui n'existe pas encore n'annonce rien). La phrase tombe dès que la carte bouge. Le lieu et l'adresse ne changent pas.
+- **Le titre du lieu prend le focus** : l'ancienne carte et son bouton disparaissent avec l'ancien lieu, le focus ne doit pas tomber dans le vide, et pour un lecteur d'écran c'est la phrase qui dit où l'on est arrivé. La page remonte en haut, là où le nouveau nom s'affiche. L'onglet reste celui des cartes (`vue=carte` dans l'adresse) et l'adresse du point se partage comme celle de tout lieu.
+
 ## 7. Rédaction de l'interface
 
 - Nommer les choses par ce que l'utilisateur reconnaît. « Relevé du 17/08 à 14h », pas « cache hit, TTL expired ».

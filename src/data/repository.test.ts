@@ -12,6 +12,7 @@ import { resetMemoryGeocodingStore } from './cache/geocodingStore';
 import {
   FORECAST_DAYS,
   getAirQuality,
+  getClimate,
   getEnsemble,
   getForecast,
   getForecastGrid,
@@ -319,6 +320,41 @@ describe('getAirQuality (throughCache : frais / reseau / perime / echec)', () =>
     server.use(http.get(AQ_URL, () => HttpResponse.error()));
     const result = await getAirQuality(place);
     expect(result.ok).toBe(false);
+  });
+});
+
+describe('getClimate', () => {
+  const ARCHIVE_URL = 'https://archive-api.open-meteo.com/v1/archive';
+
+  function serveNormals(elevations: string[]) {
+    server.use(
+      http.get(ARCHIVE_URL, ({ request }) => {
+        elevations.push(new URL(request.url).searchParams.get('elevation') ?? 'absent');
+        return HttpResponse.json({
+          daily: { time: ['1991-01-01'], temperature_2m_max: [5], temperature_2m_min: [1] },
+        });
+      }),
+    );
+  }
+
+  it('demande les normales a l altitude du lieu', async () => {
+    const elevations: string[] = [];
+    serveNormals(elevations);
+    await getClimate(place);
+    expect(elevations).toEqual(['468']);
+  });
+
+  it('garde les normales par altitude : un meme lieu a 0 m puis a 161 m demande deux fois', async () => {
+    // Une normale au niveau de la mer n'est pas celle du lieu (6,5 degres par kilometre) : la copie
+    // gardee un mois pour un lieu sans altitude ne doit jamais servir au lieu resolu.
+    const elevations: string[] = [];
+    serveNormals(elevations);
+    const unresolved: Place = { ...place, elevation: 0 };
+    const resolved: Place = { ...place, elevation: 161 };
+    await getClimate(unresolved);
+    await getClimate(resolved);
+    await getClimate(resolved);
+    expect(elevations).toEqual(['0', '161']);
   });
 });
 

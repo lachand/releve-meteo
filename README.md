@@ -45,6 +45,12 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   fois chacun avait raison, sans rien conclure avant 8 observations ; une
   valeur absente est « non noté », jamais « sec ». Gardé sur l'appareil et
   dans la sauvegarde.
+- **Ouvrir un point de la carte.** Sur la carte radar et la carte de
+  prévision, un clic droit, un appui long ou le bouton « Ouvrir le point au
+  centre de la carte » (un réticule, les flèches du clavier déplacent la
+  carte) ouvre le relevé de ce point, arrondi à 1 km environ et nommé par ses
+  coordonnées. Hors de la France métropolitaine, la carte dit qu'il n'y a pas
+  de prévision.
 - **Cartographie** : radar observé sur les deux dernières heures, carte
   de prévision sur 48 h (pluie et température du modèle retenu, une case
   tous les 12,5 km sur 100 km autour du lieu, valeurs écrites dans les

@@ -275,11 +275,15 @@ export async function peekVerifications(
   return cached?.value ?? null;
 }
 
-/** Normales 1991-2020 du lieu (maxima et minima quotidiens, ERA5), gardees un mois. */
+/**
+ * Normales 1991-2020 du lieu (maxima et minima quotidiens, ERA5), gardees un mois. La cle porte
+ * l'altitude : la normale d'un lieu a 0 m (altitude pas encore resolue) n'est pas celle du meme lieu
+ * a 161 m, et ne doit jamais lui servir.
+ */
 export function getClimate(place: Place): Promise<HttpResult<DatasetResult<ClimateDaily>>> {
   return throughCache({
     kind: 'normals',
-    placeId: place.id,
+    placeId: `${place.id}|${Math.round(place.elevation)}`,
     ttlMs: CACHE_TTL_MS.normals,
     fetcher: () =>
       fetchClimate({

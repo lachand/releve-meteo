@@ -16,6 +16,7 @@ import {
 } from '../../data/cache/lastPlace';
 import {
   defaultPreferences,
+  readPreferences,
   resetMemoryPreferencesForTests,
   writePreferences,
 } from '../../data/cache/preferences';
@@ -457,6 +458,47 @@ describe('App', { timeout: 30000 }, () => {
     expect(await favourites.findByText(/selon AROME$/)).toBeInTheDocument();
   });
 
+  it('enregistre en favori l altitude lue dans la prevision, pas le 0 d un lieu ouvert sans altitude', async () => {
+    server.use(...liveHandlers({ failVerification: true }));
+    // Un lien sans `alt` ouvre le lieu a 0 m ; le modele repond a 161 m et c'est cette altitude
+    // qui sert au terrain et au choix de la station : l'etoile doit garder la meme.
+    window.history.replaceState(null, '', '/?lat=45.76&lon=4.84&nom=Lyon');
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    expect(screen.getByText(/161 m/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Ajouter aux favoris' }));
+    const [saved] = readPreferences().favourites;
+    expect(saved?.id).toBe('45.7600:4.8400');
+    expect(saved?.elevation).toBe(161);
+  });
+
+  it('ouvre un point de la carte radar : le titre du lieu le nomme et prend le focus, le point est retenu', async () => {
+    server.use(...liveHandlers({ failVerification: true }));
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await user.click(screen.getByRole('tab', { name: 'Cartes' }));
+    const button = await screen.findByRole('button', {
+      name: 'Ouvrir le point au centre de la carte radar',
+    });
+
+    await user.click(button);
+    // Le point n'a pas de nom de commune : ses coordonnees arrondies le nomment.
+    const title = await screen.findByRole('heading', {
+      level: 1,
+      name: /^Point \d{2},\d{2}° N, \d,\d{2}° E$/,
+    });
+    // Le bouton disparait avec la carte : le titre prend le focus, et le lecteur d'ecran le lit.
+    expect(title).toHaveFocus();
+    expect(readLastPlace()?.name).toBe(title.textContent);
+    // La prevision de ce point arrive : l'onglet reste sur les cartes, recentrees sur lui, et l'altitude
+    // vient du modele (le point est ouvert a 0 m).
+    expect(
+      await screen.findByLabelText(/^Carte radar autour de Point /, {}, { timeout: 4000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/161 m/)).toBeInTheDocument();
+  });
+
   it('compare deux favoris dans un tableau : valeur, extremes, pluie, rafales et modele', async () => {
     // Sans mesure locale, le choix tient a la maille seule : AROME, a coup sur.
     server.use(...liveHandlers({ failVerification: true }));
@@ -618,6 +660,27 @@ describe('App', { timeout: 30000 }, () => {
     );
     expect(line.textContent).toMatch(/^[A-Z][\w -]+ prévoit un maximum de/);
     expect(line.textContent).toContain('réanalyse ERA5');
+  }, 20000);
+
+  it('demande les normales a l altitude lue dans la prevision, pas au 0 m d un lieu ouvert sans altitude', async () => {
+    // Un lien sans `alt`, une position ou un point de carte ouvrent un lieu a 0 m, que la reponse du modele
+    // remplace par 161 m : les normales du niveau de la mer, gardees un mois, fausseraient l'ecart annonce.
+    const elevations: string[] = [];
+    server.use(...liveHandlers());
+    server.use(
+      http.get('https://archive-api.open-meteo.com/v1/archive', ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        if (!params.has('daily')) {
+          return HttpResponse.json(live(archiveRaw));
+        }
+        elevations.push(params.get('elevation') ?? 'absent');
+        return HttpResponse.json(climateBody());
+      }),
+    );
+    window.history.replaceState(null, '', '/?lat=45.76&lon=4.84&nom=Lyon');
+    render(<App />);
+    await screen.findByText(/au-dessus de la normale 1991-2020 \(18/, {}, { timeout: 10000 });
+    expect(elevations).toEqual(['161']);
   }, 20000);
 
   it('montre mer et houle pour un lieu du littoral, et rien pour un lieu a l interieur', async () => {

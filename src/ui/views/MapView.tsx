@@ -39,7 +39,7 @@ export function MapView({ vm }: { readonly vm: ForecastViewModel }) {
           par image toutes les dix minutes ; une éventuelle extrapolation serait marquée « prévu ».
           Contrairement au reste du relevé, cette carte est une observation.
         </p>
-        <RadarMap key={vm.place.id} place={vm.place} />
+        <RadarMap key={vm.place.id} place={vm.place} onOpenPoint={vm.openPoint} />
       </Section>
       <Section eyebrow="Foudre" title="Éclairs observés par satellite, deux dernières heures">
         <p className={styles.lede}>
@@ -61,7 +61,14 @@ export function MapView({ vm }: { readonly vm: ForecastViewModel }) {
             ce que change le relief. La couche « Orage » montre où le modèle prévoit de
             l’instabilité, pas où la foudre frappe.
           </p>
-          <ForecastMap key={vm.place.id} place={vm.place} model={model} state={grid} now={vm.now} />
+          <ForecastMap
+            key={vm.place.id}
+            place={vm.place}
+            model={model}
+            state={grid}
+            now={vm.now}
+            onOpenPoint={vm.openPoint}
+          />
         </Section>
       )}
       <Section eyebrow="Incertitude" title="Où les modèles se contredisent, 48 heures">
