@@ -182,7 +182,14 @@ class MainActivityTest {
     fun theBackKeyGoesBackInThePageHistory() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             val start = loaded(scenario)
-            script(scenario, "history.pushState({etape: 1}, '', '#etape-un')")
+            // Une entree ajoutee par un script sans geste de l'utilisateur (history.pushState lance par evaluateJavascript)
+            // est ignoree par le retour de Chromium (intervention sur la manipulation de l'historique) : canGoBack reste
+            // faux, comme l'a montre la premiere execution. On navigue donc comme un lien touche, depuis l'application.
+            val target = (start.webUrl ?: error("pas d'adresse")).substringBefore('#') + "#etape-un"
+            scenario.onActivity { activity ->
+                val root = activity.window.decorView.findViewWithTag<View>(ROOT_TAG) as ViewGroup
+                (root.getChildAt(0) as WebView).loadUrl(target)
+            }
             val pushed = waitUntil("l'historique a une entree de plus", 15_000, scenario) { it.canGoBack && it.webUrl?.endsWith("#etape-un") == true }
             assertEquals(Lifecycle.State.RESUMED, pushed.state)
 
