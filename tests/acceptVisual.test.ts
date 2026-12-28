@@ -148,6 +148,10 @@ describe.skipIf(!hasPython)('scripts/accept-visual.sh', () => {
     // Rien n'est commite : on relit les images d'abord.
     expect(git(work, 'rev-parse', 'HEAD')).toBe(head);
     expect(result.stdout).toContain('Relire les images');
+    // Le script liste ce qui a change, pour qu'on sache quelles images ouvrir (un filtre de chemin qui ne
+    // correspondait a rien l'a deja laisse muet).
+    expect(result.stdout).toContain('accueil-chromium-linux.png');
+    expect(result.stdout).toContain('ancienne-chromium-linux.png');
   });
 
   it("retire l'etiquette restee d'un essai puis la pose, sur la PR de la branche", () => {

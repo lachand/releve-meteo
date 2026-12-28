@@ -104,6 +104,6 @@ tar -xzf "$tmp/unzipped/$ARCHIVE" -C "$root"
 
 echo
 echo "References ecrites (produites sur l'executeur de la CI) :"
-git status --short -- 'tests/e2e/*-snapshots'
+git status --short -- 'tests/e2e/*-snapshots/*.png'
 echo
 echo "Relire les images, puis les commiter : git add tests/e2e/*-snapshots"

@@ -27,6 +27,16 @@ export const TOLERANCE = STRICT
 
 export const SCHEMES = ['light', 'dark'] as const;
 
+/**
+ * A 380 px la barre d'onglets est fixee en bas de l'ecran et recouvrirait un feuillet photographie seul :
+ * on la rend invisible (sans changer la mise en page) pour ne photographier que le feuillet.
+ */
+export async function hideTabBar(page: Page): Promise<void> {
+  await page.addStyleTag({
+    content: 'nav:has([role="tablist"]) { visibility: hidden !important; }',
+  });
+}
+
 /** Polices chargees, graphiques dessines et reseau au repos avant la prise de vue. */
 export async function settle(page: Page): Promise<void> {
   await page.waitForLoadState('networkidle');

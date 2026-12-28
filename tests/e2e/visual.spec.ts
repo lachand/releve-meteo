@@ -1,9 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
 import { LYON_URL, stubApis } from './apiStub';
 import { expect, test } from './fixtures';
-import { SCHEMES, TOLERANCE, VISUAL_TAG, settle } from './visualSupport';
+import { SCHEMES, TOLERANCE, VISUAL_TAG, hideTabBar, settle } from './visualSupport';
 
-// Regression visuelle (TESTING.md 6.3) : dix ecrans, en clair et en sombre, au profil large (chromium,
+// Regression visuelle (TESTING.md 6.3) : onze ecrans, en clair et en sombre, au profil large (chromium,
 // 1280 px) et a 380 px (mobile-380). Horloge figee et API simulees par `stubApis` : seul un changement de
 // rendu fait echouer. Les references, la tolerance et la procedure pour accepter un changement voulu sont
 // dans `visualSupport.ts`. Firefox et WebKit rendent le texte autrement et n'ont pas de reference.
@@ -85,14 +85,37 @@ for (const colorScheme of SCHEMES) {
       await page.evaluate(() => document.fonts.ready);
       // La pastille repond tout de suite ; l'attente laisse le modele retenu se poser (la verification arrive).
       await sheet.getByRole('button', { name: 'Jeudi 14h', exact: true }).click();
-      // A 380 px la barre d'onglets est fixee en bas de l'ecran et recouvrirait la feuille : on la rend
-      // invisible (sans changer la mise en page) pour ne photographier que la feuille.
-      await page.addStyleTag({
-        content: 'nav:has([role="tablist"]) { visibility: hidden !important; }',
-      });
+      await hideTabBar(page);
       await page.waitForTimeout(800);
 
       await expect(sheet).toHaveScreenshot(`quand-${colorScheme}.png`, {
+        animations: 'disabled',
+        ...TOLERANCE,
+      });
+    },
+  );
+}
+
+// La comparaison des modeles est en bas de l'onglet Modeles, sous la ligne de flottaison : on photographie
+// son feuillet (le graphique des modeles superposes et ses reglages).
+for (const colorScheme of SCHEMES) {
+  test(
+    `capture : comparaison, theme ${colorScheme}`,
+    { tag: VISUAL_TAG },
+    async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'References de rendu : Chromium seulement');
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+      await stubApis(page);
+      await page.goto(`${LYON_URL}&vue=modeles`);
+      const sheet = page
+        .getByRole('heading', { name: 'Tous les modèles superposés' })
+        .locator('xpath=ancestor::section');
+      await expect(sheet).toBeVisible({ timeout: 15000 });
+      await expect(sheet.getByRole('img').first()).toBeVisible();
+      await hideTabBar(page);
+      await settle(page);
+
+      await expect(sheet).toHaveScreenshot(`comparaison-${colorScheme}.png`, {
         animations: 'disabled',
         ...TOLERANCE,
       });
