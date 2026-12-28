@@ -66,6 +66,34 @@ for (const colorScheme of SCHEMES) {
   }
 }
 
+// Le premier lancement (K10) : les trois cartes seules. Les autres captures partent d'un appareil qui les a
+// deja fermees (tests/e2e/fixtures.ts) : une capture de la fenetre montrerait sinon les cartes a la place du
+// releve. Ici l'appareil est neuf, sur l'accueil de recherche, et on photographie les cartes elles-memes.
+test.describe('premier lancement', () => {
+  test.use({ firstLaunch: true });
+
+  for (const colorScheme of SCHEMES) {
+    test(
+      `capture : premier lancement, theme ${colorScheme}`,
+      { tag: VISUAL_TAG },
+      async ({ page, browserName }) => {
+        test.skip(browserName !== 'chromium', 'References de rendu : Chromium seulement');
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+        await stubApis(page);
+        await page.goto('/');
+        const cards = page.getByRole('region', { name: 'Ce que garantit chaque étiquette' });
+        await expect(cards).toBeVisible();
+        await settle(page);
+
+        await expect(cards).toHaveScreenshot(`premier-lancement-${colorScheme}.png`, {
+          animations: 'disabled',
+          ...TOLERANCE,
+        });
+      },
+    );
+  }
+});
+
 // « Quand ? » est sous la ligne de flottaison de la capture de l'accueil : on photographie la feuille
 // elle-meme, dans son etat le plus charge (une heure lointaine, avec la bascule de modele et la pluie).
 for (const colorScheme of SCHEMES) {
