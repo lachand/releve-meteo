@@ -6,6 +6,8 @@ import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.SystemClock
 import android.provider.MediaStore
+import android.view.InputDevice
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -50,6 +52,9 @@ class MainActivityTest {
     )
 
     private fun snapshot(scenario: ActivityScenario<MainActivity>): Snapshot {
+        // L'etat du scenario attend la file principale (waitForIdleSync) : il se lit ici, sur le fil de l'essai, et
+        // jamais dans onActivity, qui s'execute sur le fil principal et ferait echouer l'appel.
+        val current = scenario.state
         lateinit var result: Snapshot
         scenario.onActivity { activity ->
             val root = activity.window.decorView.findViewWithTag<View>(ROOT_TAG) as ViewGroup
@@ -71,7 +76,7 @@ class MainActivityTest {
                     canGoBack = web.canGoBack(),
                     rootColor = (background as? ColorDrawable)?.color,
                     lightStatusBar = appearance?.let { (it and WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS) != 0 },
-                    state = scenario.state,
+                    state = current,
                 )
         }
         return result
@@ -102,11 +107,14 @@ class MainActivityTest {
     private fun loaded(scenario: ActivityScenario<MainActivity>): Snapshot =
         waitUntil("la page se charge", 60_000, scenario) { it.webProgress == 100 && it.webUrl?.startsWith("https://${WebAssets.HOST}/") == true }
 
+    /** La touche Retour comme `UiDevice.pressBack()` l'envoie : source clavier, clavier virtuel. */
     private fun pressBack() {
         val automation = instrumentation.uiAutomation
-        val now = SystemClock.uptimeMillis()
-        automation.injectInputEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, 0), true)
-        automation.injectInputEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK, 0), true)
+        val down = SystemClock.uptimeMillis()
+        fun key(action: Int, at: Long) =
+            KeyEvent(down, at, action, KeyEvent.KEYCODE_BACK, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD)
+        automation.injectInputEvent(key(KeyEvent.ACTION_DOWN, down), true)
+        automation.injectInputEvent(key(KeyEvent.ACTION_UP, SystemClock.uptimeMillis()), true)
     }
 
     /** Une capture de l'ecran (rangee avec celles des widgets) ; l'emulateur n'en donne pas toujours : sans image, rien n'est range. */
