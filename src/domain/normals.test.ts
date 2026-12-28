@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NORMALS, anomalyAgainst, dayNormal } from './normals';
+import { NORMALS, anomalyAgainst, dayNormal, windowDays } from './normals';
 import type { ClimateDaily } from './normals';
 
 /** Une serie quotidienne sur `years` annees, de 2001 a 2000 + years, constante par defaut. */
@@ -123,5 +123,57 @@ describe('anomalyAgainst', () => {
   it('laisse a null ce qui n a pas de valeur, jamais un ecart a zero', () => {
     expect(anomalyAgainst({ tempMax: null, tempMin: 12 }, normal)).toEqual({ max: null, min: 2 });
     expect(anomalyAgainst({ tempMax: 22, tempMin: null }, normal)).toEqual({ max: 2, min: null });
+  });
+});
+
+describe('windowDays', () => {
+  const data: ClimateDaily = {
+    dates: [
+      '2001-09-24',
+      '2001-09-25',
+      '2001-09-28',
+      '2001-10-01',
+      '2001-10-02',
+      '2002-02-29',
+      '2001-12-31',
+    ],
+    tempMax: [1, 2, 3, 4, 5, 6, 7],
+    tempMin: [0, 0, 0, 0, 0, 0, 0],
+  };
+
+  it('rend, avec sa date, chaque jour a trois jours ou moins de la date, quelle que soit l annee', () => {
+    expect(windowDays(data, '09-28')).toEqual([
+      { index: 1, date: '2001-09-25' },
+      { index: 2, date: '2001-09-28' },
+      { index: 3, date: '2001-10-01' },
+    ]);
+  });
+
+  it('ignore le 29 fevrier, y compris quand il est la date demandee (comptee comme le 28)', () => {
+    expect(windowDays(data, '02-28')).toEqual([]);
+    const withFebruary: ClimateDaily = {
+      dates: ['2004-02-26', '2004-02-29', '2004-03-02'],
+      tempMax: [1, 2, 3],
+      tempMin: [0, 0, 0],
+    };
+    expect(windowDays(withFebruary, '02-29')).toEqual([
+      { index: 0, date: '2004-02-26' },
+      { index: 2, date: '2004-03-02' },
+    ]);
+  });
+
+  it('circule d une fin d annee a l autre', () => {
+    expect(windowDays(data, '01-01')).toEqual([{ index: 6, date: '2001-12-31' }]);
+  });
+
+  it('rend null pour une date illisible, et ignore une date illisible de la serie', () => {
+    expect(windowDays(data, 'septembre')).toBeNull();
+    expect(windowDays(data, '13-40')).toBeNull();
+    const broken: ClimateDaily = {
+      dates: ['2001-xx-yy', '2001-09-28'],
+      tempMax: [1, 2],
+      tempMin: [0, 0],
+    };
+    expect(windowDays(broken, '09-28')).toEqual([{ index: 1, date: '2001-09-28' }]);
   });
 });

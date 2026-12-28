@@ -114,6 +114,23 @@ export async function openAllSheets(page: Page): Promise<void> {
   await expect(closed).toHaveCount(0);
 }
 
+/**
+ * Ouvre un feuillet replie (`section#section-<id>` : un `details` et son `summary`) et attend qu'il le soit.
+ * Un clic sur le resume peut etre avale quand la page se rend au meme instant : le feuillet reste ferme (vu
+ * sous Firefox en CI, cause supposee et non prouvee). On relit donc l'etat et on recommence tant qu'il n'est
+ * pas ouvert, sans jamais refermer un feuillet deja ouvert ; un feuillet qui ne s'ouvre jamais fait echouer
+ * l'essai a l'echeance.
+ */
+export async function openSheetIn(sheet: Locator): Promise<void> {
+  const details = sheet.locator('details').first();
+  await expect(async () => {
+    if ((await details.getAttribute('open')) === null) {
+      await sheet.locator('summary').first().click();
+    }
+    await expect(details).toHaveAttribute('open', '', { timeout: 1000 });
+  }).toPass({ timeout: 15000 });
+}
+
 /** Un lieu a enregistrer en favori avant que la page ne s'ouvre (voir `seedFavourites`). */
 export interface SeededPlace {
   readonly name: string;

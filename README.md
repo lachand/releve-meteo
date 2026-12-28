@@ -63,6 +63,12 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   prévue de la nuit par tranches, avec le modèle nommé, sa bascule et le
   modèle qui complète quand le modèle retenu ne la donne pas. Aucun avis sur la
   nuit.
+- **Rang et extrêmes du jour.** « Climat », feuillet replié de l'onglet
+  Aujourd'hui : où se place le maximum et le minimum prévus aujourd'hui parmi
+  les jours comparables de 1991 à 2020 (les sept jours autour de la date, sur
+  trente ans, d'après la réanalyse ERA5 déjà lue pour la normale), puis le
+  jour le plus bas et le plus haut de ces jours. Un rang indicatif, dit
+  « estimé », jamais un record de station.
 - **Juger les modèles chez vous.** « Qu'y a-t-il dehors ? », sous
   « Maintenant » : un geste (il pleut, sec, brouillard, neige) fige ce que
   chaque modèle prévoyait pour l'heure, et le dit tout de suite. Dans

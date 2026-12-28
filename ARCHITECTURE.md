@@ -43,6 +43,7 @@ src/
 │   ├── sun.ts             # hauteur du soleil (formule NOAA)
 │   ├── astro.ts           # lune (phase, eclairement, lever, coucher, prochaines phases) et crepuscules, calcules (K8)
 │   ├── nightSky.ts        # la nuit (du crepuscule civil du soir a celui du matin) et la nebulosite prevue heure par heure (K8)
+│   ├── records.ts         # rang d'une valeur parmi les jours comparables de 1991 a 2020, et extremes de ces jours, reanalyse (K9)
 │   ├── satellite.ts       # satellite observe : produits, zone, images a montrer
 │   ├── marine.ts          # mer : vagues, houle, clapot, eau, niveau de la mer et marees
 │   ├── soil.ts            # sol, neige au sol et ET0 d'ICON : profil du sol, hauteur de neige, bilan pluie moins ET0 sur 7 jours
@@ -894,6 +895,34 @@ export function nightClouds(points: readonly (AlertPoint | null)[], window: Nigh
 
 La présentation (pur, `src/ui/`) : `astroPresentation.ts` (les huit noms de phase, « Gibbeuse décroissante, 95 % du disque éclairé. », l'heure arrondie à la minute, « pas de lever aujourd'hui », la date de la prochaine pleine lune, les lignes de crépuscule, la phrase de la nuit, chaque tranche, le modèle de chaque morceau et la phrase « n'a pas la nébulosité pour ces heures : elle vient de »). L'éclairement n'est jamais arrondi à « 100 % » sans pleine lune ni à « 0 % » sans nouvelle lune. **Aucune phrase ne juge la nuit** (ni « bonne nuit pour observer », ni conseil).
 
+### 3.27 `records.ts`
+
+Rang et extrêmes du jour (K9) : où se place la prévision du jour parmi les **jours comparables** de la réanalyse ERA5, de 1991 à 2020. Pur : aucune requête, aucune horloge, aucun `Date.now()` ; les données sont celles que `normals.ts` lit déjà.
+
+```ts
+// normals.ts (partagé)
+export interface WindowDay { index: number; date: string }
+export function windowDays(climate: ClimateDaily, monthDay: string): readonly WindowDay[] | null;   // la fenêtre des normales
+
+// records.ts
+export const RECORDS: { minSamples: 100 };
+export type ClimateSeries = 'tempMax' | 'tempMin';
+export interface DayExtreme { value: number; date: string }            // la valeur et le jour qui l'a portée
+export interface ComparableDays { values: readonly number[]; years: number; lowest: DayExtreme; highest: DayExtreme }
+export interface Standing { samples: number; below: number; equal: number; above: number; share: number }
+export function comparableDays(climate: ClimateDaily, monthDay: string, series: ClimateSeries): ComparableDays | null;
+export function standingOf(days: ComparableDays, value: number): Standing;
+```
+
+- **Aucune requête de plus, aucun hôte de plus** : le rang se calcule sur la série quotidienne de 1991 à 2020 (maximum et minimum) que l'application lit déjà **une fois par lieu** pour ses normales (`getClimate`, genre `normals`, 30 jours de garde). La taille de la réponse et le quota sont ceux des normales, déjà payés ; la requête et la version du cache ne changent pas. **La pluie est écartée de K9** : elle demanderait `precipitation_sum` dans la requête (une variable de plus pour tous les lieux) et ni la taille ni le quota ne se mesuraient le jour du développement (BACKLOG, Écarts constatés).
+- **Les jours comparables sont ceux des normales** : `windowDays` est la **seule définition** de la fenêtre (3 jours de part et d'autre de la date, sur toute la période, circulaire d'une fin d'année à l'autre, 29 février ignoré), partagée par `dayNormal` et `comparableDays`. Au plus 7 × 30 = 210 valeurs.
+- **Rien n'est dit sur trop peu de jours** : `comparableDays` rend `null` sous 20 années ayant une valeur (`NORMALS.minYears`) ou sous 100 valeurs (`RECORDS.minSamples`), ou pour une date illisible. Une valeur absente n'est ni comptée ni prise pour zéro.
+- **Le rang** (`standingOf`) compte les jours strictement plus bas, égaux et strictement plus hauts ; `share` est le **rang moyen** (les égaux comptent pour moitié), de 0 à 1. Les extrêmes (`lowest`, `highest`) gardent le **jour le plus récent** à égalité (les dates de la série sont dans l'ordre).
+- **La période se dit « de 1991 à 2020 »**, jamais « depuis 1991 » : la série s'arrête en 2020.
+- Tests : `records.test.ts` (**100 %**, écrits avant le module) contre un recalcul **indépendant en Python** (formule de la série fabriquée dans `tests/fixtures/climateFormula.ts`, neuf cas : bornes de l'année, 29 février, valeurs hors de la série, égalités) ; `normals.test.ts` gagne les cas de `windowDays` (fenêtre circulaire, 29 février, date illisible).
+
+La présentation (pur, `src/ui/`) : `recordsPresentation.ts` (« plus élevé que celui de 87 % des jours comparables », retourné en « plus bas que celui de 88 % » sous la moitié, « sans exception » au-dessus ou au-dessous de tous avec leur nombre, « identique » quand tous sont égaux, **jamais 0 % ni 100 %** : l'arrondi à 100 s'écrit « d'au moins 99 % »). La phrase nomme le modèle qui prévoit, la période et la source (« réanalyse ERA5, estimation »).
+
 ## 4. Couche données
 
 ### 4.1 Correspondance des identifiants de modèle
@@ -1490,6 +1519,16 @@ export function loadEntryForecastOutcome(entry, now, options: { force: boolean }
 - **Provenance** : chaque valeur de la lune et des crépuscules porte `data-donnee="astro-..."` et `data-provenance="computed"` ; la moyenne et chaque tranche de la nuit portent `data-donnee="astro-nuit-..."` et `data-provenance="forecast"`. Les titres des tableaux disent « calculé, heure de Paris ». La phrase de la nuit ne porte de provenance que quand elle dit un chiffre prévu (pas pour « Aucune valeur de nébulosité »).
 - **Ce que la page ne dit pas** : le jugement de la nuit. Les tranches disent « ciel dégagé », « ciel variable » ou « ciel couvert » avec leur étendue en pourcentage ; la note rappelle que la nébulosité totale ne distingue pas un voile haut d'un plafond bas.
 
+### 4.22 Rang et extrêmes du jour (K9)
+
+**Aucun hôte nouveau, aucune requête de plus, rien d'écrit sur l'appareil** : le feuillet lit la série de 1991 à 2020 que l'application charge déjà pour l'écart à la normale (`vm.climate`). Ni préférences, ni sauvegarde, ni cache propre.
+
+- **Câblage** : le feuillet est `Collapsible` d'identifiant `records` (« Climat », « Rang et extrêmes du jour, sur 30 ans »), **replié d'office**, placé après « Repères du jour » et avant « Qualité de l'air et pollens », chargé à la demande (`lazy`), **absent en lecture rapide** et **absent tant que la série n'est pas lue** (comme la ligne de normale : un échec de la réanalyse n'invente rien). `RecordsPanel` reçoit la série, la date du jour (`vm.today`), le modèle retenu et le maximum et le minimum prévus **d'aujourd'hui** (le jour de `vm.days` dont la date est `vm.today`, jamais le premier jour venu).
+- **Provenance** : « AROME prévoit un maximum de 24 °C aujourd'hui » porte `data-donnee="records-max-prevu"` et `data-provenance="forecast"` (le modèle est nommé) ; le rang (`records-max-rang`) et chaque extrême (`records-max-plus-bas`, `records-max-plus-haut`, et les mêmes pour `min`) portent `data-provenance="estimated"`. Les phrases et les légendes de tableau disent « réanalyse ERA5, estimation ».
+- **Mise en page** : une phrase par série dont la prévision existe, puis **un tableau par série** (légende : série, nombre de jours sur combien d'années, période, source ; lignes « Le plus bas » et « Le plus haut », date sous la valeur) côte à côte quand la place le permet, l'un sous l'autre sinon ; **jamais de zone défilante** (une première version à deux colonnes de série débordait à 380 px et `axe` le signalait : `scrollable-region-focusable`).
+- **Ce que le feuillet ne dit pas** : un record de station (le mot « record » n'y figure que dans la note qui le nie, dans une phrase qui dit aussi « réanalyse »), un jugement du jour (aucun « exceptionnel », « anormal », « canicule »), un rang sur trop peu de jours (« Pas assez de jours comparables »).
+- **Le rang est indicatif** : il compare une prévision à une réanalyse sur une maille d'environ 30 km, d'une autre résolution que le modèle ; la note le dit, comme elle dit que les égalités comptent pour moitié.
+
 ## 5. Contrat d'états de l'interface
 
 Tout écran consommant des données expose quatre états, tous implémentés et tous testés :
@@ -1502,3 +1541,5 @@ Tout écran consommant des données expose quatre états, tous implémentés et 
 | `error` | `HttpResult.ok === false` et pas de cache | cause et action de reprise |
 
 Le cas `stale` n'est pas un état séparé : c'est `ready` avec un bandeau d'horodatage. Voir `DESIGN.md`.
+
+**Le code d'un panneau qui n'arrive pas** n'est pas une erreur de données et ne doit jamais blanchir la page. Chaque panneau importé à la demande (`lazy`) passe par `LazyBoundary` (`src/ui/components/LazyBoundary.tsx`) : `Suspense` pour l'attente, et une garde d'erreur de rendu qui remplace **ce seul panneau** par une phrase annoncée comme un statut (`role="status"`), dite par `src/ui/lazyFailure.ts` (`failureText('Ce feuillet' | 'Cet onglet' | 'Ce réglage')`). Sans garde, React démonte tout l'arbre à la première erreur de rendu non attrapée : une page blanche. La panne a été vue en bout en bout (`refresh.spec.ts`, réseau coupé juste après le premier rendu) le jour où le feuillet « Rang et extrêmes du jour » est devenu le premier panneau demandé **après** le premier rendu, parce que sa série arrive après la prévision. Trois sites : les feuillets de la vue du jour (`TodayView.tsx`), l'onglet affiché (`App.tsx`, une garde par onglet, `key={view}`, pour qu'un onglet en panne ne cache pas les autres) et le réglage de la clé (`Settings.tsx`). La garde **ne rejoue pas** la requête : elle dit la panne, et un rechargement la répare. Le service worker garde les fichiers hashés une fois installé (`SERVICE_WORKER.md`) ; la garde couvre le cas où il n'a pas encore pris la main (première visite) ou n'a pas le fichier.

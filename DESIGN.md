@@ -395,6 +395,8 @@ AUCUN LIEU                          VÉRIFICATION INDISPONIBLE
 
 Le contenu périmé n'est jamais grisé. Griser suggère « désactivé ». L'horodatage suffit à dire ce qu'il en est. Chaque jeu secondaire (ensemble, vérification, qualité de l'air, nowcast) a ses propres états : son absence ne bloque jamais la prévision principale.
 
+**Un panneau dont le code n'arrive pas** (le réseau a coupé entre le rendu et le téléchargement du morceau de code d'un feuillet, d'un onglet ou d'un réglage chargé à la demande) est remplacé, **lui seul**, par une phrase en ton faible annoncée comme un statut : « Ce feuillet n'a pas pu se charger, le réseau a peut-être coupé. Rechargez la page pour le revoir. » (« Cet onglet », « Ce réglage » selon le cas). Le reste de la page reste en place et reste utilisable. Jamais de page blanche, jamais de promesse de reprise automatique.
+
 ### 6.6 Cartes : ouvrir un point (I8)
 
 Sous la carte radar et sous la carte de prévision de l'onglet Cartes (pas sous celle du désaccord entre modèles : un troisième bouton identique ne dirait rien de plus). Un point de la carte devient un lieu, avec son relevé complet.
@@ -1053,6 +1055,47 @@ Feuillet « Astronomie » de l'onglet Aujourd'hui, **replié d'office**, juste a
 - **380 px** : les deux tableaux défilent dans leur cadre (jamais la page) ; seul le `summary` du feuillet est une commande, à 44 px.
 - **Impression** : tout le feuillet s'imprime tel quel (aucune commande à cacher), les tableaux sans défilement.
 - **Visuel** : le feuillet est replié et loin sous le premier écran de l'accueil ; **aucune référence visuelle ne change**.
+
+### 6.23 Aujourd'hui : rang et extrêmes du jour (K9)
+
+Feuillet « Climat » de l'onglet Aujourd'hui, **replié d'office**, après « Repères du jour » et avant « Qualité de l'air et pollens », absent en lecture rapide et tant que la réanalyse n'est pas lue. Il répond à : « cette température est-elle courante, pour cette date ? ».
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ CLIMAT                                                   │
+│ Rang et extrêmes du jour, sur 30 ans                 ▾   │
+│ ──────────────────────────────────────────────────────── │
+│ ICON-D2 prévoit un maximum de 28 °C aujourd'hui : plus   │  corps --pas-m, titre
+│ élevé que celui de 74 % des jours comparables de 1991 à  │  (« prévu » puis « estimé »)
+│ 2020 (réanalyse ERA5, estimation).                       │
+│ ICON-D2 prévoit un minimum de 18 °C aujourd'hui : plus   │
+│ élevé que celui de 69 % des jours comparables de 1991 à  │
+│ 2020 (réanalyse ERA5, estimation).                       │
+│                                                          │
+│ MAXIMUM DES JOURS COMPARABLES : 210 JOURS SUR 30 ANS,    │  petites capitales
+│ DE 1991 À 2020 (RÉANALYSE ERA5, ESTIMATION)              │
+│ Le plus bas    5,0 °C                                    │
+│                le 27 septembre 2014                      │  petit, ton faible
+│ Le plus haut   35,0 °C                                   │
+│                le 29 septembre 2019                      │
+│ (le même tableau pour le minimum)                        │
+│                                                          │
+│ Jours comparables : les 7 jours autour de la date ...    │  note, ton faible
+│ Les extrêmes ne sont pas des records de station : la     │
+│ réanalyse lisse les extrêmes, et la série s'arrête en    │
+│ 2020.                                                    │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **Deux provenances dans une phrase, chacune à sa place.** La prévision (« ICON-D2 prévoit un maximum de 28 °C aujourd'hui ») est `forecast` et nomme son modèle ; tout ce qui vient de la réanalyse (le rang, les extrêmes) est `estimated` et le dit en toutes lettres : « réanalyse ERA5, estimation ». Aucune pastille : les mots portent la provenance, les attributs `data-donnee` / `data-provenance` la rendent vérifiable.
+- **Le rang se lit du côté court.** Au-dessus de la moitié des jours comparables : « plus élevé que celui de 74 % des jours comparables » ; en dessous : « plus bas que celui de 88 % des jours comparables » (le complément, pas « 12 % »). **Jamais « 0 % » ni « 100 % »** : au-dessus ou au-dessous de **tous**, on écrit « plus élevé que celui des 210 jours comparables, sans exception » ; quand l'arrondi donnerait 100 mais que ce n'est pas tous, « d'au moins 99 % » ; quand tous les jours sont égaux, « identique ». Les égalités comptent pour moitié (la note le dit).
+- **La période est « de 1991 à 2020 »**, jamais « depuis 1991 » : la série s'arrête en 2020. Le titre dit « sur 30 ans », la légende dit le nombre de jours (« 210 jours sur 30 ans »).
+- **Le mot « record » n'est écrit qu'une fois**, pour le nier : « Les extrêmes ne sont pas des records de station : la réanalyse lisse les extrêmes, et la série s'arrête en 2020. » Les extrêmes sont ceux de la réanalyse sur la fenêtre, pas ceux d'une station.
+- **Aucun jugement** : ni « exceptionnel », ni « anormal », ni conseil. Un rang et deux extrêmes, avec leur date.
+- **Mise en page** : un tableau par série (Maximum, Minimum), côte à côte quand la place le permet, l'un sous l'autre à 380 px ; la date sous la valeur, pas de colonne de plus ; **aucune zone défilante**. Sans prévision pour le jour (ou sans minimum prévu), la phrase manque et le tableau reste ; sans assez de jours comparables, le feuillet dit « Pas assez de jours comparables dans la réanalyse pour situer cette date » et n'affiche aucun chiffre.
+- **Visuel** : le feuillet est replié et loin sous le premier écran de l'accueil ; **aucune référence visuelle ne change**.
+- **Impression** : tout le feuillet s'imprime tel quel (aucune commande à cacher), les tableaux sans défilement.
+- **Si son code n'arrive pas** : la phrase du paragraphe « États non nominaux » (6.5) remplace le contenu du feuillet, et le titre du feuillet reste.
 
 ## 7. Rédaction de l'interface
 

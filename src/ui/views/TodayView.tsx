@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+import { lazy } from 'react';
 import { briefingAt } from '../../domain/briefing';
 import { bestDryWindow } from '../../domain/dryWindow';
 import { solarOutlook } from '../../domain/solarOutlook';
@@ -8,12 +8,14 @@ import { lastCoveredIndex, whenWindow } from '../../domain/whenPicks';
 import { briefingSentence } from '../briefingPresentation';
 import { useQuickObservations } from '../hooks/useQuickObservations';
 import { NORMALS_CAVEAT, normalSentence } from '../normalsPresentation';
+import { RECORDS_SHEET_TITLE } from '../recordsPresentation';
 import { AerodromeLine } from '../components/AerodromeLine';
 import { AirQualityPanel } from '../components/AirQualityPanel';
 import { AlertBanner, AlertRulesEditor } from '../components/Alerts';
 import { ConditionsPanel } from '../components/ConditionsPanel';
 import { DailyList } from '../components/DailyList';
 import { DryWindowPanel } from '../components/DryWindowPanel';
+import { LazyBoundary } from '../components/LazyBoundary';
 import { MarinePanel } from '../components/MarinePanel';
 import { MountainPanel } from '../components/MountainPanel';
 import { shouldShowMountain } from '../mountainPresentation';
@@ -57,6 +59,11 @@ const AstroPanel = lazy(() =>
   import('../components/AstroPanel').then((m) => ({ default: m.AstroPanel })),
 );
 
+// Le rang du jour et les extremes de 30 ans : un feuillet replie par defaut, charge a part comme les autres.
+const RecordsPanel = lazy(() =>
+  import('../components/RecordsPanel').then((m) => ({ default: m.RecordsPanel })),
+);
+
 export const PHENOMENA_HORIZON_HOURS = 72;
 
 export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
@@ -98,6 +105,9 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
           ),
         });
 
+  // Le jour prevu dont le rang est dit : aujourd'hui, jamais le premier jour venu (aujourd'hui peut manquer).
+  const recordsDay = vm.days.find((day) => day.date === vm.today);
+
   const dryWindow = bestDryWindow({
     points: cascade.points.filter((point) => point !== null),
     now: vm.now,
@@ -120,14 +130,14 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
   const avalancheSheet =
     vm.avalanche === null ? null : (
       <Collapsible id="avalanche" eyebrow="Montagne" title="Bulletin d’avalanche" defaultOpen>
-        <Suspense fallback={<p className="note">Chargement du bulletin…</p>}>
+        <LazyBoundary fallback={<p className="note">Chargement du bulletin…</p>}>
           <AvalanchePanel
             view={vm.avalanche}
             elevation={vm.place.elevation}
             now={vm.now}
             onOpenSettings={vm.openSettings}
           />
-        </Suspense>
+        </LazyBoundary>
       </Collapsible>
     );
 
@@ -268,9 +278,9 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
               title="Production solaire sur 48 heures"
               defaultOpen
             >
-              <Suspense fallback={<p className="note">Chargement de l’estimation…</p>}>
+              <LazyBoundary fallback={<p className="note">Chargement de l’estimation…</p>}>
                 <SolarPanel outlook={solar} peakKwp={vm.peakKwp} today={vm.today} />
-              </Suspense>
+              </LazyBoundary>
             </Collapsible>
           )}
 
@@ -303,14 +313,28 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
           )}
 
           <Collapsible id="soil" eyebrow="Jardin, terre et neige" title="Sol, neige et eau">
-            <Suspense fallback={<p className="note">Chargement du sol…</p>}>
+            <LazyBoundary fallback={<p className="note">Chargement du sol…</p>}>
               <SoilPanel state={vm.soil} now={vm.now} />
-            </Suspense>
+            </LazyBoundary>
           </Collapsible>
 
           <Collapsible id="conditions" eyebrow="Repères du jour" title="Soleil, rosée, gel">
             <ConditionsPanel nowPoint={nowPoint} today={vm.days[0] ?? null} />
           </Collapsible>
+
+          {vm.climate !== null && (
+            <Collapsible id="records" eyebrow="Climat" title={RECORDS_SHEET_TITLE}>
+              <LazyBoundary fallback={<p className="note">Chargement du climat…</p>}>
+                <RecordsPanel
+                  climate={vm.climate}
+                  today={vm.today}
+                  model={recordsDay?.model ?? null}
+                  tempMax={recordsDay?.tempMax.value ?? null}
+                  tempMin={recordsDay?.tempMin.value ?? null}
+                />
+              </LazyBoundary>
+            </Collapsible>
+          )}
 
           <Collapsible id="air" eyebrow="Air" title="Qualité de l’air et pollens">
             <AirQualityPanel state={vm.airQuality} hour={vm.currentHour} />
@@ -321,7 +345,7 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
             eyebrow="Mes seuils"
             title="Les créneaux qui respectent mes seuils"
           >
-            <Suspense fallback={<p className="note">Chargement des créneaux…</p>}>
+            <LazyBoundary fallback={<p className="note">Chargement des créneaux…</p>}>
               <SlotsPanel
                 thresholds={vm.slots}
                 onChange={vm.setSlots}
@@ -332,18 +356,18 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
                 ensembleState={vm.ensembleState}
                 windUnit={vm.windUnit}
               />
-            </Suspense>
+            </LazyBoundary>
           </Collapsible>
 
           <Collapsible id="astro" eyebrow="Astronomie" title="Lune, crépuscules et nuit">
-            <Suspense fallback={<p className="note">Chargement de l’astronomie…</p>}>
+            <LazyBoundary fallback={<p className="note">Chargement de l’astronomie…</p>}>
               <AstroPanel
                 latitude={vm.place.latitude}
                 longitude={vm.place.longitude}
                 now={vm.now}
                 points={cascade.points}
               />
-            </Suspense>
+            </LazyBoundary>
           </Collapsible>
 
           <Collapsible id="alerts" eyebrow="Alertes personnelles" title="Me signaler, pour ce lieu">

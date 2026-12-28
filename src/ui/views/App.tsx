@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   getAirQuality,
   getAvalanche,
@@ -42,6 +42,7 @@ import { leadHoursFrom, localIsoFromUtc } from '../../domain/time';
 import type { ForecastBundle, Place } from '../../domain/types';
 import { summarizeVigilance } from '../../domain/vigilance';
 import { InstallPrompt } from '../components/InstallPrompt';
+import { LazyBoundary } from '../components/LazyBoundary';
 import { PlaceSearch } from '../components/PlaceSearch';
 import { PlaceSwitcher } from '../components/PlaceSwitcher';
 import { Settings } from '../components/Settings';
@@ -53,6 +54,7 @@ import { UpdateBanner } from '../components/UpdateBanner';
 import { avalancheView } from '../avalancheView';
 import { forecastFailureSentence } from '../failurePresentation';
 import { formatCompact, formatLongDate } from '../format';
+import { failureText } from '../lazyFailure';
 import { PrintIcon } from '../tabIcons';
 import { useAppliedReading } from '../hooks/useAppliedReading';
 import { useAndroidBars } from '../hooks/useAndroidBars';
@@ -867,7 +869,9 @@ export function App() {
                 aria-labelledby={`releve-tab-${view}`}
                 className={styles.panel}
               >
-                <Suspense
+                <LazyBoundary
+                  key={view}
+                  failure={failureText('Cet onglet')}
                   fallback={
                     <div
                       className={styles.loading}
@@ -885,7 +889,7 @@ export function App() {
                   {view === 'carte' && <MapView vm={vm} />}
                   {view === 'modeles' && <ModelsView vm={vm} />}
                   {view === 'fiabilite' && <ReliabilityView vm={vm} rainRevision={rainRevision} />}
-                </Suspense>
+                </LazyBoundary>
               </div>
             </>
           )}

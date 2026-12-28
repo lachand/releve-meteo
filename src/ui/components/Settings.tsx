@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react';
+import { lazy, useState } from 'react';
 import type { RefreshHours } from '../../domain/refresh';
 import type { Preferences } from '../../domain/types';
 import type { ApkUpdate } from '../hooks/useApkUpdate';
@@ -6,6 +6,8 @@ import type { BackgroundWatch } from '../hooks/useBackgroundWatch';
 import { ApkUpdatePanel } from './ApkUpdatePanel';
 import { BackupPanel } from './BackupPanel';
 import { DiagnosticPanel } from './DiagnosticPanel';
+import { failureText } from '../lazyFailure';
+import { LazyBoundary } from './LazyBoundary';
 import { OfflineMapsPanel } from './OfflineMapsPanel';
 import { RefreshSettings } from './RefreshSettings';
 import styles from './Settings.module.css';
@@ -150,12 +152,15 @@ export function Settings({
       )}
 
       {onSetMeteoFranceKey !== undefined && (
-        <Suspense fallback={<p className={styles.explanation}>Chargement du réglage de la clé…</p>}>
+        <LazyBoundary
+          fallback={<p className={styles.explanation}>Chargement du réglage de la clé…</p>}
+          failure={failureText('Ce réglage')}
+        >
           <AvalancheKeyPanel
             savedKey={preferences.apiKeys.meteofrance}
             onSave={onSetMeteoFranceKey}
           />
-        </Suspense>
+        </LazyBoundary>
       )}
 
       {onSetRefreshHours !== undefined && (
