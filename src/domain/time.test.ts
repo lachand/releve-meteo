@@ -8,6 +8,7 @@ import {
   leadHoursFrom,
   localIsoFromUtc,
   utcMsFromLocalIso,
+  utcMsFromParisWall,
 } from './time';
 
 describe('localIsoFromUtc', () => {
@@ -149,5 +150,52 @@ describe('addLocalDays', () => {
 
   it('refuse un instant mal forme', () => {
     expect(() => addLocalDays('demain', 1)).toThrow("Format d'instant local invalide");
+  });
+});
+
+describe('utcMsFromParisWall', () => {
+  const utc = (iso: string): number => Date.parse(`${iso}Z`);
+
+  it('lit une heure murale de Paris d hiver ou d ete, avec ou sans secondes', () => {
+    // Le bulletin d'avalanche date ses echeances ainsi, sans fuseau : 16 h a Paris, c'est 15 h UTC l'hiver.
+    expect(utcMsFromParisWall('2026-12-26T16:00:00')).toBe(utc('2026-12-26T15:00:00'));
+    expect(utcMsFromParisWall('2026-12-27T18:00')).toBe(utc('2026-12-27T17:00:00'));
+    expect(utcMsFromParisWall('2026-07-14T12:00:00')).toBe(utc('2026-07-14T10:00:00'));
+  });
+
+  it('garde les secondes', () => {
+    expect(utcMsFromParisWall('2026-12-26T16:00:07')).toBe(utc('2026-12-26T15:00:07'));
+  });
+
+  it('suit le passage a l heure d ete (29 mars 2026, a 01:00 UTC)', () => {
+    expect(utcMsFromParisWall('2026-03-29T01:59:59')).toBe(utc('2026-03-29T00:59:59'));
+    expect(utcMsFromParisWall('2026-03-29T03:00:00')).toBe(utc('2026-03-29T01:00:00'));
+  });
+
+  it('suit le retour a l heure d hiver (25 octobre 2026, a 01:00 UTC)', () => {
+    expect(utcMsFromParisWall('2026-10-25T01:59:59')).toBe(utc('2026-10-24T23:59:59'));
+    expect(utcMsFromParisWall('2026-10-25T03:00:00')).toBe(utc('2026-10-25T02:00:00'));
+  });
+
+  it('refuse ce qu il ne sait pas lire plutot que de deviner un fuseau', () => {
+    const unreadable = [
+      '',
+      'hier',
+      '2026-12-26',
+      '2026-12-26T16',
+      '2026-13-01T10:00:00',
+      '2026-00-10T10:00:00',
+      '2026-02-30T10:00:00',
+      '2026-12-32T10:00:00',
+      '2026-12-26T24:00:00',
+      '2026-12-26T16:60:00',
+      '2026-12-26T16:00:60',
+      // Un fuseau explicite n'est pas une heure murale de Paris : on ne le reinterprete pas.
+      '2026-12-26T16:00:00Z',
+      '2026-12-26T16:00:00+01:00',
+    ];
+    for (const text of unreadable) {
+      expect(utcMsFromParisWall(text), text).toBeNull();
+    }
   });
 });

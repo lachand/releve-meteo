@@ -5,6 +5,7 @@ import type { ClimateDaily } from '../domain/normals';
 import { recordDiagnostic } from './cache/diagnostics';
 import type { DiagnosticSource } from './cache/diagnostics';
 import type { AerodromeReport } from '../domain/aerodromes';
+import type { AvalancheBulletin } from '../domain/avalanche';
 import { CACHE_TTL_MS } from '../domain/constants';
 import { departmentAt } from '../domain/departments';
 import type { Department } from '../domain/departments';
@@ -35,8 +36,8 @@ import { fetchRainReanalysis } from './clients/rainReanalysis';
 import type { LightningFrames } from './clients/lightning';
 import type { SatelliteFrames } from './clients/satellite';
 import { fetchPlaces } from './clients/geocoding';
-import { request } from './clients/http';
-import type { HttpResult } from './clients/http';
+import { httpStatusOf, request } from './clients/http';
+import type { HttpFailure, HttpResult } from './clients/http';
 import { fetchStationYear, parseStationRecords } from './clients/meteostat';
 import { stationFor } from './clients/stations';
 import {
@@ -199,6 +200,11 @@ async function throughCache<T>(input: {
   readonly fetcher: () => Promise<HttpResult<T>>;
   /** Relire meme si la copie gardee est fraiche (un bouton « Verifier maintenant »). */
   readonly force?: boolean;
+  /**
+   * Cet echec laisse-t-il servir la copie gardee ? Oui par defaut. Un refus qui doit se dire (une cle
+   * d'API refusee) repond non : servir l'ancienne copie le cacherait.
+   */
+  readonly serveStaleOn?: (failure: HttpFailure) => boolean;
 }): Promise<HttpResult<DatasetResult<T>>> {
   const now = Date.now();
   const cached = await getDataset<T>(input.kind, input.placeId);
@@ -209,7 +215,7 @@ async function throughCache<T>(input: {
     const result = await input.fetcher();
     recordDiagnostic(input.kind as DiagnosticSource, result, Date.now());
     if (!result.ok) {
-      if (cached !== null) {
+      if (cached !== null && (input.serveStaleOn?.(result.failure) ?? true)) {
         return {
           ok: true,
           value: { value: cached.value, fetchedAt: cached.storedAt, stale: true },
@@ -660,6 +666,34 @@ export async function getVigilance(
     fetcher: async (): Promise<HttpResult<VigilanceReport>> => {
       const result = await fetchVigilance(department.code);
       return result.ok ? { ok: true, value: { department, bulletin: result.value } } : result;
+    },
+  });
+}
+
+/**
+ * Le bulletin d'avalanche du massif, lu dans l'API de Meteo-France avec la cle de l'utilisateur. Garde par
+ * numero de massif (un bulletin est public, la cle ne l'est pas : elle n'entre ni dans la cle de cache, ni
+ * dans la copie gardee, ni dans le journal). Si le service ne repond pas, la copie gardee est rendue, dite
+ * perimee ; si la cle est refusee (401 ou 403), le refus est rendu tel quel. Le lecteur XML n'est charge
+ * qu'au moment ou un lieu en massif le demande.
+ */
+export function getAvalanche(
+  massifId: number,
+  apiKey: string,
+  options: { readonly force?: boolean } = {},
+): Promise<HttpResult<DatasetResult<AvalancheBulletin>>> {
+  return throughCache({
+    kind: 'avalanche',
+    placeId: String(massifId),
+    ttlMs: CACHE_TTL_MS.avalanche,
+    force: options.force,
+    serveStaleOn: (failure) => {
+      const status = httpStatusOf(failure);
+      return status !== 401 && status !== 403;
+    },
+    fetcher: async () => {
+      const { fetchAvalanche } = await import('./clients/avalanche');
+      return fetchAvalanche(massifId, apiKey);
     },
   });
 }

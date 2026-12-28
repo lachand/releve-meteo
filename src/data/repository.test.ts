@@ -2,7 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { server } from '../../tests/msw';
 import { deleteDbForTests } from './cache/db';
-import { resetMemoryDatasetStore, setDataset } from './cache/datasetStore';
+import { getDataset, resetMemoryDatasetStore, setDataset } from './cache/datasetStore';
 import { loadCalibration } from './cache/calibrationStore';
 import { loadJournal } from './cache/journalStore';
 import { loadRainRecords } from './cache/rainCalibrationStore';
@@ -15,6 +15,7 @@ import {
   getAerodromeReports,
   getAirQuality,
   getApkRelease,
+  getAvalanche,
   getClimate,
   getEnsemble,
   getForecast,
@@ -41,6 +42,8 @@ import { VIGILANCE_BUCKET, rhoneBulletin } from '../../tests/fixtures/vigilance'
 import { vigilanceHandlers } from '../../tests/vigilanceMsw';
 import { OBSERVATIONS_URL } from './clients/observations';
 import { APK_RELEASE_URL } from './clients/apkRelease';
+import { AVALANCHE_API_URL } from './clients/avalanche';
+import hauteBigorreRaw from '../../tests/fixtures/live/avalanche-bra-haute-bigorre.xml?raw';
 import apkRelease from '../../tests/fixtures/live/github-release-apk-latest.json';
 
 const place: Place = {
@@ -1328,3 +1331,104 @@ describe('getApkRelease', () => {
     expect(readDiagnostics().apkRelease.lastFailure).not.toBeNull();
   });
 });
+
+describe('getAvalanche', () => {
+  const KEY = 'cle-secrete-abcdef-123456';
+  const OTHER_KEY = 'autre-cle-abcdef-654321';
+  const xml = (body = hauteBigorreRaw): Response =>
+    new HttpResponse(body, { headers: { 'Content-Type': 'application/xml' } });
+
+  it('lit le bulletin avec la cle, le garde une demi-heure et note la lecture au journal', async () => {
+    let calls = 0;
+    server.use(
+      http.get(AVALANCHE_API_URL, () => {
+        calls += 1;
+        return xml();
+      }),
+    );
+    const first = await getAvalanche(66, KEY);
+    const second = await getAvalanche(66, KEY);
+    expect(calls).toBe(1);
+    expect(first.ok && first.value.value.massifId).toBe(66);
+    expect(first.ok && first.value.stale).toBe(false);
+    expect(second.ok && second.value.stale).toBe(false);
+    expect(readDiagnostics().avalanche.lastSuccess).not.toBeNull();
+    expect(readDiagnostics().avalanche.lastFailure).toBeNull();
+  });
+
+  it('garde un bulletin par massif, et non par cle : changer de cle ne relit rien, un autre massif si', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get(AVALANCHE_API_URL, ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get('id-massif') ?? '');
+        return xml();
+      }),
+    );
+    await getAvalanche(66, KEY);
+    await getAvalanche(66, OTHER_KEY);
+    expect(asked).toEqual(['66']);
+  });
+
+  it('ne laisse la cle ni dans la copie gardee ni dans le journal de diagnostic', async () => {
+    server.use(http.get(AVALANCHE_API_URL, () => new HttpResponse(null, { status: 401 })));
+    await getAvalanche(66, KEY);
+    server.use(http.get(AVALANCHE_API_URL, () => xml()));
+    await getAvalanche(66, KEY, { force: true });
+    const stored = await getDatasetForTest(66);
+    expect(JSON.stringify(stored)).not.toContain(KEY);
+    expect(JSON.stringify(readDiagnostics())).not.toContain(KEY);
+    expect(localStorage.getItem('meteo-fr:diagnostics') ?? '').not.toContain(KEY);
+  });
+
+  it('sert la copie gardee, dite perimee, quand le service ne repond plus', async () => {
+    const kept = { massifId: 66 } as never;
+    await setDataset('avalanche', '66', kept, 0, 1);
+    server.use(http.get(AVALANCHE_API_URL, () => HttpResponse.error()));
+    const result = await getAvalanche(66, KEY);
+    expect(result.ok && result.value).toMatchObject({ stale: true, value: kept });
+    expect(readDiagnostics().avalanche.lastFailure?.kind).toBe('network');
+  });
+
+  it('ne sert jamais la copie gardee quand la cle est refusee : le refus se dit', async () => {
+    await setDataset('avalanche', '66', { massifId: 66 } as never, 0, 1);
+    for (const status of [401, 403]) {
+      server.use(http.get(AVALANCHE_API_URL, () => new HttpResponse(null, { status })));
+      const result = await getAvalanche(66, KEY);
+      expect(result, `HTTP ${status}`).toEqual({
+        ok: false,
+        failure: { kind: 'malformed', detail: `HTTP ${status}` },
+      });
+    }
+  });
+
+  it('une absence de bulletin (404) rend la copie gardee, car le service a repondu sans refuser la cle', async () => {
+    await setDataset('avalanche', '66', { massifId: 66 } as never, 0, 1);
+    server.use(http.get(AVALANCHE_API_URL, () => new HttpResponse(null, { status: 404 })));
+    const result = await getAvalanche(66, KEY);
+    expect(result.ok && result.value.stale).toBe(true);
+  });
+
+  it('relit quand on le demande, sans attendre la fin des trente minutes', async () => {
+    let calls = 0;
+    server.use(
+      http.get(AVALANCHE_API_URL, () => {
+        calls += 1;
+        return xml();
+      }),
+    );
+    await getAvalanche(66, KEY);
+    await getAvalanche(66, KEY, { force: true });
+    expect(calls).toBe(2);
+  });
+
+  it('rend l echec quand le service repond autre chose qu un bulletin et que rien n est garde', async () => {
+    server.use(http.get(AVALANCHE_API_URL, () => new HttpResponse('<html>Portail</html>')));
+    const result = await getAvalanche(66, KEY);
+    expect(result.ok).toBe(false);
+    expect(readDiagnostics().avalanche.lastFailure?.kind).toBe('malformed');
+  });
+});
+
+function getDatasetForTest(massifId: number): Promise<unknown> {
+  return getDataset('avalanche', String(massifId));
+}

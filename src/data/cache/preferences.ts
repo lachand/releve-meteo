@@ -11,7 +11,7 @@ export function defaultPreferences(): Preferences {
     theme: 'auto',
     display: { quick: false },
     solar: { peakKwp: null },
-    apiKeys: { vigilance: null, infoclimat: null },
+    apiKeys: { meteofrance: null, infoclimat: null },
     alerts: [],
   };
 }
@@ -99,12 +99,37 @@ export function validPeakKwp(value: unknown): number | null {
   return Math.round(value * 10) / 10;
 }
 
+const API_KEY_FORMAT = /^[\x21-\x7e]{8,4096}$/;
+
+/**
+ * Une cle d'API exploitable, sans les espaces ni retours a la ligne d'un copier-coller, ou `null` : d'au
+ * moins 8 caracteres, tous ASCII imprimables et sans espace (un en-tete HTTP n'en accepte pas d'autres, et
+ * `fetch` leve une erreur sur un caractere hors ASCII). On ne garde jamais une cle a moitie valide.
+ */
+export function validApiKey(value: unknown): string | null {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const trimmed = value.trim();
+  return API_KEY_FORMAT.test(trimmed) ? trimmed : null;
+}
+
+/** Les cles relues du stockage : une entree absente, d'un enregistrement ancien ou abimee vaut `null`. */
+function readApiKeys(stored: unknown): Preferences['apiKeys'] {
+  const keys = (typeof stored === 'object' && stored !== null ? stored : {}) as Record<
+    string,
+    unknown
+  >;
+  return { meteofrance: validApiKey(keys.meteofrance), infoclimat: validApiKey(keys.infoclimat) };
+}
+
 /** Regles lisibles seulement : une regle mal formee est ecartee, jamais evaluee. */
 function normalize(preferences: Preferences): Preferences {
   const alerts: unknown = (preferences as { alerts?: unknown }).alerts;
   const solar = (preferences as { solar?: { peakKwp?: unknown } }).solar;
   return {
     ...preferences,
+    apiKeys: readApiKeys((preferences as { apiKeys?: unknown }).apiKeys),
     // Un enregistrement d'avant la lecture rapide n'a pas de `display` : lecture complete.
     display: { quick: (preferences as { display?: { quick?: unknown } }).display?.quick === true },
     alerts: Array.isArray(alerts) ? readAlertRules(alerts) : [],
@@ -218,7 +243,7 @@ export function setApiKey(
   kind: keyof Preferences['apiKeys'],
   key: string | null,
 ): Preferences {
-  return { ...preferences, apiKeys: { ...preferences.apiKeys, [kind]: key } };
+  return { ...preferences, apiKeys: { ...preferences.apiKeys, [kind]: validApiKey(key) } };
 }
 
 export function setAlerts(preferences: Preferences, alerts: readonly AlertRule[]): Preferences {

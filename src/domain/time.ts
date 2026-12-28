@@ -156,6 +156,44 @@ export function utcMsFromLocalIso(iso: LocalIsoHour): number {
   return parseLocalIso(iso);
 }
 
+const PARIS_WALL = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
+
+/**
+ * Instant UTC (epoch ms) d'une heure murale de Paris ecrite `AAAA-MM-JJTHH:MM` ou `AAAA-MM-JJTHH:MM:SS`
+ * (le format sans fuseau du bulletin d'avalanche), ou `null` si le texte n'a pas exactement cette forme
+ * ou nomme un jour ou une heure qui n'existe pas (30 fevrier, 24 h). Un fuseau explicite (`Z`, `+01:00`)
+ * n'est pas une heure murale : on ne le reinterprete pas.
+ */
+export function utcMsFromParisWall(text: string): number | null {
+  const match = PARIS_WALL.exec(text);
+  if (match === null) {
+    return null;
+  }
+  const [year, month, day, hour, minute, second] = [
+    Number(match[1]),
+    Number(match[2]),
+    Number(match[3]),
+    Number(match[4]),
+    Number(match[5]),
+    Number(match[6] ?? '0'),
+  ];
+  const calendar = new Date(Date.UTC(year, month - 1, day));
+  if (
+    month < 1 ||
+    month > 12 ||
+    calendar.getUTCDate() !== day ||
+    hour > 23 ||
+    minute > 59 ||
+    second > 59
+  ) {
+    return null;
+  }
+  // Les secondes s'ajoutent apres : `utcMsFromLocalIso` travaille a la minute.
+  return (
+    utcMsFromLocalIso(`${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}`) + second * 1000
+  );
+}
+
 /** Index du premier point de timeline egal ou posterieur a now. -1 si aucun. */
 export function indexOfNow(timeline: readonly LocalIsoHour[], now: Date): number {
   const nowMs = now.getTime();

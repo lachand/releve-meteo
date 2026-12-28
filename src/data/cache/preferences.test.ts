@@ -17,6 +17,7 @@ import {
   setTheme,
   setWindUnit,
   toggleAlert,
+  validApiKey,
   writePreferences,
 } from './preferences';
 
@@ -142,8 +143,93 @@ describe('setWindUnit et setTheme', () => {
 
 describe('setApiKey', () => {
   it('stocke la cle sous la bonne entree sans toucher aux autres', () => {
-    const result = setApiKey(defaultPreferences(), 'infoclimat', 'abc123');
-    expect(result.apiKeys).toEqual({ vigilance: null, infoclimat: 'abc123' });
+    const result = setApiKey(defaultPreferences(), 'infoclimat', 'abc123abc');
+    expect(result.apiKeys).toEqual({ meteofrance: null, infoclimat: 'abc123abc' });
+  });
+
+  it('garde la cle de Meteo-France sans espaces autour, et l efface avec null', () => {
+    const withKey = setApiKey(defaultPreferences(), 'meteofrance', '  eyJhbGciOi.payload.sig  ');
+    expect(withKey.apiKeys.meteofrance).toBe('eyJhbGciOi.payload.sig');
+    expect(setApiKey(withKey, 'meteofrance', null).apiKeys.meteofrance).toBeNull();
+  });
+
+  it('ne garde jamais une cle illisible : elle vaut null, pas une chaine vide', () => {
+    expect(setApiKey(defaultPreferences(), 'meteofrance', '   ').apiKeys.meteofrance).toBeNull();
+    expect(
+      setApiKey(defaultPreferences(), 'meteofrance', 'une cle').apiKeys.meteofrance,
+    ).toBeNull();
+  });
+});
+
+describe('validApiKey', () => {
+  it('rend la cle sans les espaces ou retours a la ligne d un copier-coller', () => {
+    expect(validApiKey('  abcdef123456  ')).toBe('abcdef123456');
+    expect(validApiKey('abcdef123456\n')).toBe('abcdef123456');
+    expect(validApiKey('eyJ4NXQiOiJZVEE.eyJzdWIiOiJh-_b.c2ln+bmF0/dXJl==')).toBe(
+      'eyJ4NXQiOiJZVEE.eyJzdWIiOiJh-_b.c2ln+bmF0/dXJl==',
+    );
+  });
+
+  it('refuse ce qui ne peut pas etre une cle : vide, trop court, espace ou caractere hors ASCII au milieu', () => {
+    const refused: unknown[] = [
+      '',
+      '   ',
+      'abc',
+      'cle avec espace',
+      'cle\navec retour',
+      'clé-accentuée-123',
+      'cle-\u2014-tiret-123',
+      'x'.repeat(4097),
+      null,
+      undefined,
+      42,
+      {},
+    ];
+    for (const value of refused) {
+      expect(validApiKey(value), String(value)).toBeNull();
+    }
+  });
+
+  it('accepte la longueur d une vraie cle (un jeton de plusieurs centaines de caracteres)', () => {
+    const long = 'a'.repeat(1200);
+    expect(validApiKey(long)).toBe(long);
+    expect(validApiKey('a'.repeat(4096))).toBe('a'.repeat(4096));
+    expect(validApiKey('a'.repeat(8))).toBe('a'.repeat(8));
+    expect(validApiKey('a'.repeat(7))).toBeNull();
+  });
+});
+
+describe('cle d API relue du stockage', () => {
+  function store(apiKeys: unknown): void {
+    const base = defaultPreferences();
+    localStorage.setItem('meteo-fr:prefs', JSON.stringify({ ...base, apiKeys }));
+  }
+
+  it('lit comme sans cle un enregistrement d avant la cle de Meteo-France', () => {
+    store({ vigilance: null, infoclimat: null });
+    expect(readPreferences().apiKeys).toEqual({ meteofrance: null, infoclimat: null });
+  });
+
+  it('lit comme sans cle un enregistrement sans entree du tout', () => {
+    localStorage.setItem(
+      'meteo-fr:prefs',
+      JSON.stringify({ version: 1, favourites: [], units: { temperature: 'C', wind: 'kmh' } }),
+    );
+    expect(readPreferences().apiKeys).toEqual({ meteofrance: null, infoclimat: null });
+  });
+
+  it('garde une cle enregistree', () => {
+    store({ meteofrance: 'abcdef123456', infoclimat: null });
+    expect(readPreferences().apiKeys).toEqual({ meteofrance: 'abcdef123456', infoclimat: null });
+  });
+
+  it('ecarte une cle abimee dans le stockage au lieu de l envoyer a un service', () => {
+    store({ meteofrance: 'cle avec espace', infoclimat: 12 });
+    expect(readPreferences().apiKeys).toEqual({ meteofrance: null, infoclimat: null });
+    store('pas un objet');
+    expect(readPreferences().apiKeys).toEqual({ meteofrance: null, infoclimat: null });
+    store(null);
+    expect(readPreferences().apiKeys).toEqual({ meteofrance: null, infoclimat: null });
   });
 });
 

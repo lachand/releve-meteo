@@ -21,7 +21,7 @@ async function enableQuickReading(page: Page): Promise<void> {
         theme: 'auto',
         display: { quick: true },
         solar: { peakKwp: null },
-        apiKeys: { vigilance: null, infoclimat: null },
+        apiKeys: { meteofrance: null, infoclimat: null },
         alerts: [],
       }),
     );

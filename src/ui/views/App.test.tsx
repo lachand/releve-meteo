@@ -538,7 +538,7 @@ describe('App', { timeout: 30000 }, () => {
         units: { temperature: 'C', wind: 'kmh' },
         theme: 'auto',
         solar: { peakKwp: null },
-        apiKeys: { vigilance: null, infoclimat: null },
+        apiKeys: { meteofrance: null, infoclimat: null },
         alerts: [],
       }),
     );
@@ -578,7 +578,7 @@ describe('App', { timeout: 30000 }, () => {
         units: { temperature: 'C', wind: 'kmh' },
         theme: 'auto',
         solar: { peakKwp: null },
-        apiKeys: { vigilance: null, infoclimat: null },
+        apiKeys: { meteofrance: null, infoclimat: null },
         alerts: [],
       }),
     );

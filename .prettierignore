@@ -6,6 +6,7 @@ public/fonts
 public/data/coastline-fr.json
 public/data/stations-fr.json
 public/data/departements-fr.json
+public/data/massifs-bra.json
 tests/fixtures/live
 src/domain/franceBoundary.ts
 node_modules

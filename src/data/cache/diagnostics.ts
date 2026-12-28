@@ -23,6 +23,7 @@ export const DIAGNOSTIC_SOURCES = [
   'previousDay',
   'observations',
   'apkRelease',
+  'avalanche',
 ] as const;
 
 export type DiagnosticSource = (typeof DIAGNOSTIC_SOURCES)[number];

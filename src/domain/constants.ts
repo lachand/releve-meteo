@@ -53,4 +53,9 @@ export const CACHE_TTL_MS = {
    * suffisent, et GitHub limite a 60 requetes par heure et par adresse sans compte.
    */
   apkRelease: 6 * 60 * 60 * 1000,
+  /**
+   * Un bulletin par jour, vers 16 h, et un amendement de temps en temps : une demi-heure suffit pour ne pas
+   * rater un amendement, et reste loin des limites de l'API (la cle gratuite en permet des dizaines par minute).
+   */
+  avalanche: 30 * 60 * 1000,
 } as const;

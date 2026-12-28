@@ -201,6 +201,11 @@
           </li>
           <li>les observations et les relevés que vous saisissez vous-même ;</li>
           <li>
+            la clé personnelle de Météo-France, si vous en saisissez une pour le bulletin
+            d’avalanche : elle reste sur cet appareil, et n’entre ni dans la sauvegarde en fichier,
+            ni dans le bilan, ni dans le journal de diagnostic ;
+          </li>
+          <li>
             sur Android, ce qu’il faut aux widgets et aux notifications : les lieux veillés et le
             dernier contenu calculé.
           </li>
@@ -250,6 +255,16 @@
           <dd>
             <code>meteofrance.s3.sbg.io.cloud.ovh.net</code> sert le bulletin de vigilance du jour.
             La requête ne porte que la date : rien du lieu.
+          </dd>
+          <dt>Météo-France : bulletin d’avalanche (facultatif, avec votre clé)</dt>
+          <dd>
+            Seulement si vous avez saisi dans les Réglages la clé personnelle que Météo-France vous
+            a délivrée. <code>public-api.meteofrance.fr</code> reçoit alors cette
+            <strong>clé</strong> (dans l’en-tête de la requête, jamais dans l’adresse) et le
+            <strong>numéro du massif</strong> du lieu regardé, jamais ses coordonnées : le massif
+            est trouvé sur l’appareil, dans des contours livrés avec l’application. Météo-France
+            connaît donc votre clé, comme pour toute requête faite avec elle. Sans clé, Relevé
+            n’envoie rien à ce service.
           </dd>
           <dt>OpenStreetMap : fond de carte</dt>
           <dd>

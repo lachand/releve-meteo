@@ -25,7 +25,8 @@ export type DatasetKind =
   | 'rainCalibration'
   | 'previousDay'
   | 'observations'
-  | 'apkRelease';
+  | 'apkRelease'
+  | 'avalanche';
 
 export interface CachedDataset<T> {
   readonly value: T;
@@ -73,6 +74,8 @@ const DATASET_SCHEMA: Readonly<Record<DatasetKind, number>> = {
   observations: 1,
   // La derniere APK publiee (domain/apkUpdate.ts), un seul jeu pour tout le monde.
   apkRelease: 1,
+  // Le bulletin d'avalanche d'un massif (domain/avalanche.ts), garde par numero de massif : jamais par cle.
+  avalanche: 1,
 };
 
 function keyOf(kind: DatasetKind, placeId: string): string {

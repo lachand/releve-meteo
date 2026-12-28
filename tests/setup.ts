@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto';
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
 import { resetMemoryLastPlaceForTests } from '../src/data/cache/lastPlace';
+import { resetMassifsForTests } from '../src/data/clients/massifs';
 import { resetStationDownloadsForTests } from '../src/data/clients/meteostat';
 import { resetVigilanceDocumentForTests } from '../src/data/clients/vigilance';
 
@@ -16,6 +17,8 @@ afterEach(() => {
   resetStationDownloadsForTests();
   // Ni le bulletin national de vigilance : un departement ne doit pas lire celui d'un test precedent.
   resetVigilanceDocumentForTests();
+  // Ni les contours des massifs : un test hors ligne ne doit pas lire ceux d'un test precedent.
+  resetMassifsForTests();
   // Ni le dernier lieu ouvert, ni les preferences : chaque test part d'une application neuve.
   if (typeof localStorage !== 'undefined') {
     localStorage.clear();

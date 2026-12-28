@@ -64,6 +64,10 @@ const API_HOSTS = new Set([
   // Publication de la derniere APK (mises a jour de l'application Android) : une requete anonyme, que
   // la couche donnees garde six heures. Le service worker n'en garde aucune copie.
   'api.github.com',
+  // Bulletin d'avalanche de Meteo-France (API a cle, saisie par l'utilisateur) : la cle part dans un
+  // en-tete, et le bulletin est garde par la couche donnees (trente minutes). Le service worker n'en
+  // garde aucune copie : ni du bulletin, ni, surtout, d'une requete qui porte la cle.
+  'public-api.meteofrance.fr',
 ]);
 
 // Vide au lot 3, peuple au lot 6 : fond de carte OpenStreetMap et overlay

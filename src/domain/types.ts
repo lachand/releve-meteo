@@ -111,7 +111,13 @@ export interface Preferences {
   /** Affichage : `quick` ne garde de l'accueil que l'essentiel, en grand. */
   readonly display: { readonly quick: boolean };
   readonly solar: { readonly peakKwp: number | null };
-  readonly apiKeys: { readonly vigilance: string | null; readonly infoclimat: string | null };
+  /**
+   * Cles d'API saisies par l'utilisateur : elles restent sur l'appareil (jamais dans le depot, une
+   * sauvegarde, un bilan ou le journal de diagnostic) et ne partent que vers le service qui les delivre.
+   * `meteofrance` : la cle personnelle et gratuite du portail des API de Meteo-France, pour le bulletin
+   * d'avalanche.
+   */
+  readonly apiKeys: { readonly meteofrance: string | null; readonly infoclimat: string | null };
   readonly alerts: readonly AlertRule[];
 }
 
