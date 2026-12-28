@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { LYON_URL, stubApis } from './apiStub';
-import { test } from './fixtures';
+import { openSheetIn, test } from './fixtures';
 
 /*
  * Sol, neige et eau (K3) : la temperature et l'humidite du sol, la hauteur de neige et le bilan
@@ -27,7 +27,7 @@ async function openSoil(page: Page): Promise<Locator> {
   await page.goto(LYON_URL);
   const panel = sheet(page);
   await expect(panel).toBeVisible({ timeout: 20000 });
-  await panel.locator('summary').click();
+  await openSheetIn(panel);
   return panel;
 }
 
@@ -40,7 +40,7 @@ test('Lyon : le feuillet est replie, puis dit le sol et l’eau d’ICON, nommes
   await expect(panel).toBeVisible({ timeout: 20000 });
   // Replie d'office : le choix d'ouvrir est un confort, pas une donnee.
   await expect(panel.locator('details')).not.toHaveAttribute('open', '');
-  await panel.locator('summary').click();
+  await openSheetIn(panel);
 
   // 15h, relu dans la construction : 18,0 degres a 6 cm, 33 % d'humidite de 3 a 9 cm.
   const headline = panel.getByText(

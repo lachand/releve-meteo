@@ -115,19 +115,87 @@ export async function openAllSheets(page: Page): Promise<void> {
 }
 
 /**
+ * Pose, juste avant un clic sur le resume d'un feuillet, de quoi dire ce qu'il est devenu : le clic est-il
+ * arrive au document (en capture, avant l'application), l'application l'a-t-elle traite (en remontee, apres
+ * elle : `defaultPrevented`), et l'attribut `open` a-t-il change, puis change encore. Rien n'est garde ailleurs
+ * que dans la page, et rien n'est ecrit tant que le clic a fonctionne.
+ */
+async function watchSheetClick(summary: Locator): Promise<void> {
+  await summary.evaluate((element) => {
+    const win = window as unknown as { __sheetClick?: { log: string[]; stop: () => void } };
+    win.__sheetClick?.stop();
+    const log: string[] = [];
+    const start = performance.now();
+    const stamp = (): string => `${Math.round(performance.now() - start)} ms`;
+    const named = (target: EventTarget | null): string =>
+      target instanceof Element ? target.tagName.toLowerCase() : '?';
+    const onCapture = (event: Event): void => {
+      log.push(`${stamp()} clic recu sur ${named(event.target)}`);
+    };
+    const onBubble = (event: Event): void => {
+      log.push(`${stamp()} clic traite, defaultPrevented=${String(event.defaultPrevented)}`);
+    };
+    document.addEventListener('click', onCapture, { capture: true, once: true });
+    document.addEventListener('click', onBubble, { once: true });
+    const details = element.closest('details');
+    const observer = new MutationObserver(() => {
+      log.push(`${stamp()} open=${String(details?.hasAttribute('open'))}`);
+    });
+    if (details !== null) {
+      observer.observe(details, { attributes: true, attributeFilter: ['open'] });
+    }
+    win.__sheetClick = {
+      log,
+      stop: () => {
+        document.removeEventListener('click', onCapture, { capture: true });
+        document.removeEventListener('click', onBubble);
+        observer.disconnect();
+      },
+    };
+  });
+}
+
+/** Une ligne de journal pour un clic sans effet : c'est ce qui permettra de dire pourquoi, au lieu de le supposer. */
+async function reportLostClick(sheet: Locator, clicks: number): Promise<void> {
+  try {
+    const page = sheet.page();
+    const log = await page.evaluate(
+      () => (window as unknown as { __sheetClick?: { log: string[] } }).__sheetClick?.log ?? [],
+    );
+    const engine = page.context().browser()?.browserType().name() ?? '?';
+    const id = (await sheet.getAttribute('id', { timeout: 500 })) ?? '?';
+    const seen = log.length === 0 ? "rien n'est arrive au document" : log.join(' ; ');
+    console.warn(`[clic perdu] ${engine}, ${id}, clic ${String(clicks)} : ${seen}`);
+  } catch {
+    // Le diagnostic ne doit jamais masquer l'echec qu'il accompagne.
+  }
+}
+
+/**
  * Ouvre un feuillet replie (`section#section-<id>` : un `details` et son `summary`) et attend qu'il le soit.
- * Un clic sur le resume peut etre avale quand la page se rend au meme instant : le feuillet reste ferme (vu
- * sous Firefox en CI, cause supposee et non prouvee). On relit donc l'etat et on recommence tant qu'il n'est
- * pas ouvert, sans jamais refermer un feuillet deja ouvert ; un feuillet qui ne s'ouvre jamais fait echouer
- * l'essai a l'echeance.
+ * Un clic sur le resume est parfois sans effet sous Firefox en CI (cinq essais instables dans une meme
+ * execution, tous a cet endroit) : le feuillet reste ferme. La cause n'est pas prouvee : Chromium, meme
+ * ralenti trente fois, ne la reproduit pas. On relit donc l'etat et on recommence tant qu'il n'est pas ouvert,
+ * sans jamais refermer un feuillet deja ouvert ; chaque clic sans effet laisse une ligne de diagnostic
+ * (`[clic perdu]`, voir `watchSheetClick`) pour que la cause se lise dans les journaux de la CI. Un feuillet
+ * qui ne s'ouvre jamais fait echouer l'essai a l'echeance.
  */
 export async function openSheetIn(sheet: Locator): Promise<void> {
   const details = sheet.locator('details').first();
+  const summary = sheet.locator('summary').first();
+  let clicks = 0;
   await expect(async () => {
     if ((await details.getAttribute('open')) === null) {
-      await sheet.locator('summary').first().click();
+      clicks += 1;
+      await watchSheetClick(summary);
+      await summary.click();
     }
-    await expect(details).toHaveAttribute('open', '', { timeout: 1000 });
+    try {
+      await expect(details).toHaveAttribute('open', '', { timeout: 1000 });
+    } catch (error) {
+      await reportLostClick(sheet, clicks);
+      throw error;
+    }
   }).toPass({ timeout: 15000 });
 }
 

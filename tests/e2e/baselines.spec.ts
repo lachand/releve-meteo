@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { LYON_URL, stubApis } from './apiStub';
 import AxeBuilder from './axe';
-import { expect, test } from './fixtures';
+import { expect, openSheetIn, test } from './fixtures';
 
 /*
  * « Le modele fait-il mieux que « demain comme aujourd'hui » ? » (K6). Pour la prevision emise la veille,
@@ -21,11 +21,7 @@ const WIND_REGION = 'Erreur du modèle et des règles simples, vent moyen du jou
 async function openSheet(page: Page): Promise<Locator> {
   const sheet = page.locator('#section-regle-simple');
   await expect(sheet.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 20000 });
-  const details = sheet.locator('details');
-  if ((await details.getAttribute('open')) === null) {
-    await sheet.locator('summary').click();
-  }
-  await expect(details).toHaveAttribute('open', '');
+  await openSheetIn(sheet);
   return sheet;
 }
 

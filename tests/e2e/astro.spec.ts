@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LYON_URL, stubApis } from './apiStub';
 import AxeBuilder from './axe';
-import { expect, test } from './fixtures';
+import { expect, openSheetIn, test } from './fixtures';
 
 /*
  * Astronomie (K8) : la lune, les crepuscules et la nebulosite de la nuit, a Lyon le 28 septembre 2026 a
@@ -30,11 +30,7 @@ const LIVE = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'li
 async function openSheet(page: Page): Promise<Locator> {
   const sheet = page.locator('#section-astro');
   await expect(sheet.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 20000 });
-  const details = sheet.locator('details');
-  if ((await details.getAttribute('open')) === null) {
-    await sheet.locator('summary').click();
-  }
-  await expect(details).toHaveAttribute('open', '');
+  await openSheetIn(sheet);
   // Le code du feuillet est charge a part : attendre sa premiere valeur calculee.
   await expect(sheet.locator('[data-donnee="astro-lune-phase"]')).toBeVisible({ timeout: 20000 });
   return sheet;

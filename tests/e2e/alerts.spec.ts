@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { LYON_URL, stubApis } from './apiStub';
 import AxeBuilder from './axe';
-import { test } from './fixtures';
+import { openSheetIn, test } from './fixtures';
 
 /*
  * Alertes personnelles, plage d'heures et pause : une regle ne compte que les heures de prevision
@@ -19,9 +19,7 @@ async function openLyonAlerts(page: Page): Promise<void> {
 
 async function openEditor(page: Page): Promise<void> {
   const form = page.getByRole('form', { name: 'Nouvelle alerte' });
-  if (!(await form.isVisible())) {
-    await page.locator('summary', { hasText: 'Me signaler, pour ce lieu' }).click();
-  }
+  await openSheetIn(page.locator('#section-alerts'));
   await expect(form).toBeVisible();
 }
 

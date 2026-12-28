@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { LYON_URL, stubApis } from './apiStub';
 import AxeBuilder from './axe';
-import { expect, test } from './fixtures';
+import { expect, openSheetIn, test } from './fixtures';
 
 /*
  * « Quand ? » avec les seuils de l'utilisateur (K7). Il ecrit ce qu'il supporte ; l'application liste les
@@ -29,11 +29,7 @@ const SEARCH = 'Chercher les créneaux';
 async function openSheet(page: Page): Promise<Locator> {
   const sheet = page.locator('#section-slots');
   await expect(sheet.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 20000 });
-  const details = sheet.locator('details');
-  if ((await details.getAttribute('open')) === null) {
-    await sheet.locator('summary').click();
-  }
-  await expect(details).toHaveAttribute('open', '');
+  await openSheetIn(sheet);
   return sheet;
 }
 
