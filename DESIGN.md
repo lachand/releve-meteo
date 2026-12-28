@@ -828,6 +828,38 @@ Feuillet « Sol, neige et eau » de la rubrique « Jardin, terre et neige », **
 - **Les états** : lecture (« Lecture du sol… »), indisponible (« Sol et neige indisponibles pour l'instant. », **sans le mot quota** : la cause se lit dans le journal des sources des Réglages), valeurs, et valeurs d'une copie gardée (« Ces valeurs viennent d'une copie gardée sur l'appareil, que le service n'a pas pu renouveler. »).
 - **380 px** : les trois tableaux défilent dans leur région (nommée, focalisable au clavier) ; la page ne déborde jamais. Le titre du feuillet est une cible de 44 px comme celui des autres feuillets ; contrôlé par axe en thème clair et sombre (l'onglet « Aujourd'hui » ouvre tous les feuillets).
 
+### 6.18 Réglages : l'actualisation automatique (K13)
+
+Section « Actualisation automatique » des Réglages, **avant** « Veille en arrière-plan » : elle règle ce que la veille et les widgets lisent. Un groupe de trois boutons radio (`radiogroup` nommé « Rythme de l'actualisation »), puis trois paragraphes.
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ ACTUALISATION AUTOMATIQUE                                │  eyebrow, id actualisation-titre
+│ (o) Toutes les heures                                    │
+│ ( ) Toutes les 2 heures                                  │  cibles de 44 px
+│ ( ) Jamais                                               │
+│ Relevé ouvert, la prévision du lieu affiché est relue    │  aria-live poli : change avec le choix
+│ toutes les heures, tant que l'écran est visible et le    │
+│ réseau disponible. Application fermée : rien, ce         │
+│ navigateur ne le permet pas. Chrome et Edge le           │
+│ permettent, une fois Relevé installé et la veille        │
+│ activée plus bas.                                        │
+│ Aucune actualisation en arrière-plan pour l'instant.     │  ou « Dernière actualisation en arrière-plan :
+│                                                          │  lundi 15h27 (widgets Android), 3 lieux relus. »
+│ Chaque lecture compte pour le quota gratuit              │  petit, ton faible
+│ d'Open-Meteo, partagé avec les autres usagers de votre   │
+│ connexion : Relevé s'arrête dès que le service demande   │
+│ d'attendre, et ne tente rien hors ligne.                 │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **Le défaut est « Toutes les heures »** : c'est la durée de vie du cache de la prévision (1 heure). Un réglage ne se lit jamais comme « le plus souvent possible » : il n'y a pas de choix plus rapide, la ressource est un quota gratuit.
+- **Chaque phrase dit ce que cet appareil fera vraiment**, par plateforme (`ui/refreshPresentation.ts`, pur) : **navigateur sans veille**, rien application fermée, et la phrase le dit en toutes lettres ; **navigateur avec veille** (Chromium installé, veille activée), le navigateur réveille Relevé quand il le décide, souvent toutes les 12 heures ou plus ; **application Android**, Android recalcule les widgets au rythme choisi, choisit le moment, jamais sans réseau, retardé par l'économie d'énergie. **Aucune promesse de temps réel, jamais.**
+- **« Jamais » est une vraie position**, dite pour ce qu'elle coûte : application Android, les widgets et les alertes ne se mettent à jour qu'à l'ouverture ou à la demande (le travail périodique est annulé) ; navigateur, la veille des alertes garde ses lectures ordinaires.
+- **Une actualisation en arrière-plan est datée et nommée** (« lundi 15h27 (widgets Android), 3 lieux relus ») ; quand elle n'a pas tout lu, **la raison est dite** : « 1 lieu relu sur 3 : le service gratuit a demandé d'attendre (quota atteint) ». Le jour et l'heure sont ceux de Paris, formatés comme partout (`formatDayHour`). Sans actualisation, la phrase le dit : jamais une heure inventée.
+- **Écran ouvert, rien ne bouge à l'écran** : la prévision se relit sans retour à un écran de chargement, sans perdre le défilement ni le feuillet ouvert. Une relecture qui échoue **laisse l'écran tel qu'il est** et ne montre pas de bandeau : l'heure de la lecture affichée dit ce qui est vrai. Aucune minuterie ne tourne quand la page est cachée ou le réseau absent.
+- **Aucun accent de couleur, aucune animation** : la section est faite des mêmes éléments que « Veille en arrière-plan ». Contrôlée par axe en thème clair et sombre (les Réglages sont ouverts par `a11y.spec.ts`).
+
 ## 7. Rédaction de l'interface
 
 - Nommer les choses par ce que l'utilisateur reconnaît. « Relevé du 17/08 à 14h », pas « cache hit, TTL expired ».

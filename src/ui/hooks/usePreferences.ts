@@ -19,6 +19,7 @@ import {
   setApiKey as setApiKeyInPrefs,
   setPeakKwp as setPeakKwpInPrefs,
   setQuickReading as setQuickReadingInPrefs,
+  setRefreshHours as setRefreshHoursInPrefs,
   setTheme as setThemeInPrefs,
   setWindUnit as setWindUnitInPrefs,
   toggleAlert as toggleAlertInPrefs,
@@ -26,6 +27,7 @@ import {
 } from '../../data/cache/preferences';
 import { clearQuickObservations } from '../../data/cache/quickObservationsStore';
 import { clearRecentPlaces } from '../../data/cache/recentPlaces';
+import type { RefreshHours } from '../../domain/refresh';
 import type { NewAlertRule, Place, Preferences } from '../../domain/types';
 import { clearTileCache, requestPersistentStorageOnce } from '../../pwa/storage';
 
@@ -38,6 +40,8 @@ export interface PreferencesApi {
   readonly setWindUnit: (wind: 'kmh' | 'kt') => void;
   readonly setTheme: (theme: Preferences['theme']) => void;
   readonly setQuickReading: (quick: boolean) => void;
+  /** Rythme de l'actualisation automatique des previsions : 1, 2 heures, ou 0 (jamais). */
+  readonly setRefreshHours: (hours: RefreshHours) => void;
   readonly setPeakKwp: (peakKwp: number | null) => void;
   /** Cle personnelle de l'API des bulletins d'avalanche de Meteo-France ; `null` ou illisible : effacee. */
   readonly setMeteoFranceKey: (key: string | null) => void;
@@ -138,6 +142,14 @@ export function usePreferences(): PreferencesApi {
     });
   }, []);
 
+  const setRefreshHours = useCallback((hours: RefreshHours) => {
+    setPreferences((current) => {
+      const next = setRefreshHoursInPrefs(current, hours);
+      writePreferences(next);
+      return next;
+    });
+  }, []);
+
   const update = useCallback((change: (current: Preferences) => Preferences) => {
     setPreferences((current) => {
       const next = change(current);
@@ -194,6 +206,7 @@ export function usePreferences(): PreferencesApi {
     setWindUnit,
     setTheme,
     setQuickReading,
+    setRefreshHours,
     setPeakKwp,
     setMeteoFranceKey,
     addAlert,

@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { server } from '../../tests/msw';
 import forecastLyon from '../../tests/fixtures/live/forecast-lyon.json';
 import { VIGILANCE_BUCKET, rhoneBulletin } from '../../tests/fixtures/vigilance';
@@ -8,7 +8,10 @@ import type { WatchEntry, WatchState } from '../domain/watch';
 import { DEFAULT_NOTIFY } from '../domain/weatherNotices';
 import type { NotifyPrefs } from '../domain/weatherNotices';
 import airQualityLyon from '../../tests/fixtures/live/air-quality-lyon.json';
-import { collectWatchNotifications } from './watchRun';
+import { deleteDbForTests } from '../data/cache/db';
+import { resetMemoryDatasetStore } from '../data/cache/datasetStore';
+import { resetMemoryForecastStore } from '../data/cache/forecastStore';
+import { collectWatchNotifications, loadEntryForecast, loadEntryForecastOutcome } from './watchRun';
 
 const NOW = new Date('2026-09-28T13:27:00Z');
 // 9 h 12 a Paris le meme jour : dans la matinee du resume.
@@ -41,6 +44,15 @@ const LYON: WatchEntry = {
   verification: [],
   preferred: null,
 };
+
+// La prevision lue passe par le cache de la page : chaque essai part d'un cache vide.
+async function emptyForecastCache(): Promise<void> {
+  await deleteDbForTests();
+  resetMemoryForecastStore();
+  resetMemoryDatasetStore();
+}
+
+beforeEach(emptyForecastCache);
 
 function state(
   entries: readonly WatchEntry[],
@@ -83,8 +95,10 @@ describe('collectWatchNotifications', () => {
         url: '/?lat=45.7578&lon=4.832&nom=Lyon&alt=170&dep=Rh%C3%B4ne',
       },
     ]);
-    // Toute la cascade, sur l'horizon d'alerte seulement.
-    expect(forecastParams[0]?.get('forecast_days')).toBe('4');
+    // Toute la cascade, par la meme lecture que la page (dix jours, un jour passe) : le cache de la page
+    // est ainsi rechauffe par la veille, sans seconde requete.
+    expect(forecastParams[0]?.get('forecast_days')).toBe('10');
+    expect(forecastParams[0]?.get('past_days')).toBe('1');
     expect(forecastParams[0]?.get('models')?.split(',').length).toBeGreaterThan(3);
   });
 
@@ -379,7 +393,8 @@ describe('collectWatchNotifications', () => {
       expect(found[0]?.body).toMatch(
         /^Pluie attendue dès lundi 17h selon [A-Z].*2,0.mm sur 24.h\.$/u,
       );
-      // Rien quand la pluie est loin.
+      // Rien quand la pluie est loin (une autre lecture : la copie gardee de la premiere n'y sert pas).
+      await emptyForecastCache();
       server.use(
         http.get(FORECAST_URL, () => HttpResponse.json(forecastWith({ rain: { 50: 2 } }))),
       );
@@ -559,5 +574,77 @@ describe('collectWatchNotifications', () => {
       );
       expect(found).toHaveLength(3);
     });
+  });
+});
+
+describe('loadEntryForecastOutcome : la prevision de la veille est celle de la page', () => {
+  const MINUTE = 60_000;
+
+  function countingHandler(counter: { calls: number }) {
+    return http.get(FORECAST_URL, () => {
+      counter.calls += 1;
+      return HttpResponse.json(forecastLyon);
+    });
+  }
+
+  it('lit le service une fois, puis sert le cache de la page tant qu il est frais', async () => {
+    const counter = { calls: 0 };
+    server.use(countingHandler(counter));
+    const first = await loadEntryForecastOutcome(LYON, NOW, { force: false });
+    expect(first.forecast).not.toBeNull();
+    expect(first.failure).toBeNull();
+    const second = await loadEntryForecastOutcome(LYON, new Date(NOW.getTime() + 30 * MINUTE), {
+      force: false,
+    });
+    expect(second.forecast).not.toBeNull();
+    expect(counter.calls).toBe(1);
+  });
+
+  it('relit le service quand l actualisation est demandee, meme si le cache est frais', async () => {
+    const counter = { calls: 0 };
+    server.use(countingHandler(counter));
+    await loadEntryForecastOutcome(LYON, NOW, { force: false });
+    await loadEntryForecastOutcome(LYON, new Date(NOW.getTime() + 10 * MINUTE), { force: true });
+    expect(counter.calls).toBe(2);
+  });
+
+  it('ne rend jamais une copie perimee pour une prevision a jour : aucune prevision, et pourquoi', async () => {
+    const counter = { calls: 0 };
+    server.use(countingHandler(counter));
+    await loadEntryForecastOutcome(LYON, NOW, { force: false });
+    server.use(http.get(FORECAST_URL, () => HttpResponse.error()));
+    // Deux heures plus tard : la copie est perimee et le service ne repond plus.
+    const later = await loadEntryForecastOutcome(LYON, new Date(NOW.getTime() + 120 * MINUTE), {
+      force: false,
+    });
+    expect(later.forecast).toBeNull();
+    expect(later.failure).toEqual({ kind: 'network' });
+  });
+
+  it('dit la limite d appels et le delai demande, sans prevision', async () => {
+    server.use(
+      http.get(
+        FORECAST_URL,
+        () => new HttpResponse(null, { status: 429, headers: { 'retry-after': '300' } }),
+      ),
+    );
+    const outcome = await loadEntryForecastOutcome(LYON, NOW, { force: true });
+    expect(outcome.forecast).toBeNull();
+    expect(outcome.failure).toEqual({ kind: 'rate_limited', retryAfterMs: 300_000 });
+  });
+
+  it('dit une reponse illisible, sans prevision', async () => {
+    server.use(http.get(FORECAST_URL, () => HttpResponse.json({ nonsense: true })));
+    const outcome = await loadEntryForecastOutcome(LYON, NOW, { force: false });
+    expect(outcome.forecast).toBeNull();
+    expect(outcome.failure?.kind).toBe('malformed');
+  });
+
+  it('loadEntryForecast garde son contrat : la prevision, ou rien', async () => {
+    server.use(countingHandler({ calls: 0 }));
+    const forecast = await loadEntryForecast(LYON, NOW);
+    expect(forecast?.bundle.place.id).toBe(LYON.place.id);
+    server.use(http.get(FORECAST_URL, () => HttpResponse.error()));
+    expect(await loadEntryForecast(LYON, new Date(NOW.getTime() + 180 * MINUTE))).toBeNull();
   });
 });

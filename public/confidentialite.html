@@ -194,7 +194,10 @@
         </p>
         <ul>
           <li>vos lieux favoris, les lieux récents et le dernier lieu ouvert ;</li>
-          <li>vos réglages : thème, unités, seuils d’alerte, modèle choisi pour chaque lieu ;</li>
+          <li>
+            vos réglages : thème, unités, seuils d’alerte, rythme de l’actualisation automatique,
+            modèle choisi pour chaque lieu ;
+          </li>
           <li>
             les prévisions déjà chargées, gardées pour fonctionner hors ligne et pour comparer plus
             tard ce qui était prévu et ce qui a été observé ;
@@ -207,7 +210,11 @@
           </li>
           <li>
             sur Android, ce qu’il faut aux widgets et aux notifications : les lieux veillés et le
-            dernier contenu calculé.
+            dernier contenu calculé ;
+          </li>
+          <li>
+            l’heure de la dernière actualisation en arrière-plan, le nombre de lieux relus et si le
+            service gratuit a demandé d’attendre.
           </li>
         </ul>
         <p>
@@ -298,12 +305,29 @@
       </section>
 
       <section>
+        <h2>Actualisation automatique des prévisions</h2>
+        <p>
+          Dans les Réglages, « Actualisation automatique » relit la prévision toutes les heures (par
+          défaut), toutes les 2 heures ou jamais. Ce sont <strong>les mêmes requêtes</strong>
+          que celles qui affichent un lieu : mêmes services, mêmes données envoyées (les coordonnées
+          du lieu), aucun service de plus. Relevé ouvert, c’est le lieu affiché, tant que l’écran
+          est visible. Application fermée, ce sont vos lieux favoris et ceux qui ont des alertes,
+          cinq au plus, au moment que le système ou le navigateur choisit.
+        </p>
+        <p>
+          Rien n’est tenté hors ligne, et tout s’arrête dès qu’un service gratuit demande
+          d’attendre. Le choix « Jamais » arrête ces lectures : sur Android, les widgets et les
+          alertes ne se mettent alors à jour qu’à l’ouverture ou à votre demande.
+        </p>
+      </section>
+
+      <section>
         <h2>Widgets et notifications (Android)</h2>
         <p>
-          Les widgets et les notifications sont calculés sur le téléphone : environ une fois par
-          heure, l’application interroge les services ci-dessus pour les lieux que vous avez choisi
-          de veiller. Les notifications sont locales : aucun serveur ne les envoie, et aucun ne
-          connaît votre appareil.
+          Les widgets et les notifications sont calculés sur le téléphone, au rythme de
+          l’actualisation automatique (toutes les heures par défaut) : l’application interroge les
+          services ci-dessus pour les lieux que vous avez choisi de veiller. Les notifications sont
+          locales : aucun serveur ne les envoie, et aucun ne connaît votre appareil.
         </p>
       </section>
 

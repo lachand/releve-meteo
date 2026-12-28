@@ -10,6 +10,11 @@ import type { AppChannel, ApkVersion } from '../domain/apkUpdate';
 export interface AndroidAppBridge {
   /** Demande un calcul immediat du contenu des widgets. */
   readonly refreshWidgets?: () => void;
+  /**
+   * Le rythme de l'actualisation automatique, en heures : 1, 2, ou 0 (jamais). L'application planifie
+   * le calcul periodique des widgets (et des alertes) sur ce rythme, ou le coupe.
+   */
+  readonly setRefreshHours?: (hours: number) => void;
   /** « on », « off » ou « denied » (voulu, mais refuse par Android). */
   readonly notificationsState?: () => string;
   /** Active ou coupe les notifications d'alerte (demande l'autorisation a Android si besoin). */

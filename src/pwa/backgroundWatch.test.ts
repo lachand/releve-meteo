@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { watchIntervalMs } from '../domain/refresh';
 import {
-  WATCH_MIN_INTERVAL_MS,
   allowNotifications,
   disableWatch,
   enableCollection,
   enableWatch,
   readWatchStatus,
   requestWatchRun,
+  rescheduleWatch,
 } from './backgroundWatch';
 import { WATCH_RUN_MESSAGE, WATCH_TAG } from './watchTags';
 
@@ -29,6 +30,8 @@ interface FakeBrowser {
   lateRegistration: boolean;
   /** Premiere visite : l'inscription existe mais son worker n'est pas encore actif. */
   installing: boolean;
+  /** Les rythmes demandes au navigateur, dans l'ordre des inscriptions. */
+  intervals: number[];
 }
 
 const posted: unknown[] = [];
@@ -45,6 +48,7 @@ function install(overrides: Partial<FakeBrowser> = {}) {
     lateRegistration: false,
     installing: false,
     tagsFail: false,
+    intervals: [],
     ...overrides,
   };
   const periodicSync = {
@@ -52,8 +56,10 @@ function install(overrides: Partial<FakeBrowser> = {}) {
       if (browser.registerFails) {
         return Promise.reject(new DOMException('Permission denied', 'NotAllowedError'));
       }
-      expect(options.minInterval).toBe(WATCH_MIN_INTERVAL_MS);
-      browser.tags.push(tag);
+      browser.intervals.push(options.minInterval);
+      if (!browser.tags.includes(tag)) {
+        browser.tags.push(tag);
+      }
       return Promise.resolve();
     }),
     unregister: vi.fn((tag: string) => {
@@ -205,6 +211,19 @@ describe('enableWatch et disableWatch', () => {
     expect(posted).toEqual([]);
   });
 
+  it('demande au navigateur le rythme de l actualisation, une heure par defaut', async () => {
+    install();
+    await enableWatch();
+    expect(browser.intervals).toEqual([watchIntervalMs(1)]);
+    expect(browser.intervals).toEqual([60 * 60 * 1000]);
+  });
+
+  it('demande le rythme qu on lui donne', async () => {
+    install();
+    await enableWatch(watchIntervalMs(2));
+    expect(browser.intervals).toEqual([2 * 60 * 60 * 1000]);
+  });
+
   it('demande une veille immediate au service worker actif', async () => {
     install();
     await requestWatchRun();
@@ -223,6 +242,13 @@ describe('enableCollection et allowNotifications', () => {
   it('passe a « active » quand la permission de notifier est deja accordee', async () => {
     install({ permission: 'granted' });
     expect(await enableCollection()).toBe('on');
+  });
+
+  it('demande au navigateur le rythme de l actualisation pour la collecte aussi', async () => {
+    install();
+    await enableCollection();
+    await enableCollection(watchIntervalMs(0));
+    expect(browser.intervals).toEqual([60 * 60 * 1000, 3 * 60 * 60 * 1000]);
   });
 
   it('inscrit la collecte meme quand les notifications sont bloquees', async () => {
@@ -253,5 +279,29 @@ describe('enableCollection et allowNotifications', () => {
 
   it('ne fait rien sans support', async () => {
     expect(await allowNotifications()).toBe('unsupported');
+  });
+});
+
+describe('rescheduleWatch', () => {
+  it('change le rythme demande d une veille deja inscrite, sans doubler l inscription', async () => {
+    install({ tags: [WATCH_TAG] });
+    await rescheduleWatch(watchIntervalMs(2));
+    expect(browser.intervals).toEqual([2 * 60 * 60 * 1000]);
+    expect(browser.tags).toEqual([WATCH_TAG]);
+  });
+
+  it('n inscrit rien quand la veille n est pas active : elle prendra le bon rythme a son activation', async () => {
+    install();
+    await rescheduleWatch(watchIntervalMs(2));
+    expect(browser.intervals).toEqual([]);
+    expect(browser.tags).toEqual([]);
+  });
+
+  it('ne dit rien, et ne leve rien, sans support ou quand le navigateur refuse', async () => {
+    await expect(rescheduleWatch(watchIntervalMs(1))).resolves.toBeUndefined();
+    install({ tags: [WATCH_TAG], registerFails: true });
+    await expect(rescheduleWatch(watchIntervalMs(1))).resolves.toBeUndefined();
+    install({ tagsFail: true });
+    await expect(rescheduleWatch(watchIntervalMs(1))).resolves.toBeUndefined();
   });
 });

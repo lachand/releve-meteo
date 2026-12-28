@@ -254,7 +254,7 @@ Le texte de l'interface reflète le mode réel et ne promet jamais de temps rée
 Fonctionnement :
 
 1. La page recopie dans IndexedDB (`datasets`, clé `watch.v1|all`, `src/data/cache/watchStore.ts`) les lieux veillés : favoris et lieux portant une règle active, avec les intrants de leur cascade (terrain, vérification en cache, choix manuel), que le service worker ne peut pas recalculer seul (les préférences vivent en `localStorage`).
-2. Sur `periodicsync` (étiquette `releve-veille`), le service worker recharge la prévision de chaque lieu à alertes (4 jours), recalcule la même cascade que la page (`src/ui/cascadeView.ts`, pur), évalue les règles (`domain/alerts.ts`) et lit la vigilance du département (orange et rouge seulement).
+2. Sur `periodicsync` (étiquette `releve-veille`), le service worker commence par **actualiser la prévision des lieux veillés** (voir « Actualisation automatique » ci-dessous), puis lit la prévision de chaque lieu à alertes à travers le cache de la page (`src/data/forecastRepository.ts` : dix jours et un jour passé, comme la page, donc la copie que l'actualisation vient de ranger), recalcule la même cascade que la page (`src/ui/cascadeView.ts`, pur), évalue les règles (`domain/alerts.ts`) et lit la vigilance du département (orange et rouge seulement).
 3. Chaque notification a une clé (règle et première heure franchie, ou phénomène, niveau et début de vigilance) ; une clé déjà notifiée, ou déjà montrée dans la page, n'est pas renotifiée. Les clés sont oubliées après 96 h.
 4. Le titre nomme le lieu et la règle ; le corps nomme le modèle de la valeur (« selon AROME ») ou le bulletin Météo-France : la provenance survit à la notification.
 
@@ -265,6 +265,18 @@ self.addEventListener('notificationclick', (event) => {
   // Ouvre ou ramène au premier plan le relevé du lieu (chemin de même origine seulement).
 });
 ```
+
+### Actualisation automatique de la prévision (K13)
+
+Le réglage « Actualisation automatique » des Réglages (`Preferences.refresh.hours`, dans la sauvegarde) vaut **1 heure** (par défaut), **2 heures** ou **jamais**. Il gouverne trois contextes, que la page recopie dans IndexedDB (`datasets`, clé `refresh.v1|state`, `src/data/cache/refreshStore.ts`) pour ceux qui tournent sans elle :
+
+- **Écran ouvert** (`ui/hooks/useForecast.ts`) : la prévision du lieu affiché est relue à l'échéance (`domain/refresh.ts`, `nextRefreshAt` : la lecture affichée plus le rythme), seulement quand la page est visible et le réseau disponible (`usePageActive`) ; jamais de retour à un écran de chargement. Une relecture qui échoue **laisse l'écran tel qu'il est**, daté, sans bandeau « hors ligne » (la copie périmée que le dépôt rend à sa place n'est pas une lecture), et la suivante attend 15 minutes, ou ce que le service demande après un 429 (de 15 minutes à 6 heures). Un lieu jamais lu qui échoue est retenté de même.
+- **Service worker** (`src/pwa/refreshRun.ts`, appelé en tête de `runWatch`) : la prévision de chaque lieu veillé (favoris d'abord, puis lieux à alerte, **cinq au plus**) est relue **en forçant** la requête, au pas où le navigateur réveille la veille, puis rangée dans le cache de la page ; les instantanés et les notifications qui suivent lisent cette même copie, sans seconde requête. Elle s'arrête à la **première limite d'appels ou au premier échec de réseau** (les lieux suivants échoueraient de même : jamais de rafale hors ligne), et note son passage (`last` : instant, source, lieux essayés, lieux relus, limite d'appels). Réglage sur « jamais » : elle ne fait rien et n'écrit rien ; la veille garde ses lectures ordinaires, par le cache.
+- **Widgets Android** (`src/widget/run.ts`) : chaque calcul relit la prévision de ses lieux en forçant (c'est un relevé frais, daté comme tel) et note son passage avec la source `android`. L'application planifie son travail périodique sur le rythme voulu, ou l'annule (`android/.../RefreshPolicy.kt`, `WidgetScheduler`).
+
+**Ce que chaque plateforme tient, dit à l'écran, jamais promis plus haut** : Android, `WorkManager` ne descend pas sous 15 minutes, choisit le moment (économie d'énergie, Doze) et n'exécute rien sans réseau (contrainte `CONNECTED`) ; Chromium installé, la synchronisation périodique est accordée à un rythme que le navigateur choisit, souvent 12 heures ou plus, quelle que soit la demande (`minInterval` suit le réglage, via `rescheduleWatch`, **seulement quand le réglage change** : s'inscrire de nouveau à chaque ouverture pourrait repousser le prochain réveil) ; Firefox, Safari et iOS : rien application fermée, et les Réglages le disent.
+
+**Écarts consignés** (BACKLOG.md, Écarts constatés) : les lieux récemment ouverts ne sont pas actualisés en arrière-plan (leur liste vit dans `localStorage`, que ni le service worker ni la page sans interface des widgets ne lisent, et les mettre dans la veille leur ferait notifier) ; la veille et les widgets lisent désormais la prévision de la page (dix jours) à la place de leur ancienne requête de quatre jours.
 
 Un message `RELEVE_VEILLE` de la page lance une veille immédiate (après activation, une fois les lieux recopiés) ; le service worker répond `RELEVE_VEILLE_FAITE` aux pages ouvertes, qui relisent l'heure de la dernière veille.
 

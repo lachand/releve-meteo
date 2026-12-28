@@ -13,7 +13,12 @@ interface AndroidBridge {
 async function main(): Promise<void> {
   const bridge = (window as unknown as { ReleveAndroid?: AndroidBridge }).ReleveAndroid;
   try {
-    const payload = await runWidget(window.location.search, new Date());
+    // Dans l'application Android, le passage est note pour les reglages ; dans un navigateur, non.
+    const payload = await runWidget(
+      window.location.search,
+      new Date(),
+      bridge === undefined ? null : 'android',
+    );
     const json = JSON.stringify(payload);
     if (bridge === undefined) {
       document.body.textContent = json;

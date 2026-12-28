@@ -15,6 +15,7 @@ import {
   setApiKey,
   setPeakKwp,
   setQuickReading,
+  setRefreshHours,
   setTheme,
   setWindUnit,
   toggleAlert,
@@ -519,5 +520,39 @@ describe('lecture rapide', () => {
     expect(readPreferences().display.quick).toBe(false);
     localStorage.setItem('meteo-fr:prefs', JSON.stringify({ ...old, display: { quick: 'oui' } }));
     expect(readPreferences().display.quick).toBe(false);
+  });
+});
+
+describe('actualisation automatique', () => {
+  it('est toutes les heures par defaut, et se regle sans toucher au reste', () => {
+    expect(defaultPreferences().refresh).toEqual({ hours: 1 });
+    const two = setRefreshHours(setTheme(defaultPreferences(), 'dark'), 2);
+    expect(two.refresh.hours).toBe(2);
+    expect(two.theme).toBe('dark');
+    expect(setRefreshHours(two, 0).refresh.hours).toBe(0);
+  });
+
+  it('se relit, jamais coupee par erreur : un enregistrement ancien ou illisible vaut toutes les heures', () => {
+    localStorage.setItem(
+      'meteo-fr:prefs',
+      JSON.stringify(setRefreshHours(defaultPreferences(), 0)),
+    );
+    expect(readPreferences().refresh.hours).toBe(0);
+    localStorage.setItem(
+      'meteo-fr:prefs',
+      JSON.stringify(setRefreshHours(defaultPreferences(), 2)),
+    );
+    expect(readPreferences().refresh.hours).toBe(2);
+    const { refresh: _omitted, ...old } = defaultPreferences();
+    localStorage.setItem('meteo-fr:prefs', JSON.stringify(old));
+    expect(readPreferences().refresh.hours).toBe(1);
+    for (const bad of [{ hours: 'oui' }, { hours: 3 }, { hours: null }, 'texte', null, 7]) {
+      localStorage.setItem('meteo-fr:prefs', JSON.stringify({ ...old, refresh: bad }));
+      expect(readPreferences().refresh.hours).toBe(1);
+    }
+  });
+
+  it('refuse un rythme hors des trois permis', () => {
+    expect(setRefreshHours(defaultPreferences(), 5 as unknown as 1).refresh.hours).toBe(1);
   });
 });

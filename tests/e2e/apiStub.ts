@@ -43,6 +43,11 @@ function json(body: Buffer) {
 }
 
 export interface StubOptions {
+  /**
+   * `external` : l'essai conduit lui-meme l'horloge (`page.clock.install`, avant cet appel), pour faire
+   * passer des heures : le bouchon ne la fige pas. Par defaut, elle est figee a l'instant des fixtures.
+   */
+  readonly clock?: 'fixed' | 'external';
   /** Fait echouer la prevision principale (etat d'erreur). */
   readonly failForecast?: boolean;
   /** Fait echouer la verification (exercice du repli). */
@@ -87,7 +92,9 @@ export interface StubOptions {
 }
 
 export async function stubApis(page: Page, options: StubOptions = {}): Promise<void> {
-  await page.clock.setFixedTime(FIXTURE_NOW);
+  if (options.clock !== 'external') {
+    await page.clock.setFixedTime(FIXTURE_NOW);
+  }
   await stubTileRequests(
     page,
     options.satelliteLatest === undefined ? {} : { satelliteLatest: options.satelliteLatest },

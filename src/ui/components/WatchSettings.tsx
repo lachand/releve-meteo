@@ -163,8 +163,9 @@ function AndroidSettings() {
       </p>
       <p className={styles.explanation} role="status">
         Dans l’application Android, ce sont les widgets de l’écran d’accueil qui rechargent la
-        prévision de vos favoris, environ toutes les heures : Android choisit le moment, jamais sans
-        réseau ni en économie d’énergie, et un widget qui n’a pas pu se mettre à jour le dit.
+        prévision de vos favoris, au rythme choisi dans « Actualisation automatique » : Android
+        choisit le moment, jamais sans réseau ni en économie d’énergie, et un widget qui n’a pas pu
+        se mettre à jour le dit.
         {notifications === null
           ? ' La veille par notification n’existe pas dans cette version : vos alertes sont évaluées à chaque ouverture.'
           : ' Sans notification, vos alertes sont évaluées à chaque ouverture.'}
@@ -194,7 +195,7 @@ function AndroidSettings() {
             {notifications === 'on' ? 'Couper les notifications' : 'Activer les notifications'}
           </button>
           <p className={styles.hint}>
-            Ce n’est pas du temps réel : le calcul se fait environ toutes les heures, quand Android
+            Ce n’est pas du temps réel : le calcul se fait au rythme choisi plus haut, quand Android
             le permet. Pour un risque vital, la vigilance officielle de Météo-France reste la
             référence.
           </p>

@@ -1,4 +1,5 @@
 import { Suspense, lazy, useState } from 'react';
+import type { RefreshHours } from '../../domain/refresh';
 import type { Preferences } from '../../domain/types';
 import type { ApkUpdate } from '../hooks/useApkUpdate';
 import type { BackgroundWatch } from '../hooks/useBackgroundWatch';
@@ -6,6 +7,7 @@ import { ApkUpdatePanel } from './ApkUpdatePanel';
 import { BackupPanel } from './BackupPanel';
 import { DiagnosticPanel } from './DiagnosticPanel';
 import { OfflineMapsPanel } from './OfflineMapsPanel';
+import { RefreshSettings } from './RefreshSettings';
 import styles from './Settings.module.css';
 import { WatchSettings } from './WatchSettings';
 
@@ -21,6 +23,8 @@ interface SettingsProps {
   readonly onSetTheme: (theme: Preferences['theme']) => void;
   /** Lecture rapide ; absente, la case n'est pas montree. */
   readonly onSetQuickReading?: (quick: boolean) => void;
+  /** Rythme de l'actualisation automatique des previsions ; absente, la section n'est pas montree. */
+  readonly onSetRefreshHours?: (hours: RefreshHours) => void;
   /** Puissance crete solaire ; absente, la section n'est pas montree. */
   readonly onSetPeakKwp?: (peakKwp: number | null) => void;
   /** Cle de l'API des bulletins d'avalanche de Meteo-France ; absente, la section n'est pas montree. */
@@ -40,6 +44,7 @@ export function Settings({
   onSetWindUnit,
   onSetTheme,
   onSetQuickReading,
+  onSetRefreshHours,
   onSetPeakKwp,
   onSetMeteoFranceKey,
   onRestored,
@@ -151,6 +156,14 @@ export function Settings({
             onSave={onSetMeteoFranceKey}
           />
         </Suspense>
+      )}
+
+      {onSetRefreshHours !== undefined && (
+        <RefreshSettings
+          hours={preferences.refresh.hours}
+          onChange={onSetRefreshHours}
+          watchStatus={watch?.status ?? null}
+        />
       )}
 
       {watch !== undefined && <WatchSettings watch={watch} />}

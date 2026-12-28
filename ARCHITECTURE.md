@@ -747,6 +747,38 @@ export function waterBalance(input: { series: SoilHourly; now: Date }): WaterBal
 - **`waterBalance`** : sept jours civils de Paris à partir d'aujourd'hui. **Formule écrite dans le code et à l'écran** : bilan du jour = pluie du jour moins ET0 du jour, chacune arrondie au dixième avant la soustraction ; bilan sur 7 jours = somme des 7 bilans, de sorte que le tableau s'additionne. **Un jour n'est compté que si toutes ses heures sont dans la série avec une valeur** (23, 24 ou 25 heures : les jours de changement d'heure sont corrects) ; le total n'est donné que si les sept jours sont complets. Un jour incomplet reste dans la liste avec des `null`, il n'est jamais complété par des zéros.
 - Tests : `soil.test.ts` (28, **100 % de couverture**), dont un jour de 25 heures (octobre) et un de 23 heures (mars).
 
+### 3.22 `refresh.ts`
+
+L'actualisation automatique des prévisions (K13) : quand la prochaine est due, quels lieux, ce que la dernière a fait. Pur : le temps courant est toujours un paramètre.
+
+```ts
+export type RefreshHours = Preferences['refresh']['hours'];    // 0 (jamais) | 1 | 2
+export const REFRESH_CHOICES: readonly RefreshHours[];        // [1, 2, 0], l'ordre de l'ecran
+export const DEFAULT_REFRESH_HOURS: RefreshHours;             // 1
+export function normalizeRefreshHours(value: unknown): RefreshHours;   // tout autre valeur : le defaut, jamais un « jamais » par erreur
+export const REFRESH_MAX_PLACES = 5;
+export const REFRESH_RETRY_MS: number;           // 15 minutes apres un echec ordinaire
+export const REFRESH_LIMITED_MS: number;         // 1 heure apres une limite d'appels sans consigne
+export const REFRESH_LIMITED_MAX_MS: number;     // 6 heures au plus, quoi que demande le service
+export const REFRESH_MIN_DELAY_MS: number;       // 30 secondes : une echeance passee ne declenche pas une rafale
+export interface RefreshAttempt { atMs: number; outcome: 'ok' | 'failed' | 'rate_limited'; retryAfterMs: number | null }
+export interface FailureKind { kind: string; retryAfterMs?: number | null }
+export function attemptFromFailure(atMs: number, failure: FailureKind): RefreshAttempt;
+export interface RefreshInput { fetchedAtMs: number | null; hours: RefreshHours; lastAttempt: RefreshAttempt | null }
+export function nextRefreshAt(input: RefreshInput): number | null;
+export function refreshDue(input: RefreshInput & { nowMs: number }): boolean;
+export function refreshDelayMs(input: RefreshInput & { nowMs: number }): number | null;   // jamais sous REFRESH_MIN_DELAY_MS
+export function refreshPlaces(places: readonly Place[], max?: number): readonly Place[];   // sans doublon, dans l'ordre donne, au plus `max`
+export interface RefreshRecord { atMs: number; source: 'android' | 'service-worker'; tried: number; ok: number; limited: boolean }
+export function normalizeRefreshRecord(value: unknown): RefreshRecord | null;
+export const WATCH_IDLE_INTERVAL_MS: number;     // 3 heures : le pas de la veille des alertes quand l'actualisation est coupee
+export function watchIntervalMs(hours: RefreshHours): number;   // le rythme demande au navigateur
+```
+
+- **Prochaine échéance** : jamais (`null`) quand le réglage est « jamais » ; sinon la lecture affichée plus le rythme (tout de suite quand rien n'a été lu), repoussée après un échec : 15 minutes, ou ce que le service demande après une limite d'appels, **bornée de 15 minutes à 6 heures** (une consigne de 30 secondes ne déclenche pas de rafale, une consigne de 24 heures ne gèle pas l'actualisation).
+- **Un enregistrement illisible vaut « rien »** (`null`), jamais des zéros : `ok` ne dépasse pas `tried`, les comptes sont des entiers positifs.
+- Tests : `refresh.test.ts` (31, **100 % de couverture**).
+
 ## 4. Couche données
 
 ### 4.1 Correspondance des identifiants de modèle
@@ -1278,6 +1310,33 @@ export function fetchSoil(latitude: number, longitude: number, signal?: AbortSig
 - **Interface** : feuillet « Sol, neige et eau » (rubrique « Jardin, terre et neige »), replié d'office, après « Mer et houle », `SoilPanel` importé à la demande. États : lecture, indisponible, valeurs (avec une phrase si la copie est périmée), et une phrase pour chaque grandeur qu'ICON ne donne pas pour ce point (tableau retiré, jamais un zéro). Trois tableaux dans des régions défilantes accessibles au clavier ; chaque case porte `data-provenance="forecast"`.
 - **Aucune consigne** : ni arrosage, ni semis, ni traitement. L'humidité du sol est une part de volume sans nature de sol : elle ne dit ni sec ni détrempé, et se compare d'un jour à l'autre.
 - **FORME DE LA RÉPONSE NON VÉRIFIÉE PAR UN APPEL RÉEL** : le 28 décembre 2026, `api.open-meteo.com` répondait 429 (« Daily API request limit exceeded ») à la machine de développement comme aux serveurs de GitHub. Le client et le mapper sont écrits d'après la documentation d'Open-Meteo ; `tests/fixtures/soil.ts` est une réponse **construite à la main** (son en-tête le dit : ce n'est pas une capture). `tests/contract/soilProbe.contract.ts` (temporaire, sans aucune assertion) imprime les vraies réponses au prochain contrôle ; elles remplaceront la construction par une capture `tests/fixtures/live/soil-lyon.json`, et `tests/contract/soil.contract.ts` (séries remplies, sept jours, unités °C, m³/m³, m, mm, ordres de grandeur) y ajoutera la comparaison de forme (BACKLOG.md, Écarts constatés).
+
+### 4.17 Actualisation automatique des prévisions (K13)
+
+Aucune requête nouvelle, aucun hôte nouveau : ce sont les lectures de prévision déjà documentées (§ 4.1 à 4.3), refaites à un rythme. Le détail des trois contextes (écran ouvert, service worker, widgets Android) est dans SERVICE_WORKER.md § 9.
+
+```ts
+// data/forecastRepository.ts : getForecast sorti de repository.ts (re-exporte par lui), sans dependance au DOM
+export async function getForecast(request: ForecastRequest): Promise<HttpResult<ForecastResult>>;
+// ForecastRequest.now?: Date          l'horloge de l'appelant (veille, widget) : date la lecture et sa duree de vie
+// ForecastResult.failure?: HttpFailure   pourquoi une copie PERIMEE est servie (reseau, limite d'appels, serveur)
+
+// data/cache/refreshStore.ts : jeu de donnees `refresh`, id `state`, jamais perime
+export interface RefreshState { hours: RefreshHours; last: RefreshRecord | null }
+export function readRefreshState(): Promise<RefreshState>;
+export function saveRefreshHours(hours: RefreshHours, now: Date): Promise<void>;       // la page ; n'ecrit qu'un changement
+export function saveRefreshRecord(record: RefreshRecord, now: Date): Promise<void>;    // le service worker ou les widgets
+
+// pwa/refreshRun.ts
+export function refreshWatchedForecasts(entries: readonly WatchEntry[], now: Date, source: RefreshRecord['source']): Promise<RefreshRun>;
+// pwa/watchRun.ts
+export function loadEntryForecastOutcome(entry, now, options: { force: boolean }): Promise<{ forecast: EntryForecast | null; failure: HttpFailure | null }>;
+```
+
+- **Un seul chemin de lecture** : la page, la veille, les widgets et l'actualisation lisent la prévision par `getForecast` : une requête par lieu sert le cache, les widgets et les alertes. `data/forecastRepository.ts` n'importe rien qui suppose une page : le service worker ne se compile pas avec les bibliothèques du DOM (`tsconfig.sw.json`), et le journal des sources (`data/cache/diagnostics.ts`) tient sa mémoire quand le stockage local n'existe pas (cas du service worker).
+- **Une copie périmée n'est jamais passée pour une lecture** : `loadEntryForecastOutcome` rend `forecast: null` et la raison quand `getForecast` a servi une copie périmée ; ni les widgets (« lieu injoignable »), ni l'actualisation ne la comptent comme réussie.
+- **Réglage** : `Preferences.refresh.hours` (`localStorage`, dans la sauvegarde ; une valeur illisible vaut le défaut, 1 heure). Recopié dans IndexedDB par `useRefreshMirror` (écrit seulement un changement), dit à l'application Android par `ReleveAndroid.setRefreshHours`, et passé à la veille du navigateur par `rescheduleWatch` (seulement quand il change).
+- **Ce qui est dit à l'écran** : `RefreshSettings` (Réglages) : les trois choix, ce que fait chaque plateforme, la dernière actualisation en arrière-plan (« lundi 15h27 (widgets Android), 3 lieux relus »), et le quota gratuit d'Open-Meteo. Les phrases sont pures (`ui/refreshPresentation.ts`).
 
 ## 5. Contrat d'états de l'interface
 

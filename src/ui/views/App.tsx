@@ -65,6 +65,7 @@ import { useDataset } from '../hooks/useDataset';
 import { useForecast } from '../hooks/useForecast';
 import { useForecastDrift } from '../hooks/useForecastDrift';
 import { useRainCalibration } from '../hooks/useRainCalibration';
+import { useRefreshMirror } from '../hooks/useRefreshMirror';
 import { useGeolocation } from '../hooks/useGeolocation';
 import { useApkUpdate } from '../hooks/useApkUpdate';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
@@ -189,7 +190,11 @@ export function App() {
     }
   }, [place]);
   const [preferred, setPreferred] = useModelChoice(place?.id ?? null);
-  const forecastState = useForecast(place);
+  // Le rythme d'actualisation automatique : l'ecran ouvert relit la prevision a ce rythme, et ce qui tourne
+  // sans la page (service worker, widgets Android, veille du navigateur) en est prevenu.
+  const refreshHours = preferences.preferences.refresh.hours;
+  useRefreshMirror(refreshHours);
+  const forecastState = useForecast(place, refreshHours);
   const bundle = forecastState?.status === 'ready' ? forecastState.result.bundle : null;
   // Copie perimee servie hors ligne : le releve est relu des que le reseau revient.
   const forecastStale = forecastState?.status === 'ready' && forecastState.result.stale;
@@ -587,6 +592,7 @@ export function App() {
     favourites: preferences.preferences.favourites,
     rules: preferences.preferences.alerts,
     windUnit: preferences.preferences.units.wind,
+    refreshHours,
     alertHits: vm?.alertHits ?? NO_HITS,
     spreadHits: vm?.spreadHits ?? NO_SPREAD_HITS,
     airHits: vm?.airHits ?? NO_AIR_HITS,
@@ -738,6 +744,7 @@ export function App() {
           onSetWindUnit={preferences.setWindUnit}
           onSetTheme={preferences.setTheme}
           onSetQuickReading={preferences.setQuickReading}
+          onSetRefreshHours={preferences.setRefreshHours}
           onRestored={() => window.location.reload()}
           onSetPeakKwp={preferences.setPeakKwp}
           onSetMeteoFranceKey={preferences.setMeteoFranceKey}

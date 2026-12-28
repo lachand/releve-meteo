@@ -1,5 +1,6 @@
 import { markNotified, readWatchState } from '../data/cache/watchStore';
 import { CACHE_PREFIX, TILE_CACHE_MAX_ENTRIES, TILE_TTL_MS, TILES_CACHE_NAME } from './cacheNames';
+import { refreshWatchedForecasts } from './refreshRun';
 import { recordWatchSnapshots } from './snapshotRun';
 import { collectWatchNotifications } from './watchRun';
 import { WATCH_DONE_MESSAGE, WATCH_RUN_MESSAGE, WATCH_TAG } from './watchTags';
@@ -131,7 +132,11 @@ async function runWatch(): Promise<void> {
     return;
   }
   const now = new Date();
-  // Collecte des instantanes de prevision (notes de 1 a 12 h) d'abord : elle
+  // La prevision des favoris d'abord, au rythme choisi (reglage « Actualisation ») : l'ecran est a jour a
+  // l'ouverture, et les alertes ci-dessous lisent cette meme copie sans seconde requete. Un echec ne doit
+  // jamais empecher la veille de notifier.
+  await refreshWatchedForecasts(state.entries, now, 'service-worker').catch(() => undefined);
+  // Collecte des instantanes de prevision (notes de 1 a 12 h) ensuite : elle
   // ne depend pas de la permission de notification, et rien n'est affiche.
   await recordWatchSnapshots(state.entries, now);
   // Notifications seulement si la permission est accordee.

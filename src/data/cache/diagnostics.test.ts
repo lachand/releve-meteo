@@ -95,6 +95,20 @@ describe('diagnostics', () => {
     expect(readDiagnostics().nowcast.lastFailure?.kind).toBe('timeout');
   });
 
+  it('tient son journal en memoire sans stockage local, comme dans un service worker', () => {
+    vi.stubGlobal('localStorage', undefined);
+    try {
+      expect(readDiagnostics().forecast).toEqual({ lastSuccess: null, lastFailure: null });
+      recordDiagnostic('forecast', OK, 21);
+      expect(readDiagnostics().forecast.lastSuccess).toBe(21);
+      recordDiagnostic('forecast', { ok: false, failure: { kind: 'network' } }, 22);
+      expect(readDiagnostics().forecast.lastFailure?.kind).toBe('network');
+      expect(() => clearDiagnostics()).not.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('s efface, et tolere un stockage indisponible', () => {
     recordDiagnostic('forecast', OK, 1);
     clearDiagnostics();

@@ -21,7 +21,7 @@ import type { StationModelSeries, StationRecord } from '../domain/stationCheck';
 import type { StationMatch } from '../domain/stations';
 import type { PreviousDaySeries } from '../domain/ownReadings';
 import { yesterdayReview } from '../domain/yesterdayReview';
-import type { ForecastBundle, ModelId, Place } from '../domain/types';
+import type { ModelId, Place } from '../domain/types';
 import type { VigilanceBulletin } from '../domain/vigilance';
 import type { SatelliteProductId } from '../domain/satellite';
 import { fetchAirQuality } from './clients/airQuality';
@@ -42,19 +42,13 @@ import { httpStatusOf, request } from './clients/http';
 import type { HttpFailure, HttpResult } from './clients/http';
 import { fetchStationYear, parseStationRecords } from './clients/meteostat';
 import { stationFor } from './clients/stations';
-import {
-  fetchForecast,
-  fetchNowcast,
-  fetchStationPoint,
-  fetchStationPreviousDay,
-} from './clients/openMeteo';
+import { fetchNowcast, fetchStationPoint, fetchStationPreviousDay } from './clients/openMeteo';
 import { fetchVerifications } from './clients/verification';
 import { fetchVigilance } from './clients/vigilance';
 import type { VerificationReport } from './clients/verification';
 import { getDataset, setDataset } from './cache/datasetStore';
 import type { DatasetKind } from './cache/datasetStore';
 import { getCachedPlaces, normalizeQuery, setCachedPlaces } from './cache/geocodingStore';
-import { getCachedForecast, setCachedForecast } from './cache/forecastStore';
 import { recordCalibration } from './cache/calibrationStore';
 import { recordJournal } from './cache/journalStore';
 import {
@@ -66,107 +60,10 @@ import {
 import { loadSnapshots, recordSnapshot } from './cache/snapshotStore';
 import { mapNowcast } from './mappers/nowcastMapper';
 import type { Nowcast } from './mappers/nowcastMapper';
-import { mapOpenMeteoResponse } from './mappers/openMeteoMapper';
 import { enqueue } from './queue';
 
-export interface ForecastRequest {
-  readonly place: Place;
-  readonly models: readonly ModelId[];
-  readonly forceRefresh?: boolean;
-}
-
-export interface ForecastResult {
-  readonly bundle: ForecastBundle;
-  readonly fromCache: boolean;
-  readonly stale: boolean; // servi hors ligne au dela du TTL
-  readonly missingModels: readonly ModelId[];
-}
-
-/**
- * Un jour passe : les 24 dernieres heures s'affichent en 'estimated',
- * pour situer la prevision par rapport a ce qui vient de se passer.
- * Dix jours de deterministe : ECMWF et GFS portent la fin de la cascade,
- * l'ensemble ECMWF (15 jours) prend le relais dans la vue longue.
- */
-export const PAST_DAYS = 1;
-export const FORECAST_DAYS = 10;
-
-function missingModelsOf(request: ForecastRequest, bundle: ForecastBundle): readonly ModelId[] {
-  return request.models.filter((model) => bundle.series[model] === undefined);
-}
-
-export async function getForecast(request: ForecastRequest): Promise<HttpResult<ForecastResult>> {
-  const cacheKey = {
-    placeId: request.place.id,
-    models: request.models,
-    pastDays: PAST_DAYS,
-    forecastDays: FORECAST_DAYS,
-  };
-  const now = Date.now();
-  const cached = await getCachedForecast(cacheKey);
-
-  if (!request.forceRefresh && cached !== null && cached.expiresAt > now) {
-    return {
-      ok: true,
-      value: {
-        bundle: cached.bundle,
-        fromCache: true,
-        stale: false,
-        missingModels: missingModelsOf(request, cached.bundle),
-      },
-    };
-  }
-
-  const queueKey = `forecast:${cacheKey.placeId}|${[...cacheKey.models].sort().join(',')}|${cacheKey.pastDays}|${cacheKey.forecastDays}`;
-  return enqueue(queueKey, async () => {
-    const response = await fetchForecast({
-      latitude: request.place.latitude,
-      longitude: request.place.longitude,
-      models: request.models,
-      pastDays: PAST_DAYS,
-      forecastDays: FORECAST_DAYS,
-    });
-
-    recordDiagnostic('forecast', response, now);
-    if (!response.ok) {
-      if (cached !== null) {
-        return {
-          ok: true,
-          value: {
-            bundle: cached.bundle,
-            fromCache: true,
-            stale: true,
-            missingModels: missingModelsOf(request, cached.bundle),
-          },
-        } satisfies HttpResult<ForecastResult>;
-      }
-      return response;
-    }
-
-    const mapped = mapOpenMeteoResponse({
-      place: request.place,
-      requestedModels: request.models,
-      response: response.value,
-      now: new Date(now),
-      fetchedAt: now,
-    });
-    if (!mapped.ok) {
-      recordDiagnostic('forecast', mapped, now);
-      return mapped;
-    }
-
-    await setCachedForecast(cacheKey, mapped.value.bundle, now, now + CACHE_TTL_MS.forecast);
-    return {
-      ok: true,
-      value: {
-        bundle: mapped.value.bundle,
-        fromCache: false,
-        stale: false,
-        missingModels: mapped.value.missingModels,
-      },
-    } satisfies HttpResult<ForecastResult>;
-  });
-}
+export { FORECAST_DAYS, PAST_DAYS, getForecast } from './forecastRepository';
+export type { ForecastRequest, ForecastResult } from './forecastRepository';
 
 export async function searchPlaces(query: string): Promise<HttpResult<readonly Place[]>> {
   const now = Date.now();

@@ -64,7 +64,12 @@ function fullBackupText(): string {
   const preferences = addAlert(addFavourite(defaultPreferences(), LYON).preferences, FROST);
   return JSON.stringify(
     buildBackup({
-      preferences: { ...preferences, theme: 'dark', display: { quick: true } },
+      preferences: {
+        ...preferences,
+        theme: 'dark',
+        display: { quick: true },
+        refresh: { hours: 2 },
+      },
       modelChoices: { [LYON.id]: 'arpege' },
       watch: { digest: true, notify: { ...DEFAULT_NOTIFY, risks: true, mode: 'instant', hour: 6 } },
       now: NOW,
@@ -102,6 +107,7 @@ describe('parseBackup', () => {
     expect(backup.preferences.alerts).toEqual([FROST]);
     expect(backup.preferences.theme).toBe('dark');
     expect(backup.preferences.display.quick).toBe(true);
+    expect(backup.preferences.refresh.hours).toBe(2);
     expect(backup.modelChoices).toEqual({ [LYON.id]: 'arpege' });
     expect(backup.watch).toEqual({
       digest: true,
@@ -152,6 +158,7 @@ describe('parseBackup', () => {
         units: { wind: 'kt' },
         theme: 'inconnu',
         display: { quick: 'oui' },
+        refresh: { hours: 'souvent' },
         solar: { peakKwp: 500 },
       },
       modelChoices: { lyon: 'arome', brest: 'meteo-fantaisie' },
@@ -167,6 +174,8 @@ describe('parseBackup', () => {
     expect(preferences.units.wind).toBe('kt');
     expect(preferences.theme).toBe('auto');
     expect(preferences.display.quick).toBe(false);
+    // Un rythme illisible vaut toutes les heures : jamais « jamais » par erreur.
+    expect(preferences.refresh.hours).toBe(1);
     expect(preferences.solar.peakKwp).toBeNull();
     expect(modelChoices).toEqual({ lyon: 'arome' });
     // 6 lieux ecartes, 1 alerte, 1 choix.

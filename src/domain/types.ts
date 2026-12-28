@@ -110,6 +110,11 @@ export interface Preferences {
   readonly theme: 'auto' | 'light' | 'dark';
   /** Affichage : `quick` ne garde de l'accueil que l'essentiel, en grand. */
   readonly display: { readonly quick: boolean };
+  /**
+   * Actualisation automatique des previsions : toutes les `hours` heures, ou jamais (0). Elle vaut pour la
+   * page ouverte et, application fermee, pour ce que la plateforme permet (domain/refresh.ts).
+   */
+  readonly refresh: { readonly hours: 0 | 1 | 2 };
   readonly solar: { readonly peakKwp: number | null };
   /**
    * Cles d'API saisies par l'utilisateur : elles restent sur l'appareil (jamais dans le depot, une

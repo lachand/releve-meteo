@@ -197,6 +197,80 @@ describe('getForecast', () => {
     expect(result.ok).toBe(false);
   });
 
+  describe('horloge donnee par l appelant', () => {
+    const START = new Date('2026-08-17T00:30:00Z');
+    const MINUTE = 60_000;
+
+    it('date la lecture et sa duree de vie de l instant donne, pas de l horloge de la machine', async () => {
+      let calls = 0;
+      server.use(
+        http.get('https://api.open-meteo.com/v1/forecast', () => {
+          calls += 1;
+          return HttpResponse.json(forecastPayload(14));
+        }),
+      );
+      const first = await getForecast({ place, models: ['arome'], now: START });
+      expect(first.ok && first.value.bundle.fetchedAt).toBe(START.getTime());
+      // 59 minutes plus tard : la copie gardee suffit.
+      await getForecast({ place, models: ['arome'], now: new Date(START.getTime() + 59 * MINUTE) });
+      expect(calls).toBe(1);
+      // 61 minutes plus tard : elle est perimee, le service est relu.
+      await getForecast({ place, models: ['arome'], now: new Date(START.getTime() + 61 * MINUTE) });
+      expect(calls).toBe(2);
+    });
+  });
+
+  describe('pourquoi une copie est servie perimee', () => {
+    const staleBundle: ForecastBundle = {
+      place,
+      fetchedAt: 0,
+      timeline: ['2026-08-17T00:00'],
+      series: {},
+    };
+    const key = {
+      placeId: place.id,
+      models: ['arome'] as const,
+      pastDays: PAST_DAYS,
+      forecastDays: FORECAST_DAYS,
+    };
+
+    it('dit l echec du service quand la copie perimee est servie, pour ne pas l oublier', async () => {
+      await setCachedForecast({ ...key, models: ['arome'] }, staleBundle, 0, 1);
+      server.use(http.get('https://api.open-meteo.com/v1/forecast', () => HttpResponse.error()));
+      const result = await getForecast({ place, models: ['arome'] });
+      expect(result.ok && result.value.failure).toEqual({ kind: 'network' });
+    });
+
+    it('dit la limite d appels et le delai demande, pour que l appelant n insiste pas', async () => {
+      await setCachedForecast({ ...key, models: ['arome'] }, staleBundle, 0, 1);
+      server.use(
+        http.get(
+          'https://api.open-meteo.com/v1/forecast',
+          () => new HttpResponse(null, { status: 429, headers: { 'retry-after': '120' } }),
+        ),
+      );
+      const result = await getForecast({ place, models: ['arome'], forceRefresh: true });
+      expect(result.ok && result.value.stale).toBe(true);
+      expect(result.ok && result.value.failure).toEqual({
+        kind: 'rate_limited',
+        retryAfterMs: 120_000,
+      });
+    });
+
+    it('ne dit aucun echec quand le service a repondu, ou quand le cache suffit', async () => {
+      server.use(
+        http.get('https://api.open-meteo.com/v1/forecast', () =>
+          HttpResponse.json(forecastPayload(14)),
+        ),
+      );
+      const network = await getForecast({ place, models: ['arome'] });
+      expect(network.ok && network.value.failure).toBeUndefined();
+      const cached = await getForecast({ place, models: ['arome'] });
+      expect(cached.ok && cached.value.fromCache).toBe(true);
+      expect(cached.ok && cached.value.failure).toBeUndefined();
+    });
+  });
+
   it('propage un echec malformed du mapper sans le masquer', async () => {
     server.use(
       http.get('https://api.open-meteo.com/v1/forecast', () =>

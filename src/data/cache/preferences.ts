@@ -1,4 +1,6 @@
 import { isValidHours } from '../../domain/alertSchedule';
+import { DEFAULT_REFRESH_HOURS, normalizeRefreshHours } from '../../domain/refresh';
+import type { RefreshHours } from '../../domain/refresh';
 import type { AlertRule, Place, Preferences } from '../../domain/types';
 
 const STORAGE_KEY = 'meteo-fr:prefs';
@@ -10,6 +12,7 @@ export function defaultPreferences(): Preferences {
     units: { temperature: 'C', wind: 'kmh' },
     theme: 'auto',
     display: { quick: false },
+    refresh: { hours: DEFAULT_REFRESH_HOURS },
     solar: { peakKwp: null },
     apiKeys: { meteofrance: null, infoclimat: null },
     alerts: [],
@@ -141,11 +144,18 @@ function readApiKeys(stored: unknown): Preferences['apiKeys'] {
 function normalize(preferences: Preferences): Preferences {
   const alerts: unknown = (preferences as { alerts?: unknown }).alerts;
   const solar = (preferences as { solar?: { peakKwp?: unknown } }).solar;
+  const rawRefresh: unknown = (preferences as { refresh?: unknown }).refresh;
+  const refresh =
+    typeof rawRefresh === 'object' && rawRefresh !== null
+      ? (rawRefresh as { hours?: unknown })
+      : undefined;
   return {
     ...preferences,
     apiKeys: readApiKeys((preferences as { apiKeys?: unknown }).apiKeys),
     // Un enregistrement d'avant la lecture rapide n'a pas de `display` : lecture complete.
     display: { quick: (preferences as { display?: { quick?: unknown } }).display?.quick === true },
+    // Un enregistrement d'avant l'actualisation automatique n'a pas de `refresh` : toutes les heures.
+    refresh: { hours: normalizeRefreshHours(refresh?.hours) },
     alerts: Array.isArray(alerts) ? readAlertRules(alerts) : [],
     solar: { peakKwp: validPeakKwp(solar?.peakKwp) },
   };
@@ -246,6 +256,11 @@ export function setTheme(preferences: Preferences, theme: Preferences['theme']):
 
 export function setQuickReading(preferences: Preferences, quick: boolean): Preferences {
   return { ...preferences, display: { quick } };
+}
+
+/** Le rythme d'actualisation automatique ; une valeur hors des trois choix vaut le rythme par defaut. */
+export function setRefreshHours(preferences: Preferences, hours: RefreshHours): Preferences {
+  return { ...preferences, refresh: { hours: normalizeRefreshHours(hours) } };
 }
 
 export function setPeakKwp(preferences: Preferences, peakKwp: number | null): Preferences {

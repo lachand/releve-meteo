@@ -52,6 +52,26 @@ const FAILURE_KINDS: ReadonlySet<unknown> = new Set([
   'malformed',
 ]);
 
+/** Ce que le journal demande au stockage local. */
+interface LocalStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+/**
+ * Le stockage local, ou une erreur quand il n'y en a pas : un service worker n'en a pas, la veille qui y
+ * tourne garde alors son journal en memoire, comme une page en mode prive. Aucune declaration du DOM
+ * n'est requise, pour que le service worker puisse lire la prevision par le meme chemin que la page.
+ */
+function localStore(): LocalStore {
+  const store = (globalThis as unknown as { localStorage?: LocalStore }).localStorage;
+  if (store === undefined) {
+    throw new Error('Pas de stockage local');
+  }
+  return store;
+}
+
 const EMPTY: SourceDiagnostic = { lastSuccess: null, lastFailure: null };
 
 function emptyDiagnostics(): Diagnostics {
@@ -89,7 +109,7 @@ export function readDiagnostics(): Diagnostics {
     return memory;
   }
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+    const raw: unknown = JSON.parse(localStore().getItem(STORAGE_KEY) ?? 'null');
     const stored = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
     return Object.fromEntries(
       DIAGNOSTIC_SOURCES.map((source) => [source, readEntry(stored[source])]),
@@ -101,7 +121,7 @@ export function readDiagnostics(): Diagnostics {
 
 function write(next: Diagnostics): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    localStore().setItem(STORAGE_KEY, JSON.stringify(next));
     memory = null;
   } catch {
     // Quota ou mode prive : le journal de la session suffit.
@@ -133,7 +153,7 @@ export function recordDiagnostic(
 export function clearDiagnostics(): void {
   memory = null;
   try {
-    localStorage.removeItem(STORAGE_KEY);
+    localStore().removeItem(STORAGE_KEY);
   } catch {
     // Rien a effacer.
   }

@@ -195,6 +195,40 @@ describe('Settings', () => {
   });
 });
 
+describe('Settings : actualisation automatique', () => {
+  it('propose le rythme quand l’appelant le branche, avec celui des préférences coché', async () => {
+    const onSetRefreshHours = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Settings
+        preferences={{ ...defaultPreferences(), refresh: { hours: 2 } }}
+        onSetWindUnit={vi.fn()}
+        onSetTheme={vi.fn()}
+        onSetRefreshHours={onSetRefreshHours}
+        onPurge={vi.fn().mockResolvedValue(undefined)}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Actualisation automatique')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Toutes les 2 heures' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'Jamais' }));
+    expect(onSetRefreshHours).toHaveBeenCalledExactlyOnceWith(0);
+  });
+
+  it('n’affiche pas la section quand le réglage n’est pas branché', () => {
+    render(
+      <Settings
+        preferences={defaultPreferences()}
+        onSetWindUnit={vi.fn()}
+        onSetTheme={vi.fn()}
+        onPurge={vi.fn().mockResolvedValue(undefined)}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('Actualisation automatique')).not.toBeInTheDocument();
+  });
+});
+
 describe('Settings : application Android', () => {
   function renderSettings(update?: ApkUpdate) {
     render(

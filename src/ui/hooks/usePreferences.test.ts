@@ -279,4 +279,20 @@ describe('usePreferences', () => {
     expect(result.current.preferences.alerts[0]).not.toHaveProperty('pausedUntilUtcMs');
     expect(result.current.preferences.alerts[0]?.hours).toEqual({ fromHour: 22, toHour: 7 });
   });
+
+  it('retient le rythme de l’actualisation automatique, le persiste, et remet le defaut quand il est illisible', () => {
+    const { result } = renderHook(() => usePreferences());
+    expect(result.current.preferences.refresh.hours).toBe(1);
+    act(() => result.current.setRefreshHours(2));
+    expect(result.current.preferences.refresh.hours).toBe(2);
+    const stored = JSON.parse(localStorage.getItem('meteo-fr:prefs') ?? '{}') as {
+      refresh: { hours: number };
+    };
+    expect(stored.refresh.hours).toBe(2);
+    act(() => result.current.setRefreshHours(0));
+    expect(result.current.preferences.refresh.hours).toBe(0);
+    // Une valeur hors des trois choix ne coupe pas l'actualisation par erreur : c'est le defaut.
+    act(() => result.current.setRefreshHours(7 as unknown as 0));
+    expect(result.current.preferences.refresh.hours).toBe(1);
+  });
 });

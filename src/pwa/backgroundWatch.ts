@@ -1,3 +1,4 @@
+import { DEFAULT_REFRESH_HOURS, watchIntervalMs } from '../domain/refresh';
 import { WATCH_RUN_MESSAGE, WATCH_TAG } from './watchTags';
 
 /*
@@ -30,8 +31,11 @@ const READY_WAIT_MS = 5000;
 /** Attente maximale d'une reponse du navigateur sur ses permissions, ms. */
 const PERMISSION_WAIT_MS = 3000;
 
-/** Rythme demande ; le navigateur l'allonge a sa guise, souvent a 12 h ou plus. */
-export const WATCH_MIN_INTERVAL_MS = 3 * 60 * 60 * 1000;
+/**
+ * Le rythme demande au navigateur par defaut : celui de l'actualisation par defaut. Il l'allonge a sa
+ * guise, souvent a 12 h ou plus : c'est une demande, pas une promesse.
+ */
+const DEFAULT_INTERVAL_MS = watchIntervalMs(DEFAULT_REFRESH_HOURS);
 
 async function syncManager(): Promise<{
   readonly registration: SyncRegistration;
@@ -99,8 +103,13 @@ export async function readWatchStatus(): Promise<WatchStatus> {
   }
 }
 
-/** Demande la permission de notifier et inscrit la veille. */
-export async function enableWatch(): Promise<WatchStatus> {
+/**
+ * Demande la permission de notifier et inscrit la veille, au rythme demande (celui de l'actualisation
+ * automatique : voir `watchIntervalMs`).
+ */
+export async function enableWatch(
+  minIntervalMs: number = DEFAULT_INTERVAL_MS,
+): Promise<WatchStatus> {
   const manager = await syncManager();
   if (manager === null) {
     return 'unsupported';
@@ -110,7 +119,7 @@ export async function enableWatch(): Promise<WatchStatus> {
     return permission === 'denied' ? 'blocked' : 'off';
   }
   try {
-    await manager.sync.register(WATCH_TAG, { minInterval: WATCH_MIN_INTERVAL_MS });
+    await manager.sync.register(WATCH_TAG, { minInterval: minIntervalMs });
   } catch {
     // Refus du navigateur : application non installee.
     return 'needs-install';
@@ -122,18 +131,36 @@ export async function enableWatch(): Promise<WatchStatus> {
  * Inscrit la collecte des instantanes de prevision seule, sans demander la
  * permission de notifier : rien n'est affiche, des heures sont enregistrees.
  */
-export async function enableCollection(): Promise<WatchStatus> {
+export async function enableCollection(
+  minIntervalMs: number = DEFAULT_INTERVAL_MS,
+): Promise<WatchStatus> {
   const manager = await syncManager();
   if (manager === null) {
     return 'unsupported';
   }
   try {
-    await manager.sync.register(WATCH_TAG, { minInterval: WATCH_MIN_INTERVAL_MS });
+    await manager.sync.register(WATCH_TAG, { minInterval: minIntervalMs });
   } catch {
     // Refus du navigateur : application non installee.
     return 'needs-install';
   }
   return Notification.permission === 'granted' ? 'on' : 'collecting';
+}
+
+/**
+ * Change le rythme demande d'une veille deja inscrite (le reglage d'actualisation a change). Sans veille
+ * inscrite, ou sans support, il n'y a rien a changer ; un refus du navigateur laisse l'inscription telle quelle.
+ */
+export async function rescheduleWatch(minIntervalMs: number): Promise<void> {
+  try {
+    const manager = await syncManager();
+    if (manager === null || !(await manager.sync.getTags()).includes(WATCH_TAG)) {
+      return;
+    }
+    await manager.sync.register(WATCH_TAG, { minInterval: minIntervalMs });
+  } catch {
+    // Etat du navigateur illisible ou inscription refusee : l'ancien rythme reste.
+  }
 }
 
 /** Demande la permission de notifier, la collecte etant deja inscrite (sur geste de l'utilisateur). */

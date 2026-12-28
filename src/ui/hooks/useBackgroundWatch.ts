@@ -11,6 +11,8 @@ import { loadDepartments, peekVerifications } from '../../data/repository';
 import type { AlertHit } from '../../domain/alerts';
 import { departmentAt } from '../../domain/departments';
 import { MODEL_ORDER } from '../../domain/models';
+import { DEFAULT_REFRESH_HOURS, watchIntervalMs } from '../../domain/refresh';
+import type { RefreshHours } from '../../domain/refresh';
 import type { ModelVerification } from '../../domain/reliability';
 import type { AirHit } from '../../domain/airAlerts';
 import type { SpreadHit } from '../../domain/spreadAlerts';
@@ -81,6 +83,8 @@ export interface WatchMirrorInputs {
   /** Regles d'air, de pollens et d'UV depassees, montrees dans la page. */
   readonly airHits?: readonly AirHit[];
   readonly vigilance: { readonly department: string; readonly summary: VigilanceSummary } | null;
+  /** Rythme de l'actualisation automatique : le navigateur est prie de reveiller la veille a ce rythme. */
+  readonly refreshHours?: RefreshHours;
 }
 
 /** Entrees de veille recopiees pour le service worker. Exportee pour les tests. */
@@ -186,6 +190,7 @@ export function useBackgroundWatch(inputs: WatchMirrorInputs): BackgroundWatch {
   const inAndroidApp = androidApp() !== null;
   const active = status === 'on' || status === 'collecting' || inAndroidApp;
   const { place, terrain, verification, preferred, favourites, rules, windUnit } = inputs;
+  const interval = watchIntervalMs(inputs.refreshHours ?? DEFAULT_REFRESH_HOURS);
 
   // Recopie des lieux veilles, seulement quand la veille est active.
   useEffect(() => {
@@ -247,20 +252,20 @@ export function useBackgroundWatch(inputs: WatchMirrorInputs): BackgroundWatch {
   const enable = useCallback(
     () =>
       run(async () => {
-        const next = await enableWatch();
+        const next = await enableWatch(interval);
         runAfterMirror.current = next === 'on';
         return next;
       }),
-    [run],
+    [run, interval],
   );
   const collect = useCallback(
     () =>
       run(async () => {
-        const next = await enableCollection();
+        const next = await enableCollection(interval);
         runAfterMirror.current = next === 'on' || next === 'collecting';
         return next;
       }),
-    [run],
+    [run, interval],
   );
   const allow = useCallback(() => run(allowNotifications), [run]);
   const disable = useCallback(() => run(disableWatch), [run]);

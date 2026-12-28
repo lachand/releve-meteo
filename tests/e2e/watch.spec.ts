@@ -5,7 +5,8 @@ import type { BrowserContext, Page, Worker } from '@playwright/test';
 import { test } from './fixtures';
 import { LYON_URL, stubApis } from './apiStub';
 import { VIGILANCE_BUCKET, bucketListing, rhoneBulletin } from '../fixtures/vigilance';
-import { DAY_MS, daysSinceFixture } from './fixtureDays';
+import { daysSinceFixture } from './fixtureDays';
+import { dispatchPeriodicSync, shiftIso } from './workerSupport';
 
 /*
  * Veille en arriere-plan, de bout en bout dans Chromium : un vrai
@@ -20,18 +21,6 @@ import { DAY_MS, daysSinceFixture } from './fixtureDays';
 
 function live(name: string): unknown {
   return JSON.parse(readFileSync(`tests/fixtures/live/${name}`, 'utf8')) as unknown;
-}
-
-/** Decale un horodatage ISO ('YYYY-MM-DD', 'YYYY-MM-DDTHH:mm' ou complet) de `days` jours. */
-function shiftIso(iso: string, days: number): string {
-  const shifted = (ms: number) => new Date(ms + days * DAY_MS).toISOString();
-  if (iso.length === 10) {
-    return shifted(Date.parse(`${iso}T00:00:00Z`)).slice(0, 10);
-  }
-  if (iso.length === 16) {
-    return shifted(Date.parse(`${iso}:00Z`)).slice(0, 16);
-  }
-  return shifted(Date.parse(iso));
 }
 
 async function stubWorkerApis(context: BrowserContext, days: number): Promise<void> {
@@ -165,24 +154,6 @@ function lightningPng(width: number, height: number): Buffer {
     pngChunk('IDAT', deflateSync(rows)),
     pngChunk('IEND', Buffer.alloc(0)),
   ]);
-}
-
-async function dispatchPeriodicSync(page: Page, tag: string): Promise<void> {
-  const cdp = await page.context().newCDPSession(page);
-  const registrationId = new Promise<string>((resolve) => {
-    cdp.on('ServiceWorker.workerRegistrationUpdated', (event) => {
-      const registration = event.registrations.find((r) => !r.isDeleted);
-      if (registration !== undefined) {
-        resolve(registration.registrationId);
-      }
-    });
-  });
-  await cdp.send('ServiceWorker.enable');
-  await cdp.send('ServiceWorker.dispatchPeriodicSyncEvent', {
-    origin: new URL(page.url()).origin,
-    registrationId: await registrationId,
-    tag,
-  });
 }
 
 /** Notification que le service worker a demande d'afficher. */

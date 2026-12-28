@@ -5,6 +5,7 @@ import type { OwnReading } from '../../domain/ownReadings';
 import { isQuickObservation, mergeObservations } from '../../domain/quickObservation';
 import type { QuickObservation } from '../../domain/quickObservation';
 import { mergeRainRecords } from '../../domain/rainCalibration';
+import { normalizeRefreshHours } from '../../domain/refresh';
 import { isWithinMetropolitanFrance } from '../../domain/terrain';
 import type { AlertRule, ModelId, Place, Preferences } from '../../domain/types';
 import { normalizeNotify } from '../../domain/weatherNotices';
@@ -207,6 +208,7 @@ export function parseBackup(
 
   const units = record(prefs.units);
   const display = record(prefs.display);
+  const refresh = record(prefs.refresh);
   const solar = record(prefs.solar);
   const defaults = defaultPreferences();
   const preferences: Preferences = {
@@ -215,6 +217,7 @@ export function parseBackup(
     units: { temperature: 'C', wind: units?.wind === 'kt' ? 'kt' : 'kmh' },
     theme: prefs.theme === 'light' || prefs.theme === 'dark' ? prefs.theme : 'auto',
     display: { quick: display?.quick === true },
+    refresh: { hours: normalizeRefreshHours(refresh?.hours) },
     solar: { peakKwp: validPeakKwp(solar?.peakKwp) },
     alerts,
   };

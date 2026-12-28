@@ -94,6 +94,18 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   maille de plusieurs kilomètres : ni verdict « sec » ou « détrempé », ni conseil
   d'arrosage, de semis ou de traitement. Une grandeur qu'ICON ne donne pas est
   dite, jamais remplacée par un zéro.
+- **Actualisation automatique des prévisions** (Réglages) : toutes les heures
+  (par défaut), toutes les 2 heures ou jamais. Relevé ouvert, la prévision du
+  lieu affiché est relue à l'échéance, sans quitter l'écran, seulement quand la
+  page est visible et le réseau disponible. Application fermée, ce qui se fait
+  dépend de la plateforme et est dit en toutes lettres : Android recalcule les
+  widgets au rythme choisi (jamais sous 15 minutes, jamais sans réseau, retardé
+  par l'économie d'énergie) ; Chrome et Edge, une fois Relevé installé et la
+  veille activée, relisent quand le navigateur le décide (souvent 12 heures ou
+  plus) ; Firefox, Safari et iOS ne font rien. Seuls les favoris et les lieux à
+  alertes sont relus (cinq au plus), et tout s'arrête à la première limite
+  d'appels du service gratuit. La dernière actualisation en arrière-plan est
+  datée dans les Réglages.
 - **Vigilance Météo-France officielle** du département, sans clé : bandeau
   en tête du relevé dès le jaune, avec période (l'heure où elle commence, telle
   que le bulletin la donne), heure du bulletin et lien vers la carte officielle ;
