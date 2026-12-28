@@ -195,6 +195,17 @@ n'en partent. Rien ne s'installe sans vous : le lien s'ouvre dans le navigateur 
 téléphone, et Android demande de confirmer. Absent d'un navigateur. Voir
 [ARCHITECTURE.md](ARCHITECTURE.md), section 4.13.
 
+**Google Play (préparation, rien n'est publié).** Le même code se construit en
+deux variantes : `direct` (l'APK de GitHub, avec les mises à jour ci-dessus) et
+`play` (le paquet `.aab` de Google Play, qui ne cherche aucune mise à jour hors du
+magasin). Le niveau d'API visé est 36 (Android 16), l'application passe à bord à
+bord et au retour prédictif, la sauvegarde automatique d'Android est coupée, et la
+[page de confidentialité](public/confidentialite.html) décrit chaque service
+contacté (un essai la compare au code). Ce qu'il reste à faire, et qui ne peut
+l'être que par le propriétaire du compte (compte développeur, clé de signature,
+réponses des questionnaires, test fermé), est dans
+[PLAY_STORE.md](PLAY_STORE.md).
+
 ## Documentation
 
 | Fichier | Contenu |
@@ -207,6 +218,7 @@ téléphone, et Android demande de confirmer. Absent d'un navigateur. Voir
 | [BACKLOG.md](BACKLOG.md) | Lots, tâches, critères de sortie |
 | [ROADMAP.md](ROADMAP.md) | Plan de la refonte « Relevé 2 » |
 | [WIDGET_ANDROID.md](WIDGET_ANDROID.md) | Widget Android : essais, architecture, limites |
+| [PLAY_STORE.md](PLAY_STORE.md) | Publication sur Google Play : ce qui est prêt, ce que seul le propriétaire du compte peut faire |
 
 ## Stack
 
@@ -227,7 +239,7 @@ Toutes gratuites et sans clé :
   déterministes, l'ensemble ECMWF, les prévisions passées (Previous Runs),
   la réanalyse ERA5, la qualité de l'air et les pollens CAMS, la mer (vagues,
   houle, température de l'eau, niveau de la mer), le géocodage ;
-- [Meteostat](https://meteostat.net/) (CC BY-NC 4.0) : relevés horaires
+- [Meteostat](https://meteostat.net/) (CC BY 4.0) : relevés horaires
   des stations, seules les sources d'observation étant retenues ;
 - [NOAA Aviation Weather Center](https://aviationweather.gov/) : bulletins METAR
   des aérodromes français, relayés toutes les demi-heures par une tâche
@@ -253,11 +265,15 @@ Toutes gratuites et sans clé :
 Attribution complète dans l'application, page « Sources et licences ».
 
 **Usage non commercial.** L'API gratuite d'Open-Meteo est réservée à un usage
-non commercial (au-delà, un abonnement est requis) et les relevés Meteostat
-sont sous CC BY-NC. Relevé convient donc à un usage personnel, associatif ou
-pédagogique ; le proposer comme service payant, avec publicité ou à une
-entreprise exigerait d'abord un accès commercial à ces deux sources, ou une
-autre source d'observations sans clause non commerciale (à étudier).
+non commercial (au-delà, un abonnement est requis). Relevé convient donc à un
+usage personnel, associatif ou pédagogique ; le proposer comme service payant,
+avec publicité ou à une entreprise exigerait d'abord un accès commercial à
+Open-Meteo. Les relevés Meteostat sont sous CC BY 4.0, sans clause non
+commerciale (page de licence de Meteostat lue le 28 décembre 2026 ; ce dépôt
+écrivait auparavant CC BY-NC, voir [BACKLOG.md](BACKLOG.md), Écarts constatés),
+à condition de citer Meteostat et ses fournisseurs. Les conditions de
+RainViewer et d'OpenStreetMap pour une diffusion large sont dans
+[PLAY_STORE.md](PLAY_STORE.md), section 7.
 
 Infoclimat demande une clé ou un compte : il n'est pas intégré (voir
 [BACKLOG.md](BACKLOG.md), Écarts constatés).

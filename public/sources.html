@@ -286,8 +286,8 @@
           <dd>
             Observations horaires des stations, via
             <a href="https://meteostat.net/">meteostat.net</a>, sous licence
-            <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> (usage non
-            commercial).
+            <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Meteostat demande
+            de citer ses fournisseurs de données, notamment le Deutscher Wetterdienst (DWD).
           </dd>
           <dt>Bulletins METAR des aérodromes (NOAA)</dt>
           <dd>
@@ -371,17 +371,20 @@
         <h2>Mises à jour de l’application Android</h2>
         <p>
           Seule l’application Android de Relevé (la coque qui embarque ce site) propose ses mises à
-          jour ; le site, lui, se met à jour tout seul. L’application n’est pas dans un magasin :
-          son APK de test est publiée sur
+          jour ; le site, lui, se met à jour tout seul. L’application existe en deux versions. La
+          version « directe » est l’APK de test publiée sur
           <a href="https://github.com/lachand/releve-meteo/releases/tag/apk-latest"
             >la page des publications du projet</a
-          >. Pour savoir si une version plus récente existe, l’application lit cette publication sur
-          l’API publique de GitHub (<code>api.github.com</code>), sans compte et sans clé : une
-          seule requête, sans paramètre ni identifiant, au plus toutes les six heures. Elle n’y
-          envoie ni votre position, ni la version que vous avez, ni rien qui vous distingue : la
-          comparaison des numéros de version se fait sur votre appareil. Sans compte, GitHub limite
-          à 60 requêtes par heure et par adresse : si la limite est atteinte, l’application garde sa
-          dernière lecture et le dit.
+          >
+          : pour savoir si une version plus récente existe, elle lit cette publication sur l’API
+          publique de GitHub (<code>api.github.com</code>), sans compte et sans clé : une seule
+          requête, sans paramètre ni identifiant, au plus toutes les six heures. Elle n’y envoie ni
+          votre position, ni la version que vous avez, ni rien qui vous distingue : la comparaison
+          des numéros de version se fait sur votre appareil. Sans compte, GitHub limite à 60
+          requêtes par heure et par adresse : si la limite est atteinte, l’application garde sa
+          dernière lecture et le dit. La version installée par Google Play ne cherche rien elle-même
+          : c’est Google Play qui propose et installe ses mises à jour. Tout ce que l’application
+          envoie est détaillé dans <a href="/confidentialite.html">la page Confidentialité</a>.
         </p>
         <p>
           Ce qu’elle lit : le numéro de version et le commit que les notes de la publication

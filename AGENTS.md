@@ -18,6 +18,7 @@ Ce qui distingue ce produit d'un wrapper d'API : la **transparence sur la proven
 | `SERVICE_WORKER.md` | Spécification complète du SW et du cache | Au lot 3, et avant toute modification de `sw.ts` |
 | `TESTING.md` | Tests unitaires, intégration, e2e, non-régression | Avant d'écrire du code, et à chaque lot |
 | `BACKLOG.md` | Lots, tâches, critères de sortie | Pour choisir quoi faire ensuite |
+| `PLAY_STORE.md` | Publication sur Google Play : exigences, signature, textes de la fiche, réponses aux questionnaires | Avant toute modification de la coque Android, de la page de confidentialité ou des textes de la fiche |
 
 ## Règles non négociables
 

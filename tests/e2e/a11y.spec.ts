@@ -62,11 +62,12 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-// Pages statiques : lire, sources et accessibilite, en clair et en sombre.
+// Pages statiques : lire, sources, accessibilite et confidentialite, en clair et en sombre.
 const STATIC_PAGES = [
   { path: '/lire.html', heading: 'Comment lire Relevé' },
   { path: '/sources.html', heading: 'Sources, licences et méthode' },
   { path: '/accessibilite.html', heading: 'Accessibilité' },
+  { path: '/confidentialite.html', heading: 'Confidentialité' },
 ] as const;
 
 for (const theme of ['light', 'dark'] as const) {

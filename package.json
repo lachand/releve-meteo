@@ -16,6 +16,7 @@
     "e2e": "playwright test",
     "e2e:visual": "playwright test --grep @visual",
     "visual:accept": "bash scripts/accept-visual.sh",
+    "store:screens": "STORE_SCREENS=1 playwright test tests/e2e/store-screens.spec.ts --project=mobile-380 --trace off",
     "sw:reset": "node scripts/sw-reset.mjs",
     "budget": "node scripts/check-budget.mjs",
     "lighthouse": "lhci autorun",

@@ -1,0 +1,97 @@
+// @vitest-environment node
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+/*
+ * La page de confidentialite (public/confidentialite.html) dit a qui l'application envoie quoi. Elle est
+ * demandee par Google Play et par le droit, et elle ne vaut que si elle suit le code : un service ajoute
+ * sans qu'elle le nomme la rend fausse. Cet essai relit donc le code (tout le texte de src/ hors essais),
+ * releve chaque hote https que l'application peut contacter, et exige que la page le nomme, ou que l'hote
+ * soit dans la liste des simples liens (ouverts par l'utilisateur dans son navigateur, jamais lus par
+ * l'application).
+ */
+
+const root = process.cwd();
+const page = readFileSync(join(root, 'public', 'confidentialite.html'), 'utf8');
+const body = /<body>([\s\S]*)<\/body>/.exec(page)?.[1] ?? '';
+const text = body
+  .replace(/<[^>]+>/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+function sourceFiles(directory: string): string[] {
+  const files: string[] = [];
+  for (const name of readdirSync(directory)) {
+    const path = join(directory, name);
+    if (statSync(path).isDirectory()) {
+      files.push(...sourceFiles(path));
+    } else if (/\.(ts|tsx)$/.test(name) && !/\.(test|spec)\.tsx?$/.test(name)) {
+      files.push(path);
+    }
+  }
+  return files;
+}
+
+/** Les hotes que le code ecrit en `https://hote`, sans les adresses d'exemple des essais ou du texte. */
+function hostsInCode(): string[] {
+  const hosts = new Set<string>();
+  for (const file of sourceFiles(join(root, 'src'))) {
+    for (const match of readFileSync(file, 'utf8').matchAll(/https:\/\/([a-z0-9.-]+)/gi)) {
+      const host = match[1];
+      if (host !== undefined && !/(^|\.)(example|invalid|test)(\.|$)/.test(host)) {
+        hosts.add(host.toLowerCase());
+      }
+    }
+  }
+  return [...hosts].sort();
+}
+
+/**
+ * Des liens que l'utilisateur ouvre lui-meme (mentions des cartes, bouton de la carte officielle de
+ * vigilance, telechargement de l'APK) : l'application ne les lit pas, rien ne part avant le clic.
+ */
+const LINKS_ONLY = new Set([
+  'www.rainviewer.com',
+  'www.openstreetmap.org',
+  'www.eumetsat.int',
+  'vigilance.meteofrance.fr',
+  'github.com',
+]);
+
+describe('public/confidentialite.html', () => {
+  it('nomme chaque hote que l’application contacte', () => {
+    const missing = hostsInCode().filter((host) => !LINKS_ONLY.has(host) && !page.includes(host));
+    expect(missing).toEqual([]);
+  });
+
+  it('ne garde dans la liste des simples liens que des hotes que le code ecrit encore', () => {
+    const present = new Set(hostsInCode());
+    const stale = [...LINKS_ONLY].filter((host) => !present.has(host));
+    expect(stale).toEqual([]);
+  });
+
+  it('dit ce qui reste sur l’appareil, et comment l’effacer avec le bouton qui existe', () => {
+    expect(text).toContain('Purger les données locales');
+    const settings = readFileSync(join(root, 'src', 'ui', 'components', 'Settings.tsx'), 'utf8');
+    expect(settings).toContain('Purger les données locales');
+    expect(text).toContain('Ma position');
+  });
+
+  it('dit qu’il n’y a ni compte, ni publicité, ni mesure d’audience', () => {
+    expect(text).toMatch(/aucun compte/i);
+    expect(text).toMatch(/publicité/i);
+    expect(text).toMatch(/mesure d’audience/i);
+  });
+
+  it('donne un contact public, sans adresse de courriel', () => {
+    expect(page).toContain('https://github.com/lachand/releve-meteo/issues');
+    expect(page).not.toMatch(/mailto:|[a-z0-9._-]+@[a-z0-9.-]+\.[a-z]{2,}/i);
+  });
+
+  it('est en francais accentue, avec l’apostrophe typographique', () => {
+    expect(page).toContain('<html lang="fr">');
+    expect(text).toContain('Confidentialité');
+    expect(text).not.toContain("'");
+  });
+});

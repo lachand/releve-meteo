@@ -862,6 +862,8 @@ export function App() {
           <a href="/sources.html">Sources, licences et méthode</a>
           {' · '}
           <a href="/accessibilite.html">Accessibilité</a>
+          {' · '}
+          <a href="/confidentialite.html">Confidentialité</a>
         </p>
       </footer>
     </div>
