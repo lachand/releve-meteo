@@ -4,6 +4,7 @@ import {
   getAvalanche,
   getClimate,
   getMarine,
+  getSoil,
   getEnsemble,
   getNowcast,
   getAerodromeReports,
@@ -265,6 +266,10 @@ export function App() {
   const marine = useDataset(place !== null && coastal ? `marine|${place.id}` : null, () =>
     getMarine(place as Place),
   );
+  // Sol, neige et evapotranspiration : un feuillet pour tous les lieux, lu une fois par lieu (gardé trois heures).
+  const soil = useDataset(place === null ? null : `soil|${place.id}`, () =>
+    getSoil(place as Place),
+  );
   // Les normales se demandent a l'altitude du lieu que la prevision a resolu, jamais au 0 m d'un lieu
   // ouvert sans altitude (lien sans `alt`, position, point de carte) : une normale au niveau de la
   // mer, gardee un mois, fausserait l'ecart annonce (6,5 degres par kilometre).
@@ -413,6 +418,7 @@ export function App() {
       verification,
       airQuality,
       nowcast,
+      soil,
       aerodrome:
         aerodromes.status === 'ready'
           ? aerodromeObservation({
@@ -523,6 +529,7 @@ export function App() {
     verification,
     airQuality,
     nowcast,
+    soil,
     aerodromes,
     station,
     vigilance,

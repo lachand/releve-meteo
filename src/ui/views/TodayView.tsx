@@ -40,6 +40,12 @@ const AvalanchePanel = lazy(() =>
   import('../components/AvalanchePanel').then((m) => ({ default: m.AvalanchePanel })),
 );
 
+// Sol, neige et eau : un feuillet replie par defaut, dont le code (domaine, phrases, tableaux) n'est charge
+// qu'a part, comme le bulletin d'avalanche.
+const SoilPanel = lazy(() =>
+  import('../components/SoilPanel').then((m) => ({ default: m.SoilPanel })),
+);
+
 export const PHENOMENA_HORIZON_HOURS = 72;
 
 export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
@@ -282,6 +288,12 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
               />
             </Collapsible>
           )}
+
+          <Collapsible id="soil" eyebrow="Jardin, terre et neige" title="Sol, neige et eau">
+            <Suspense fallback={<p className="note">Chargement du sol…</p>}>
+              <SoilPanel state={vm.soil} now={vm.now} />
+            </Suspense>
+          </Collapsible>
 
           <Collapsible id="conditions" eyebrow="Repères du jour" title="Soleil, rosée, gel">
             <ConditionsPanel nowPoint={nowPoint} today={vm.days[0] ?? null} />

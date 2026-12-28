@@ -20,9 +20,10 @@ test('une vigilance orange ouvre le releve, avec sa source et sa periode', async
   await expect(banner).toBeVisible({ timeout: 15000 });
   await expect(banner).toContainText('Orange orages : aujourd’hui, de 16h à minuit');
   await expect(banner).toContainText('Bulletin de 16h');
-  // Le bandeau precede le panneau « Maintenant ».
+  // Le bandeau precede le panneau « Maintenant » (son surtitre : d'autres feuillets, comme celui du sol,
+  // ont une colonne du meme nom).
   const bannerBox = await banner.boundingBox();
-  const nowBox = await page.getByText('Maintenant', { exact: true }).boundingBox();
+  const nowBox = await page.locator('p.eyebrow', { hasText: /^Maintenant$/ }).boundingBox();
   expect(bannerBox?.y ?? Infinity).toBeLessThan(nowBox?.y ?? 0);
 });
 

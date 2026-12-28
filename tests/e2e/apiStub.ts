@@ -7,6 +7,7 @@ import { NO_BULLETIN_BODY, shiftedAvalancheXml } from '../fixtures/avalanche';
 import { shiftedMarine } from '../fixtures/marine';
 import type { MarineCapture } from '../fixtures/marine';
 import { shiftedRelay } from '../fixtures/relay';
+import { soilResponse } from '../fixtures/soil';
 import type { RelayFile } from '../fixtures/relay';
 import { stationPointPayload } from '../fixtures/stationPoint';
 import { VIGILANCE_BUCKET, bucketListing, rhoneBulletin } from '../fixtures/vigilance';
@@ -77,6 +78,12 @@ export interface StubOptions {
    * dont l'echeance est passee ; `status` : repond ce code a la place (401 pour une cle refusee).
    */
   readonly avalanche?: { readonly expired?: boolean; readonly status?: number };
+  /**
+   * Sol, neige et evapotranspiration d'ICON : la reponse CONSTRUITE A LA MAIN de tests/fixtures/soil.ts
+   * (pas une capture, voir ce fichier), sept jours depuis le jour fige, sans neige par defaut. `snow` :
+   * une semaine de neige ; `status` : repond ce code a la place (429 pour un quota epuise).
+   */
+  readonly soil?: { readonly snow?: boolean; readonly status?: number };
 }
 
 export async function stubApis(page: Page, options: StubOptions = {}): Promise<void> {
@@ -94,6 +101,19 @@ export async function stubApis(page: Page, options: StubOptions = {}): Promise<v
     // Carte de prevision : une grille de points en listes paralleles.
     if (url.searchParams.get('latitude')?.includes(',') === true) {
       return route.fulfill(json(fixture('grid-lyon-arome.json')));
+    }
+    // Sol, neige et ET0 : la seule requete qui demande les profondeurs du sol.
+    if (url.searchParams.get('hourly')?.includes('soil_temperature') === true) {
+      const stub = options.soil;
+      if (stub?.status !== undefined) {
+        return route.fulfill({
+          status: stub.status,
+          headers: { 'access-control-allow-origin': '*' },
+        });
+      }
+      return route.fulfill(
+        json(Buffer.from(JSON.stringify(soilResponse(stub?.snow === true ? { snow: true } : {})))),
+      );
     }
     // Modeles au point de la station : reponse synthetique (voir le fichier).
     if (url.searchParams.has('past_hours')) {

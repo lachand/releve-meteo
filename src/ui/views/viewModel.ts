@@ -12,6 +12,7 @@ import type { BlendedDay } from '../../domain/dailyBlend';
 import type { EnsembleDay, RainOutlookHour, TemperatureSpaghetti } from '../../domain/ensemble';
 import type { PhenomenonEpisode } from '../../domain/phenomena';
 import type { MarineHourly, SeaLevelOutlook, WaveOutlook } from '../../domain/marine';
+import type { SoilHourly } from '../../domain/soil';
 import type { DayNormal } from '../../domain/normals';
 import type { RainCheck } from '../../domain/rainCheck';
 import type { StationCheck } from '../../domain/stationCheck';
@@ -91,6 +92,8 @@ export interface ForecastViewModel {
   /** Vigilance Meteo-France du departement, et sa synthese a l'instant. */
   readonly vigilance: DatasetState<VigilanceReport>;
   readonly vigilanceSummary: VigilanceSummary | null;
+  /** Sol, neige et évapotranspiration d'ICON, heure par heure sur sept jours (feuillet « Sol, neige et eau »). */
+  readonly soil: DatasetState<SoilHourly>;
   /** Feuillet du bulletin d'avalanche ; null hors massif (et pendant la lecture des contours). */
   readonly avalanche: AvalancheView | null;
   readonly episodes: readonly PhenomenonEpisode[];

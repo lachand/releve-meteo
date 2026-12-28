@@ -42,6 +42,8 @@ import previousRunsRaw from '../../../tests/fixtures/live/previous-runs-bron.jso
 import relayFrance from '../../../tests/fixtures/live/relay-france.json';
 import releaseRaw from '../../../tests/fixtures/live/github-release-apk-latest.json?raw';
 import { shiftedRelay } from '../../../tests/fixtures/relay';
+import { soilResponse } from '../../../tests/fixtures/soil';
+import type { SoilFixtureOptions } from '../../../tests/fixtures/soil';
 import { shiftedAvalancheXml } from '../../../tests/fixtures/avalanche';
 import { rhoneBulletin } from '../../../tests/fixtures/vigilance';
 import { vigilanceHandlers } from '../../../tests/vigilanceMsw';
@@ -72,7 +74,12 @@ function meteostatBytes(): ArrayBuffer {
 }
 
 function liveHandlers(
-  options: { failForecast?: boolean; failVerification?: boolean; relay?: object } = {},
+  options: {
+    failForecast?: boolean;
+    failVerification?: boolean;
+    relay?: object;
+    soil?: SoilFixtureOptions | 'rate_limited';
+  } = {},
 ) {
   return [
     http.get('https://geocoding-api.open-meteo.com/v1/search', () =>
@@ -85,6 +92,12 @@ function liveHandlers(
       }
       if (params.get('latitude')?.includes(',') === true) {
         return HttpResponse.json(JSON.parse(gridRaw) as unknown[]);
+      }
+      // Sol, neige et ET0 d'ICON : la seule requete qui demande les profondeurs du sol.
+      if (params.get('hourly')?.includes('soil_temperature') === true) {
+        return options.soil === 'rate_limited'
+          ? new HttpResponse(null, { status: 429 })
+          : HttpResponse.json(soilResponse(options.soil));
       }
       // Modeles au point de la station (controle au dernier releve).
       if (params.has('past_hours')) {
@@ -807,6 +820,62 @@ describe('App', { timeout: 30000 }, () => {
     expect(screen.queryByRole('heading', { name: 'Mer et houle' })).not.toBeInTheDocument();
   }, 20000);
 
+  it('montre le sol, la neige et l eau d ICON, nommes et marques comme previsions, dans un feuillet replie', async () => {
+    server.use(...liveHandlers());
+    await openLyon();
+    expect(await screen.findByText(/^Sol à 6 cm : /, {}, { timeout: 10000 })).toHaveAttribute(
+      'data-provenance',
+      'forecast',
+    );
+    const sheet = screen.getByRole('heading', { name: 'Sol, neige et eau' }).closest('details');
+    expect(sheet).not.toHaveAttribute('open');
+    expect(
+      screen.getByText('Pas de neige au sol maintenant, ni annoncée sur les sept jours.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/^Pluie moins ET0 sur 7 jours : /)).toBeInTheDocument();
+    // Le modele est nomme, et dit different du modele retenu : la provenance reste lisible.
+    expect(
+      screen.getByText(/Source : ICON, le modèle du service météorologique allemand/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Ce n’est pas le modèle retenu plus haut/)).toBeInTheDocument();
+    const water = screen.getByRole('region', {
+      name: 'Pluie et évapotranspiration, jour par jour',
+    });
+    expect(within(water).getAllByRole('row')).toHaveLength(8);
+    expect(
+      sheet?.querySelectorAll('td[data-donnee]:not([data-provenance="forecast"])'),
+    ).toHaveLength(0);
+    // Le journal de diagnostic a garde la lecture reussie du sol.
+    expect((await readDiagnostics()).soil.lastSuccess).not.toBeNull();
+  }, 30000);
+
+  it('annonce la neige au sol quand ICON en donne, et le jour ou elle atteint son maximum', async () => {
+    server.use(...liveHandlers({ soil: { snow: true } }));
+    await openLyon();
+    expect(
+      await screen.findByText(
+        /^Neige au sol : 3 cm maintenant, jusqu’à 18 cm /,
+        {},
+        { timeout: 10000 },
+      ),
+    ).toHaveAttribute('data-provenance', 'forecast');
+  }, 30000);
+
+  it('quand le service du sol est indisponible, le dit sans le mot quota et laisse le reste de la page intact', async () => {
+    server.use(...liveHandlers({ soil: 'rate_limited' }));
+    await openLyon();
+    expect(
+      await screen.findByText('Sol et neige indisponibles pour l’instant.', {}, { timeout: 10000 }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Modèle retenu', {}, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.queryByText(/quota/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Qualité de l’air et pollens' }),
+    ).toBeInTheDocument();
+    // Le journal garde la cause : c'est lui, dans les Reglages, qui dit « quota atteint ».
+    expect((await readDiagnostics()).soil.lastFailure?.kind).toBe('rate_limited');
+  }, 30000);
+
   it('trace la probabilite de pluie heure par heure d apres l ensemble', async () => {
     server.use(...liveHandlers());
     const user = await openLyon();
@@ -1093,7 +1162,11 @@ describe('App', { timeout: 30000 }, () => {
       order.indexOf('Les 24 prochaines heures'),
     );
     expect(order.indexOf('Les 24 prochaines heures')).toBeLessThan(tendance);
-    for (const secondary of ['Qualité de l’air et pollens', 'Soleil, rosée, gel']) {
+    for (const secondary of [
+      'Qualité de l’air et pollens',
+      'Soleil, rosée, gel',
+      'Sol, neige et eau',
+    ]) {
       expect(order.indexOf(secondary)).toBeGreaterThan(tendance);
       expect(
         screen.getByRole('heading', { name: secondary }).closest('details'),
