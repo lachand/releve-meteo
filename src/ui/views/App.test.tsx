@@ -1339,6 +1339,24 @@ describe('App : mises à jour de l’application Android', { timeout: 30000 }, (
     expect(screen.queryByText(/Une nouvelle version de l’application/)).not.toBeInTheDocument();
   });
 
+  it('dit à l’application la couleur du fond de la page, pour les barres du système', async () => {
+    const setBarsColor = vi.fn();
+    Object.defineProperty(window, 'ReleveAndroid', {
+      configurable: true,
+      value: { setBarsColor },
+    });
+    // jsdom n'applique pas les feuilles de style : le fond est celui qu'on pose ici.
+    document.body.style.backgroundColor = 'rgb(242, 237, 226)';
+    try {
+      server.use(...liveHandlers());
+      await openLyon();
+      await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+      expect(setBarsColor).toHaveBeenCalledWith('#f2ede2');
+    } finally {
+      document.body.style.backgroundColor = '';
+    }
+  });
+
   it('ne demande rien à GitHub dans un navigateur', async () => {
     let calls = 0;
     server.use(...liveHandlers());

@@ -18,6 +18,14 @@ tests/e2e/visual/**/*-actual.png
 tests/e2e/visual/**/*-diff.png
 # Rapport du controle des sources (npm run contract)
 contract-report.json
+# Images de la fiche Google Play (npm run store:screens), a regenerer et a relire
+store-screens/
+
+# Cles de signature : jamais dans le depot (PLAY_STORE.md). La cle de debug, publique, est android/app/debug.keystore.
+*.jks
+*.p12
+upload-keystore*
+keystore.properties
 
 # editors
 .vscode/*

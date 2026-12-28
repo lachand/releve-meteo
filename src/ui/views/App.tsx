@@ -51,6 +51,7 @@ import { forecastFailureSentence } from '../failurePresentation';
 import { formatCompact, formatLongDate } from '../format';
 import { PrintIcon } from '../tabIcons';
 import { useAppliedReading } from '../hooks/useAppliedReading';
+import { useAndroidBars } from '../hooks/useAndroidBars';
 import { useAppliedTheme } from '../hooks/useAppliedTheme';
 import { useCascadeView } from '../hooks/useCascadeView';
 import { useConfidenceView } from '../hooks/useConfidenceView';
@@ -297,6 +298,7 @@ export function App() {
   const confidence = useConfidenceView(bundle, terrain);
 
   useAppliedTheme(preferences.preferences.theme);
+  useAndroidBars(preferences.preferences.theme);
   useAppliedReading(preferences.preferences.display.quick);
 
   // Raccourci « Ma position » du manifeste : `?geo=1` localise au demarrage.

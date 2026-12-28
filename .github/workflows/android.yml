@@ -61,12 +61,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       # Deux variantes du meme code (android/app/build.gradle.kts) : « direct », l'APK de GitHub, et « play »,
-      # le paquet de Google Play. Les essais unitaires passent sur les deux ; le paquet de Google Play est
-      # construit a chaque envoi (non signe : la signature vient de secrets, voir PLAY_STORE.md) pour que la
-      # CI dise tout de suite quand il ne se construit plus, longtemps avant le jour d'une publication.
-      - name: Unit tests, debug APK and Play bundle
+      # le paquet de Google Play. Les essais unitaires passent sur les deux.
+      #
+      # Le lint Android (erreurs seulement : les avertissements ne font pas echouer) garde ce que l'emulateur ne
+      # peut pas voir : il a trouve, au premier passage, LocalDate.ofInstant (Android 14 et plus) dans
+      # WidgetFormat, qui faisait planter le widget sous Android 8 a 13, et le suivant sera pris de meme.
+      - name: Unit tests, lint and debug APK
         working-directory: android
-        run: ./gradlew --no-daemon :app:testDirectDebugUnitTest :app:testPlayDebugUnitTest :app:assembleDirectDebug :app:bundlePlayRelease
+        run: ./gradlew --no-daemon :app:testDirectDebugUnitTest :app:testPlayDebugUnitTest :app:lintDirectDebug :app:assembleDirectDebug
 
       - name: Upload the debug APK
         uses: actions/upload-artifact@v4
@@ -95,7 +97,10 @@ jobs:
       - name: Headless WebView trial on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          # 36 : le niveau que l'application vise (build.gradle.kts), celui que Google Play exige des nouvelles
+          # applications depuis le 31 aout 2026. A ce niveau Android 15 et 16 changent le comportement de
+          # la fenetre (bord a bord force, retour predictif) : MainActivityTest ne les voit que sur cette image.
+          api-level: 36
           arch: x86_64
           # Image AOSP, sans Play Services. Sur 877c46f, fa09cec puis e8eb5c8 (executions de PR), le
           # processus de l'essai a ete tue (signal 9, « Process crashed », aucune assertion en echec) en
@@ -143,3 +148,51 @@ jobs:
             android/app/build/reports/androidTests
             android/app/build/outputs/androidTest-results
           if-no-files-found: warn
+
+      # Le paquet de Google Play est construit a chaque envoi pour que la CI dise tout de suite quand il ne se
+      # construit plus, longtemps avant le jour d'une publication. Il est signe seulement quand les quatre
+      # secrets de la cle d'envoi existent (PLAY_STORE.md) ; sans eux il reste non signe, et la CI le dit. La
+      # cle n'est jamais decodee pour une pull request, et rien n'est envoye a Google Play : le proprietaire
+      # du compte telecharge l'artefact et le depose lui-meme dans la console.
+      #
+      # Ces etapes sont les dernieres : un secret mal saisi (mot de passe faux) fait echouer la tache, mais ne
+      # retarde ni la publication de l'APK de test ni les essais sur emulateur. Elles s'executent meme quand
+      # l'emulateur a echoue (hors annulation) : les deux echecs se lisent separement.
+      - name: Decode the Play upload key
+        id: upload_key
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PLAY_UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "No upload key secret: the Play bundle stays unsigned."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          else
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Play bundle
+        id: play_bundle
+        if: ${{ !cancelled() }}
+        working-directory: android
+        env:
+          RELEVE_UPLOAD_KEYSTORE: ${{ steps.upload_key.outputs.signed == 'true' && format('{0}/upload.jks', runner.temp) || '' }}
+          RELEVE_UPLOAD_STORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_STORE_PASSWORD }}
+          RELEVE_UPLOAD_KEY_ALIAS: ${{ secrets.PLAY_UPLOAD_KEY_ALIAS }}
+          RELEVE_UPLOAD_KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon :app:bundlePlayRelease
+
+      - name: Check the Play bundle signature
+        if: ${{ !cancelled() && steps.play_bundle.outcome == 'success' && steps.upload_key.outputs.signed == 'true' }}
+        run: |
+          jarsigner -verify -certs android/app/build/outputs/bundle/playRelease/app-play-release.aab | tee "$RUNNER_TEMP/jarsigner.txt" | head -12
+          grep -q "jar verified" "$RUNNER_TEMP/jarsigner.txt"
+
+      - name: Upload the Play bundle
+        if: ${{ !cancelled() && steps.play_bundle.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.upload_key.outputs.signed == 'true' && 'releve-play-aab-signed' || 'releve-play-aab-unsigned' }}
+          path: android/app/build/outputs/bundle/playRelease/app-play-release.aab
+          if-no-files-found: error

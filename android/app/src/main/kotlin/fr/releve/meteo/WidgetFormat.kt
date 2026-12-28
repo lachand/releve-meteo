@@ -101,7 +101,8 @@ object WidgetFormat {
     /** « auj. » pour aujourd'hui (heure de Paris), sinon « lun. », « mar. »... */
     fun dayName(date: String, nowMs: Long): String {
         val day = LocalDate.parse(date)
-        val today = LocalDate.ofInstant(Instant.ofEpochMilli(nowMs), PARIS)
+        // Pas LocalDate.ofInstant : il n'existe qu'a partir d'Android 14 (API 34), et le widget plantait avant.
+        val today = Instant.ofEpochMilli(nowMs).atZone(PARIS).toLocalDate()
         return if (day == today) "auj." else day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.FRANCE)
     }
 

@@ -111,6 +111,11 @@ class WidgetConfigActivity : Activity() {
                 }
             },
         )
-        setContentView(ScrollView(this).apply { addView(column) })
+        val scroll = ScrollView(this).apply { addView(column) }
+        setContentView(scroll)
+        // Android 15 et plus : la fenetre passe sous les barres ; le reglage reste dans la zone libre, sur le fond
+        // clair du theme, avec des icones sombres.
+        EdgeToEdge.install(scroll)
+        EdgeToEdge.setLightBars(window, true)
     }
 }

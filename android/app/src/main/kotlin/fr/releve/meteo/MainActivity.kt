@@ -8,13 +8,16 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.view.ViewGroup
 import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import android.widget.FrameLayout
 import androidx.webkit.WebViewClientCompat
 
 /**
@@ -24,6 +27,12 @@ import androidx.webkit.WebViewClientCompat
  */
 class MainActivity : Activity() {
     private lateinit var web: WebView
+
+    /** La vue racine : la WebView y est posee, et c'est elle qui porte la marge du bord a bord (EdgeToEdge). */
+    private lateinit var root: FrameLayout
+
+    /** Le retour d'Android 13 et plus (PredictiveBack) ; null avant. */
+    private var predictiveBack: PredictiveBack? = null
     private var pendingGeolocation: Pair<String, GeolocationPermissions.Callback>? = null
 
     /** La reponse attendue par la page tant que le selecteur de fichiers d'Android est ouvert. */
@@ -33,7 +42,17 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         web = WebView(this)
-        setContentView(web)
+        // Transparente : avant le premier affichage de la page, on voit la couleur peinte derriere, pas du blanc.
+        web.setBackgroundColor(0)
+        root = FrameLayout(this).apply {
+            tag = ROOT_TAG
+            addView(web, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+        setContentView(root)
+        EdgeToEdge.install(root)
+        // La couleur de la derniere page vue : pas de flash clair au lancement d'un theme sombre.
+        EdgeToEdge.paint(window, root, getSharedPreferences(BARS_PREFS, MODE_PRIVATE).getInt(BARS_KEY, PAPER_LIGHT))
+        if (Build.VERSION.SDK_INT >= 33) predictiveBack = PredictiveBack(this, web)
         if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true)
         }
@@ -52,15 +71,32 @@ class MainActivity : Activity() {
                     startActivity(Intent(Intent.ACTION_VIEW, request.url))
                     return true
                 }
+
+                // L'historique de la page change aussi sans chargement (history.pushState de l'application).
+                override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                    super.doUpdateVisitedHistory(view, url, isReload)
+                    syncBack()
+                }
+
+                override fun onPageFinished(view: WebView, url: String?) {
+                    super.onPageFinished(view, url)
+                    syncBack()
+                }
             }
         web.webChromeClient =
             object : WebChromeClient() {
                 override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
-                    if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                    if (locationGranted()) {
                         callback.invoke(origin, true, false)
                     } else {
                         pendingGeolocation = origin to callback
-                        requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), REQUEST_LOCATION)
+                        // Les deux ensemble : pour une application qui vise Android 12 ou plus, la position precise
+                        // demandee seule est ignoree sur certaines versions, et l'utilisateur ne peut pas choisir
+                        // « approximative ». Une position approximative suffit a la page.
+                        requestPermissions(
+                            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                            REQUEST_LOCATION,
+                        )
                     }
                 }
 
@@ -119,7 +155,8 @@ class MainActivity : Activity() {
             tellPage()
         }
         if (requestCode == REQUEST_LOCATION) {
-            val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+            // Precise ou approximative : l'une des deux suffit (l'utilisateur peut choisir « approximative »).
+            val granted = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
             pendingGeolocation?.let { (origin, callback) -> callback.invoke(origin, granted, false) }
             pendingGeolocation = null
         }
@@ -134,6 +171,21 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun locationGranted(): Boolean =
+        checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    override fun onResume() {
+        super.onResume()
+        syncBack()
+    }
+
+    /** Remet le rappel de retour d'accord avec l'historique de la page (Android 13 et plus seulement). */
+    private fun syncBack() {
+        if (Build.VERSION.SDK_INT >= 33) predictiveBack?.sync()
+    }
+
+    /** Avant Android 13 (et sans retour predictif) : la touche Retour recule dans l'historique de la page. */
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (web.canGoBack()) web.goBack() else super.onBackPressed()
@@ -189,6 +241,20 @@ class MainActivity : Activity() {
             return true
         }
 
+        /**
+         * La couleur du fond de la page, « #rrggbb » : Android 15 laisse les barres du systeme transparentes
+         * (bord a bord), et ce qu'on voit derriere est cette couleur. Retenue pour le lancement suivant.
+         * Un texte qui n'est pas une couleur est ignore.
+         */
+        @JavascriptInterface
+        fun setBarsColor(color: String) {
+            val argb = BarsColor.parse(color) ?: return
+            runOnUiThread {
+                EdgeToEdge.paint(window, root, argb)
+                getSharedPreferences(BARS_PREFS, MODE_PRIVATE).edit().putInt(BARS_KEY, argb).apply()
+            }
+        }
+
         @JavascriptInterface
         fun setNotifications(on: Boolean) {
             runOnUiThread {
@@ -203,8 +269,16 @@ class MainActivity : Activity() {
     }
 
     private companion object {
+        const val BARS_PREFS = "system_bars"
+        const val BARS_KEY = "argb"
+
+        /** Le papier clair de la page (--papier, index.html) : la couleur tant que la page n'a rien dit. */
+        const val PAPER_LIGHT = 0xFFF2EDE2.toInt()
         const val REQUEST_LOCATION = 1
         const val REQUEST_NOTIFICATIONS = 2
         const val REQUEST_FILE = 3
     }
 }
+
+/** L'etiquette de la vue racine, pour les essais sur emulateur. */
+internal const val ROOT_TAG = "releve-root"

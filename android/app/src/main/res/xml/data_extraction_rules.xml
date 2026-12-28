@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Rien de l'application ne part dans une sauvegarde Google ni dans un transfert d'appareil a appareil :
+  les lieux, les reglages et l'historique restent sur le telephone. L'application a sa propre sauvegarde en
+  fichier (Reglages), que l'utilisateur garde ou jette. Meme choix que android:allowBackup="false", dit
+  explicitement pour Android 12 et plus ; ManifestPolicyTest le garde.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="external" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="external" />
+    </device-transfer>
+</data-extraction-rules>

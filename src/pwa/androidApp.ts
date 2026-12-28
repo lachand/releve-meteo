@@ -21,6 +21,11 @@ export interface AndroidAppBridge {
    */
   readonly shareFile?: (name: string, mimeType: string, base64: string, title: string) => boolean;
   /**
+   * La couleur du fond de la page, « #rrggbb » : Android 15 et plus laisse les barres du systeme transparentes,
+   * et ce qu'on voit derriere est cette couleur, que seule la page connait (son theme).
+   */
+  readonly setBarsColor?: (color: string) => void;
+  /**
    * La version de l'application installee, en JSON :
    * `{"versionCode":12,"versionName":"0.1.12","channel":"direct"}`. Elle ne sert qu'a la comparer, sur
    * l'appareil, a la derniere APK publiee (domain/apkUpdate.ts), et seulement quand le canal est
