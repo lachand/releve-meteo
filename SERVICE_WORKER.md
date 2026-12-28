@@ -226,6 +226,8 @@ export async function ensureStorageHeadroom(): Promise<void> {
 
 Appelé au démarrage de l'application et après chaque écriture importante.
 
+**Purge voulue par l'utilisateur** (Réglages, « Purger les données locales ») : `clearTileCache()` (`src/pwa/storage.ts`) supprime le cache de tuiles, qui dit quelles zones ont été regardées, et lui seul. Le cache du shell reste : ce sont les fichiers du site, rien de personnel, et sans lui la page ne démarrerait plus hors ligne. Le service worker recrée le cache de tuiles à la prochaine tuile.
+
 Persistance : demander `navigator.storage.persist()` une seule fois, après que l'utilisateur a enregistré son premier favori. Demander à froid au premier chargement est refusé par la plupart des navigateurs et gaspille l'unique occasion.
 
 ## 9. Notifications, amélioration progressive

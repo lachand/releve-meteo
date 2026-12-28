@@ -22,6 +22,7 @@ vi.mock('../../data/cache/db', () => ({
 
 vi.mock('../../pwa/storage', () => ({
   requestPersistentStorageOnce: vi.fn().mockResolvedValue(undefined),
+  clearTileCache: vi.fn().mockResolvedValue(undefined),
 }));
 
 const virieu: Place = {
@@ -49,6 +50,7 @@ beforeEach(() => {
   resetMemoryPreferencesForTests();
   vi.mocked(storage.requestPersistentStorageOnce).mockClear();
   vi.mocked(db.clearAllLocalData).mockClear();
+  vi.mocked(storage.clearTileCache).mockClear();
 });
 
 describe('usePreferences', () => {
@@ -180,6 +182,17 @@ describe('usePreferences', () => {
       defaultPreferences(),
     );
     expect(localStorage.getItem('autre-application:cle')).toBe('a garder');
+  });
+
+  it('purgeLocalData efface aussi les cartes téléchargées', async () => {
+    // Les tuiles gardees disent quelles zones l'utilisateur a regardees : « tout effacer » les compte.
+    const { result } = renderHook(() => usePreferences());
+
+    await act(async () => {
+      await result.current.purgeLocalData();
+    });
+
+    expect(storage.clearTileCache).toHaveBeenCalledOnce();
   });
 
   it('purgeLocalData oublie aussi la mise à jour de l’application repoussée', async () => {

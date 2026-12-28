@@ -17,6 +17,23 @@ async function trimTileCache(maxEntries: number): Promise<void> {
 }
 
 /**
+ * Efface les tuiles de carte gardees (cache `meteo-fr-tiles-v1`) : elles disent quelles zones l'utilisateur a
+ * regardees, donc « Purger les donnees locales » les emporte. Le cache de l'application (le shell) reste : ce
+ * sont les fichiers du site, rien de personnel, et sans lui la page ne demarrerait plus hors ligne. Un
+ * navigateur sans Cache Storage, ou qui le refuse, n'arrete pas la purge (il n'y a alors rien a effacer).
+ */
+export async function clearTileCache(): Promise<void> {
+  if (typeof caches === 'undefined') {
+    return;
+  }
+  try {
+    await caches.delete(TILES_CACHE_NAME);
+  } catch {
+    // Cache Storage refuse (mode prive, politique du navigateur) : la purge des autres donnees continue.
+  }
+}
+
+/**
  * A appeler au demarrage de l'application et apres chaque ecriture
  * importante (SERVICE_WORKER.md section 8). Ne fait rien tant que le
  * quota reste sous 80 % : la purge a un cout (re-telechargements) qui ne

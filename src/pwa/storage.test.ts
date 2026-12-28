@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as forecastStore from '../data/cache/forecastStore';
 import {
+  clearTileCache,
   ensureStorageHeadroom,
   requestPersistentStorageOnce,
   resetPersistentStorageGuardForTests,
@@ -87,5 +88,43 @@ describe('requestPersistentStorageOnce', () => {
     stubNavigatorStorage({});
 
     await expect(requestPersistentStorageOnce()).resolves.toBeUndefined();
+  });
+});
+
+describe('clearTileCache', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, 'caches');
+  });
+
+  it('efface le cache des tuiles, et lui seul : le cache de l’application reste', async () => {
+    // Les tuiles disent quelles zones on a regardees ; les fichiers du site, rien de personnel.
+    const remove = vi.fn().mockResolvedValue(true);
+    Object.defineProperty(globalThis, 'caches', {
+      configurable: true,
+      value: {
+        delete: remove,
+        keys: vi.fn().mockResolvedValue(['meteo-fr-tiles-v1', 'meteo-fr-shell-abc']),
+      },
+    });
+
+    await clearTileCache();
+
+    expect(remove).toHaveBeenCalledOnce();
+    expect(remove).toHaveBeenCalledWith('meteo-fr-tiles-v1');
+  });
+
+  it('ne fait rien quand le navigateur n’a pas de Cache Storage', async () => {
+    Object.defineProperty(globalThis, 'caches', { configurable: true, value: undefined });
+
+    await expect(clearTileCache()).resolves.toBeUndefined();
+  });
+
+  it('ne casse pas la purge quand Cache Storage refuse', async () => {
+    Object.defineProperty(globalThis, 'caches', {
+      configurable: true,
+      value: { delete: vi.fn().mockRejectedValue(new Error('SecurityError')) },
+    });
+
+    await expect(clearTileCache()).resolves.toBeUndefined();
   });
 });

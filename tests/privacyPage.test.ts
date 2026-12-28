@@ -78,6 +78,11 @@ describe('public/confidentialite.html', () => {
     expect(text).toContain('Ma position');
   });
 
+  it('dit que la purge emporte aussi les cartes téléchargées', () => {
+    // Les tuiles gardees disent quelles zones on a regardees : la purge les efface (clearTileCache).
+    expect(text).toMatch(/« Purger les données locales » efface[^.]*cartes téléchargées/);
+  });
+
   it('dit qu’il n’y a ni compte, ni publicité, ni mesure d’audience', () => {
     expect(text).toMatch(/aucun compte/i);
     expect(text).toMatch(/publicité/i);

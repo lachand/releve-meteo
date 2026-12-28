@@ -26,7 +26,7 @@ import {
 import { clearQuickObservations } from '../../data/cache/quickObservationsStore';
 import { clearRecentPlaces } from '../../data/cache/recentPlaces';
 import type { NewAlertRule, Place, Preferences } from '../../domain/types';
-import { requestPersistentStorageOnce } from '../../pwa/storage';
+import { clearTileCache, requestPersistentStorageOnce } from '../../pwa/storage';
 
 export interface PreferencesApi {
   readonly preferences: Preferences;
@@ -156,6 +156,8 @@ export function usePreferences(): PreferencesApi {
 
   const purgeLocalData = useCallback(async () => {
     await clearAllLocalData();
+    // Les cartes telechargees disent aussi ou l'on a regarde la meteo.
+    await clearTileCache();
     clearDiagnostics();
     clearModelChoices();
     // Ou l'on a regarde la meteo s'efface avec le reste.
