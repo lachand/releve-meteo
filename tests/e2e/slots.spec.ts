@@ -1,7 +1,7 @@
-import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { LYON_URL, stubApis } from './apiStub';
+import AxeBuilder from './axe';
 import { expect, test } from './fixtures';
 
 /*

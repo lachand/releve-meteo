@@ -101,6 +101,7 @@ Cette table est normative. Aucun composant ne doit inventer un autre encodage.
 | Provenance observée | Encre pleine, pastille circulaire pleine | Vert |
 | Provenance estimée | Encre affaiblie, pastille circulaire creuse | Rouge, orange |
 | Provenance prévue | Encre normale, sans pastille | Pastille |
+| Provenance calculée (lune, crépuscules) | Encre normale, sans pastille, le mot « calculé » dit dans le titre de chaque tableau et dans la note | Pastille (ce n'est pas une mesure), « prévu » (aucun modèle météo n'y est pour rien), mélange avec une valeur météo |
 | Donnée complétée par un autre modèle | Mention « Complété, faute de donnée chez X : champ : Y » | Complément silencieux |
 | Transition de modèle | Filet vertical tireté (graphiques, ruban horaire, frise) + nom du nouveau modèle | Aucun marqueur |
 | Condition météo (code WMO) | Pictogramme au trait d'encre (soleil, lune la nuit, nuage, gouttes, flocons, éclair, brouillard), lavis `--picto-*` discrets, intensité par le nombre de gouttes ou de flocons, + étiquette texte française (visible ou accessible) | Icône sans texte, icône en relief ou animée, soleil en pleine nuit |
@@ -999,6 +1000,58 @@ Feuillet « Mes seuils » de l'onglet Aujourd'hui, **replié d'office**, juste a
 - **Aucune couleur nouvelle** : le texte, des filets en pointillés entre les créneaux, `--alerte` seulement pour une faute de saisie, toujours accompagnée de son texte.
 - **380 px** : les champs passent à la ligne ; la page ne défile jamais de côté ; les deux boutons, les listes et les champs gardent 44 px.
 - **Impression** : le formulaire disparaît (les commandes ne s'impriment pas) ; la phrase « Vos seuils : ... » et la liste des créneaux restent.
+- **Visuel** : le feuillet est replié et loin sous le premier écran de l'accueil ; **aucune référence visuelle ne change**.
+
+### 6.22 Aujourd'hui : lune, crépuscules et nuit (K8)
+
+Feuillet « Astronomie » de l'onglet Aujourd'hui, **replié d'office**, juste après « Les créneaux qui respectent mes seuils » et avant « Alertes personnelles », absent en lecture rapide. Il répond à : « où en est la lune, quand tombe la nuit, et que prévoit-on dans le ciel cette nuit ? ». Deux provenances y cohabitent et ne se mélangent jamais : **calculé** (la lune et les crépuscules, une formule d'éphéméride) et **prévu** (la nébulosité de la nuit, un modèle nommé).
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ ASTRONOMIE                                               │
+│ Lune, crépuscules et nuit                            ▾   │
+│ ──────────────────────────────────────────────────────── │
+│ Gibbeuse décroissante, 95 % du disque éclairé.           │  corps --pas-m, titre
+│                                                          │
+│ LA LUNE AUJOURD'HUI (CALCULÉ, HEURE DE PARIS)            │  petites capitales
+│ Lever                     19h53                          │
+│ Coucher                   09h41                          │
+│ Prochaine pleine lune     lundi 26 octobre, 05h12        │
+│ Prochaine nouvelle lune   samedi 10 octobre, 17h50       │
+│                                                          │
+│ LES CRÉPUSCULES AUJOURD'HUI (CALCULÉ, HEURE DE PARIS)    │
+│ Crépuscule        Début, le matin   Fin, le soir         │
+│ Civil             07h05             19h56                │
+│  soleil à 6° sous l'horizon                              │  petit, ton faible
+│ Nautique          06h31             20h31                │
+│ Astronomique      05h55             21h06                │
+│ ──────────────────────────────────────────────────────── │
+│ NÉBULOSITÉ PRÉVUE DE LA NUIT                             │
+│ Cette nuit, de 19h56 à 07h07 : nébulosité moyenne        │
+│ prévue de 57 %.                                          │
+│  1. De 20h à 00h : ciel dégagé, nébulosité de 5 à 20 %.  │
+│  2. De 00h à 02h : ciel variable, nébulosité de 30 à 40 %│
+│  3. De 02h à 08h : ciel couvert, nébulosité de 80 à 100 %│
+│ Modèles : ICON-D2 de 20h à 02h, puis AROME France de 02h │  ton faible
+│ à 04h, puis ICON-D2 de 04h à 08h. ICON-D2 n'a pas la     │
+│ nébulosité pour ces heures : elle vient d'AROME France.  │
+│ Nébulosité totale à l'heure juste : elle ne distingue    │
+│ pas un voile haut d'un plafond bas.                      │
+│                                                          │
+│ « Calculé » : la lune et les crépuscules viennent de la  │  note, ton faible
+│ date, du lieu et d'une formule d'éphéméride publiée, ... │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **« Calculé » est une provenance à part.** La lune et les crépuscules ne sont ni mesurés, ni estimés, ni prévus : l'application les calcule d'une date et d'un lieu. Chaque valeur porte `data-provenance="computed"`, **le mot est écrit dans le titre de chaque tableau** (« calculé, heure de Paris ») et dans la note, jamais par une couleur ni une pastille. La nébulosité, elle, reste `data-provenance="forecast"` avec le modèle nommé. Aucune valeur météo ne porte « calculé » et aucune valeur d'astronomie ne manque de provenance (vérifié par les tests, dans les deux sens).
+- **Les heures** sont celles de Paris, arrondies à la **minute la plus proche** (« 07h » pile, « 19h53 »). Le lever, le coucher et les crépuscules sont ceux du **jour de Paris** en cours. Une lune qui ne se lève pas ce jour-là s'écrit « pas de lever aujourd'hui » (jamais l'heure du lendemain) ; un crépuscule qui n'existe pas s'écrit « aucun », avec la note « le soleil ne franchit pas ce seuil aujourd'hui, à cette latitude ».
+- **L'éclairement** s'écrit en pourcentage entier ; il ne devient jamais « 100 % » sans être la pleine lune ni « 0 % » sans être la nouvelle lune (l'arrondi ne contredit pas le nom de la phase). Les huit noms de phase : nouvelle lune, premier croissant, premier quartier, gibbeuse croissante, pleine lune, gibbeuse décroissante, dernier quartier, dernier croissant.
+- **La nuit** va du crépuscule civil du soir à celui du matin ; en pleine nuit, la phrase dit « Jusqu'à 07h07 ». Sans nuit dans les 36 heures (nuits blanches), la phrase le dit et explique pourquoi (« le soleil ne descend pas à 6° sous l'horizon ») et la liste n'existe pas. Sans prévision pour la nuit, ou sans aucune valeur de nébulosité, la phrase le dit aussi.
+- **Les tranches** (`ol` nommée « Nébulosité prévue de la nuit ») regroupent les heures qui se suivent au même niveau : « ciel dégagé » (25 % ou moins), « ciel variable », « ciel couvert » (75 % ou plus), avec l'étendue en pourcentage ; une heure sans valeur est dite « nébulosité absente », jamais 0 %. **Aucune phrase ne juge la nuit** : ni « bonne nuit pour observer », ni conseil, ni couleur de verdict.
+- **Le modèle est dit, et sa bascule avec son heure.** Quand le modèle retenu ne donne pas la nébulosité pour ces heures (AROME 1,3 km chez Open-Meteo), une phrase le dit et nomme le modèle qui la donne à sa place. La note rappelle que la nébulosité est **totale** : elle ne distingue pas un voile haut d'un plafond bas.
+- **Aucune couleur nouvelle** : texte, filets en pointillés, petites capitales des titres de tableau. Rien d'animé.
+- **380 px** : les deux tableaux défilent dans leur cadre (jamais la page) ; seul le `summary` du feuillet est une commande, à 44 px.
+- **Impression** : tout le feuillet s'imprime tel quel (aucune commande à cacher), les tableaux sans défilement.
 - **Visuel** : le feuillet est replié et loin sous le premier écran de l'accueil ; **aucune référence visuelle ne change**.
 
 ## 7. Rédaction de l'interface

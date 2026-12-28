@@ -55,6 +55,14 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   membres de l'ensemble ECMWF qui respectent aussi vos seuils. Une liste
   « selon vos seuils », jamais un conseil. Gardés sur l'appareil, repris par la
   sauvegarde.
+- **Lune, crépuscules et nuit.** « Astronomie », feuillet replié de l'onglet
+  Aujourd'hui : la phase de la lune et son éclairement, son lever et son
+  coucher, la prochaine pleine lune et la prochaine nouvelle lune, les trois
+  crépuscules, calculés par l'application (étiquette « calculé », formule
+  publiée vérifiée contre PyEphem à une minute près), puis la nébulosité
+  prévue de la nuit par tranches, avec le modèle nommé, sa bascule et le
+  modèle qui complète quand le modèle retenu ne la donne pas. Aucun avis sur la
+  nuit.
 - **Juger les modèles chez vous.** « Qu'y a-t-il dehors ? », sous
   « Maintenant » : un geste (il pleut, sec, brouillard, neige) fige ce que
   chaque modèle prévoyait pour l'heure, et le dit tout de suite. Dans

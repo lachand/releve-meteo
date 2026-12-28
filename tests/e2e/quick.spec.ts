@@ -1,6 +1,6 @@
-import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { LYON_URL, stubApis } from './apiStub';
+import AxeBuilder from './axe';
 import { expect, test } from './fixtures';
 import { TOLERANCE, VISUAL_TAG, settle } from './visualSupport';
 

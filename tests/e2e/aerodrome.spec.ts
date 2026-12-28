@@ -1,7 +1,7 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { stubApis } from './apiStub';
+import AxeBuilder from './axe';
 import { openLyon, test } from './fixtures';
 
 /*

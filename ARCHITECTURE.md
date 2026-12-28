@@ -41,6 +41,8 @@ src/
 │   ├── imageArea.ts       # images WMS : instants, Mercator, zone carree
 │   ├── lightning.ts       # eclairs observes : instants et zone des images
 │   ├── sun.ts             # hauteur du soleil (formule NOAA)
+│   ├── astro.ts           # lune (phase, eclairement, lever, coucher, prochaines phases) et crepuscules, calcules (K8)
+│   ├── nightSky.ts        # la nuit (du crepuscule civil du soir a celui du matin) et la nebulosite prevue heure par heure (K8)
 │   ├── satellite.ts       # satellite observe : produits, zone, images a montrer
 │   ├── marine.ts          # mer : vagues, houle, clapot, eau, niveau de la mer et marees
 │   ├── soil.ts            # sol, neige au sol et ET0 d'ICON : profil du sol, hauteur de neige, bilan pluie moins ET0 sur 7 jours
@@ -855,6 +857,43 @@ export function slotAgreement(input: { ensemble: EnsembleHourly | null; slot: Sl
 
 La présentation (pur, `src/ui/`) : `slotsForm.ts` (le formulaire en texte, les fautes champ par champ, le vent dans l'unité choisie) et `slotsPresentation.ts` (« Vos seuils : ... », « Selon vos seuils, N créneaux ... », le titre d'un créneau, le modèle de chaque morceau, les valeurs prévues, la phrase de l'ensemble). Aucun mot de verdict.
 
+### 3.26 `astro.ts` et `nightSky.ts`
+
+Astronomie (K8) : la lune et les crépuscules sont **calculés** par l'application, la nébulosité de la nuit est **prévue** par un modèle nommé. Deux fichiers purs : le temps courant est un paramètre, aucun `Date.now()`, aucun réseau.
+
+```ts
+// astro.ts
+export const COMPUTED = 'computed';                                   // la 4e provenance : « calculé »
+export const ASTRO: { principalPhaseDegrees: 6; twilightAngles: { civil: -6; nautical: -12; astronomical: -18 } };
+export type TwilightKind = 'civil' | 'nautical' | 'astronomical';
+export type MoonPhaseName = 'new' | 'waxing-crescent' | 'first-quarter' | 'waxing-gibbous'
+                          | 'full' | 'waning-gibbous' | 'last-quarter' | 'waning-crescent';
+export type PrincipalPhase = 'new' | 'first-quarter' | 'full' | 'last-quarter';
+export function moonPhaseName(elongationDegrees: number): MoonPhaseName;
+export function moonState(atMs: number): { elongation: number; illumination: number; waxing: boolean; phase: MoonPhaseName };
+export function nextPrincipalPhase(atMs: number, phase: PrincipalPhase): number | null;   // instant, ou null
+export function moonRiseSet(latitude: number, longitude: number, fromMs: number, toMs: number): { rise: number | null; set: number | null };
+export function twilight(latitude: number, longitude: number, kind: TwilightKind, fromMs: number, toMs: number): { dawn: number | null; dusk: number | null };
+
+// nightSky.ts
+export const NIGHT: { clearMaxPercent: 25; overcastMinPercent: 75 };
+export type CloudLevel = 'clear' | 'variable' | 'overcast';
+export function nightWindow(latitude: number, longitude: number, nowMs: number): { from: number; to: number } | null;
+export function cloudLevel(percent: number): CloudLevel;
+export function nightClouds(points: readonly (AlertPoint | null)[], window: NightWindow): NightClouds | null;
+```
+
+- **Formules** : la lune suit **Meeus, chapitre 47, tronqué** (30 termes de longitude, 30 de latitude, 4 de distance, facteur E et trois termes additifs) ; le soleil est celui de `sun.ts` (NOAA). Rien n'est lu sur le réseau ni embarqué en table : la formule et quelques constantes. **Précision mesurée contre `ephem` 4.2.1**, hors dépôt, sur des instants tirés au hasard de 2026 à 2030 : éclairement de la lune à 0,15 point de pourcentage près (2000 instants) ; lever et coucher de la lune à 0,7 minute près (300 cas, six lieux de France) ; crépuscules civil et nautique à 0,08 minute près et astronomique à 0,41 minute près (300 cas chacun, aucune divergence sur l'existence d'un crépuscule) ; instants des phases principales à 3,6 minutes près (200 départs). `astro.test.ts` fige la comparaison avec des tables de référence tirées d'`ephem` (tolérances : 0,3 point d'éclairement, 6 minutes pour une phase, 2 minutes pour un lever, un coucher ou un crépuscule), y compris les cas limites de Lille et de Strasbourg où le crépuscule astronomique n'existe pas en juin.
+- **La 4e provenance, « calculé »** (`COMPUTED`, `data-provenance="computed"`) : réservée aux valeurs astronomiques que l'application calcule elle-même, sans mesure ni modèle météo. Le type de domaine `Provenance` (`observed`, `estimated`, `forecast`) et `Measure.provenance` **ne changent pas** : aucune valeur météo ne peut être « calculée ». C'est un écart assumé avec la lettre de la règle 7 d'AGENTS.md (BACKLOG, Écarts constatés), que le propriétaire est invité à confirmer. Les tests vérifient les deux sens : aucune valeur d'astronomie sans « calculé », aucune valeur météo avec.
+- **Jour et fenêtre** : le lever, le coucher et les crépuscules sont ceux du **jour de Paris** qui contient maintenant (de minuit à minuit, 23 h ou 25 h les jours de changement d'heure). `moonRiseSet` et `twilight` parcourent la fenêtre à pas fixe (10 minutes pour la lune, 5 pour le soleil) et affinent chaque franchissement par dichotomie ; **une fenêtre vide ou inversée donne `null`**. Une lune qui ne se lève pas ce jour-là (`rise: null`) est dite telle quelle (« pas de lever aujourd'hui »), jamais remplacée par l'heure du lendemain ; un crépuscule qui n'existe pas (soleil qui ne descend pas assez bas) vaut `null` et s'affiche « aucun ».
+- **Phases** : `moonPhaseName` donne la phase principale (nouvelle lune, premier quartier, pleine lune, dernier quartier) à **6 degrés** d'élongation près, sinon la phase intermédiaire (croissant, gibbeuse, croissant, gibbeuse) selon le quadrant. `nextPrincipalPhase` cherche le franchissement de l'élongation cible sur 35 jours (pas de 3 h, dichotomie) et rend `null` si elle n'est pas trouvée.
+- **La nuit** (`nightWindow`) : du **crépuscule civil du soir** (soleil à 6 degrés sous l'horizon) à celui du matin ; **en pleine nuit, elle commence maintenant**. `null` quand le soleil ne descend pas à -6 degrés dans les 36 heures qui viennent (nuits blanches). Le crépuscule civil est le choix de prudence : il ne dit pas que le ciel est noir, seulement que la nuit commence.
+- **La nébulosité** (`nightClouds`) lit la **nébulosité totale** (`cloudCover`) des points de la cascade, sans couches (basse, moyenne, haute) : aucune requête de plus, aucun hôte de plus. Une heure compte quand son étiquette tombe dans [début, fin[ de la nuit. Niveaux : `clear` à 25 % ou moins, `overcast` à 75 % ou plus, `variable` entre les deux (échelle des octas, un choix de prudence : aucune valeur de la source). **Une valeur absente reste `null`** : elle forme sa propre tranche (« nébulosité absente »), n'entre pas dans la moyenne, jamais comptée comme 0 %. Une tranche est une suite d'heures de même niveau ; **un point hors cascade (`null`) coupe la tranche et le morceau de modèle qui le jouxtent**, jamais un trou comblé en silence.
+- **Le modèle de la nébulosité est dit** : `segments` découpe la nuit par modèle **source de la valeur** (celui qui l'a complétée quand le modèle retenu ne la donnait pas, `filledFrom.cloudCover`), `fills` liste les couples (modèle retenu, modèle qui complète) : AROME 1,3 km ne donne pas la nébulosité chez Open-Meteo (BACKLOG, Écarts du 2026-08-18), l'interface le dit au lieu de laisser croire que le modèle retenu l'a prévue. `end` est l'étiquette de l'heure qui suit la dernière heure de la nuit couverte.
+- Tests : `astro.test.ts` (87) et `nightSky.test.ts` (20), **100 % de couverture** (instructions, branches, fonctions, lignes), écrits avant les modules. La dernière règle ajoutée (un point hors cascade coupe la tranche) a son essai vérifié rouge sans elle.
+
+La présentation (pur, `src/ui/`) : `astroPresentation.ts` (les huit noms de phase, « Gibbeuse décroissante, 95 % du disque éclairé. », l'heure arrondie à la minute, « pas de lever aujourd'hui », la date de la prochaine pleine lune, les lignes de crépuscule, la phrase de la nuit, chaque tranche, le modèle de chaque morceau et la phrase « n'a pas la nébulosité pour ces heures : elle vient de »). L'éclairement n'est jamais arrondi à « 100 % » sans pleine lune ni à « 0 % » sans nouvelle lune. **Aucune phrase ne juge la nuit** (ni « bonne nuit pour observer », ni conseil).
+
 ## 4. Couche données
 
 ### 4.1 Correspondance des identifiants de modèle
@@ -1442,6 +1481,14 @@ export function loadEntryForecastOutcome(entry, now, options: { force: boolean }
 - **Câblage** : `ForecastViewModel` gagne `ensemble` (les membres horaires, `null` tant que l'ensemble n'est pas lu), `slots` (les seuils gardés) et `setSlots` (qui passe par `usePreferences.setSlotThresholds`). Le feuillet est `Collapsible` d'identifiant `slots`, **replié d'office**, placé juste avant les alertes personnelles (les deux sont des seuils de la personne), chargé à la demande (`lazy`), absent en lecture rapide.
 - **La recherche se refait à chaque rendu** (`useMemo` sur la cascade et les seuils) : il n'y a rien à rafraîchir ni à garder. Quand la prévision se met à jour (ouverture, actualisation en arrière-plan), les créneaux se relisent sur la nouvelle cascade.
 - **Les valeurs affichées** (`data-donnee="creneau-rain"`, `creneau-gust`, `creneau-temperature`) portent `data-provenance="forecast"`, comme chaque créneau : tout ce que cette liste montre est une prévision.
+
+### 4.21 Astronomie : lune, crépuscules et nuit (K8)
+
+**Aucun hôte nouveau, aucune requête, rien d'écrit sur l'appareil** : la lune et les crépuscules sont des formules (`astro.ts`), la nébulosité de la nuit est lue dans la cascade de modèles déjà chargée. Ni préférences, ni sauvegarde, ni cache.
+
+- **Câblage** : le feuillet est `Collapsible` d'identifiant `astro` (« Astronomie », « Lune, crépuscules et nuit »), **replié d'office**, placé après « Les créneaux qui respectent mes seuils » et avant les alertes personnelles, chargé à la demande (`lazy`), **absent en lecture rapide**. `AstroPanel` reçoit `latitude`, `longitude`, `now` et `cascade.points` ; il calcule dans un `useMemo` (le calcul de la lune et des crépuscules se refait quand le lieu, l'instant ou les points changent) et ne lit rien d'autre.
+- **Provenance** : chaque valeur de la lune et des crépuscules porte `data-donnee="astro-..."` et `data-provenance="computed"` ; la moyenne et chaque tranche de la nuit portent `data-donnee="astro-nuit-..."` et `data-provenance="forecast"`. Les titres des tableaux disent « calculé, heure de Paris ». La phrase de la nuit ne porte de provenance que quand elle dit un chiffre prévu (pas pour « Aucune valeur de nébulosité »).
+- **Ce que la page ne dit pas** : le jugement de la nuit. Les tranches disent « ciel dégagé », « ciel variable » ou « ciel couvert » avec leur étendue en pourcentage ; la note rappelle que la nébulosité totale ne distingue pas un voile haut d'un plafond bas.
 
 ## 5. Contrat d'états de l'interface
 

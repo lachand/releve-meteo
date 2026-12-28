@@ -1,7 +1,7 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { stubApis } from './apiStub';
+import AxeBuilder from './axe';
 import { test } from './fixtures';
 
 /*
@@ -163,9 +163,10 @@ test('le bulletin est cite avec son heure, ses tranches, l’altitude du lieu et
   await expect(
     page.getByRole('heading', { name: /^Tendance pour le 2\d septembre$/ }),
   ).toBeVisible();
-  // Chaque texte du bulletin est une prevision de Meteo-France, jamais autre chose.
+  // Chaque texte du bulletin est une prevision de Meteo-France, jamais autre chose. Le balayage est celui du
+  // feuillet : la page porte d'autres feuillets, dont celui de l'astronomie (provenance « calcule », K8).
   const provenances = await page
-    .locator('[data-provenance]')
+    .locator('#section-avalanche [data-provenance]')
     .evaluateAll((elements) => elements.map((element) => element.getAttribute('data-provenance')));
   expect(provenances.length).toBeGreaterThanOrEqual(5);
   expect(new Set(provenances)).toEqual(new Set(['forecast']));

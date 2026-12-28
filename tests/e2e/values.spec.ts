@@ -1,6 +1,6 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect } from '@playwright/test';
 import { LYON_URL, stubApis } from './apiStub';
+import AxeBuilder from './axe';
 import { openAllSheets, test } from './fixtures';
 
 /*

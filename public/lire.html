@@ -169,6 +169,12 @@
             <strong>Prévu</strong> : ce qu’un modèle calcule pour plus tard, sans pastille, écrit en
             encre normale, souvent en italique ou hachuré.
           </li>
+          <li>
+            <strong>Calculé</strong> : l’astronomie seule (la lune, les crépuscules), que
+            l’application calcule d’une date et d’un lieu avec une formule publiée, sans mesure ni
+            modèle météo. Le mot est écrit dans le titre du tableau ; aucune valeur météo ne porte
+            ce mot.
+          </li>
         </ul>
         <p>
           Une donnée prévue n’est jamais présentée comme une mesure, et l’inverse non plus. Si un
@@ -259,6 +265,32 @@
           : elle ne dit jamais qu’un créneau est bon, idéal ou conseillé. Le vent s’y lit en
           rafales, parce que c’est la seule grandeur de vent que l’ensemble fournit. Vos seuils
           restent sur cet appareil, pour tous les lieux, et partent dans la sauvegarde.
+        </p>
+      </section>
+
+      <section>
+        <h2>La lune, les crépuscules et la nuit</h2>
+        <p>
+          Le feuillet « Lune, crépuscules et nuit » (onglet « Aujourd’hui », replié) donne d’abord
+          ce que l’application <strong>calcule</strong> : la phase de la lune et la part du disque
+          éclairé, son lever et son coucher du jour, la prochaine pleine lune et la prochaine
+          nouvelle lune, puis le début du matin et la fin du soir des trois crépuscules (civil,
+          soleil à 6° sous l’horizon ; nautique, 12° ; astronomique, 18°). Ces valeurs viennent
+          d’une formule d’éphéméride publiée (Meeus pour la lune), sans modèle météo ni mesure ; les
+          heures sont celles de Paris, arrondies à la minute. Comparées à la bibliothèque
+          d’éphémérides PyEphem, elles s’écartent d’une minute au plus pour les levers, les couchers
+          et les crépuscules, de quelques minutes pour les phases. Un crépuscule qui n’existe pas ce
+          jour-là à votre latitude s’écrit « aucun », et une lune qui ne se lève pas ce jour-là le
+          dit au lieu de montrer l’heure du lendemain.
+        </p>
+        <p>
+          Le bas du feuillet est une <strong>prévision</strong> : la nébulosité de la nuit (du
+          crépuscule civil du soir à celui du matin), en moyenne puis par tranches (« ciel dégagé »
+          jusqu’à 25 %, « ciel couvert » dès 75 %, « variable » entre les deux), avec le modèle
+          nommé et l’heure de la bascule quand il change. Quand le modèle retenu ne donne pas la
+          nébulosité (c’est le cas d’AROME 1,3 km), la phrase le dit et nomme le modèle qui la donne
+          à sa place. C’est la nébulosité <em>totale</em> : elle ne distingue pas un voile haut d’un
+          plafond bas. Ce n’est pas un avis sur la nuit : ce sont des heures et des pourcentages.
         </p>
       </section>
 
@@ -669,6 +701,10 @@
           <li>
             Il ne dit pas quand arroser, semer ou traiter : le sol et l’eau sont des valeurs de
             modèle, avec leur source, sans verdict.
+          </li>
+          <li>
+            Il ne dit pas si la nuit est bonne pour observer le ciel : la lune, les crépuscules et
+            la nébulosité prévue sont donnés, sans verdict.
           </li>
           <li>
             Il ne corrige pas silencieusement une prévision : un biais connu est chiffré, la valeur

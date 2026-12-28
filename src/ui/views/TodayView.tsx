@@ -51,6 +51,12 @@ const SlotsPanel = lazy(() =>
   import('../components/SlotsPanel').then((m) => ({ default: m.SlotsPanel })),
 );
 
+// La lune, les crepuscules et la nebulosite de la nuit : un feuillet replie par defaut, charge a part (la
+// formule d'ephemeride n'est telechargee qu'a l'ouverture de la vue du jour complete, jamais en vue rapide).
+const AstroPanel = lazy(() =>
+  import('../components/AstroPanel').then((m) => ({ default: m.AstroPanel })),
+);
+
 export const PHENOMENA_HORIZON_HOURS = 72;
 
 export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
@@ -325,6 +331,17 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
                 ensemble={vm.ensemble}
                 ensembleState={vm.ensembleState}
                 windUnit={vm.windUnit}
+              />
+            </Suspense>
+          </Collapsible>
+
+          <Collapsible id="astro" eyebrow="Astronomie" title="Lune, crépuscules et nuit">
+            <Suspense fallback={<p className="note">Chargement de l’astronomie…</p>}>
+              <AstroPanel
+                latitude={vm.place.latitude}
+                longitude={vm.place.longitude}
+                now={vm.now}
+                points={cascade.points}
               />
             </Suspense>
           </Collapsible>
