@@ -921,6 +921,7 @@ export async function archiveForScoring(bundle: ForecastBundle): Promise<void>;
 | `marine.ts` | `marine-api.open-meteo.com` | Mer : vagues, houle, clapot, température de l'eau, niveau de la mer, 3 jours horaires, lieux du littoral seulement (§4.11) | `forecast` |
 | `rainReanalysis.ts` | `archive-api.open-meteo.com` | Pluie horaire de la **réanalyse ERA5** (`models=era5`), pour trancher les jours annoncés que la station n'a pas tranchés ; publiée avec environ cinq jours de retard (§4.12) | `estimated` |
 | `observations.ts` | `raw.githubusercontent.com` | Bulletins METAR des aérodromes français (63 vus), un fichier statique renouvelé par une tâche planifiée du dépôt (§4.9) | `observed` |
+| `vigilance.ts` | `meteofrance.s3.sbg.io.cloud.ovh.net` | Vigilance départementale officielle (niveau 1 à 4 par phénomène, tranches d'heures d'aujourd'hui et de demain), lue dans le dossier du dernier bulletin du bucket public de Météo-France (§4.14) | expertise de prévisionnistes (jamais calculée par Relevé) |
 
 La vérification compare la prévision **au point de la station** de référence quand il y en a une (sinon au point du lieu), variable par variable : station si elle a mesuré au moins la moitié de la fenêtre, sinon réanalyse. La liste des stations (`public/data/stations-fr.json`) est générée par `scripts/generate-stations.py` : seules les stations qui publient réellement des observations récentes sont retenues.
 
@@ -1093,6 +1094,39 @@ export function getApkRelease(options?: { force?: boolean }): Promise<HttpResult
 - **Purge** : « Purger les données locales » efface aussi la version repoussée.
 - **Capture** : `tests/fixtures/live/github-release-apk-latest.json` (28 décembre 2026, les seuls champs lus). Contrôle hebdomadaire : `tests/contract/apkRelease.contract.ts` (forme, empreinte, taille, lien qui sert un fichier ZIP).
 - **Limites** : la première APK qui contient ce code s'installe à la main une fois (les précédentes ne savent pas se mettre à jour) ; rien n'a été essayé sur un vrai téléphone ; deux branches qui publient sur le même tag (`apk-latest`) peuvent faire publier un numéro plus petit après un plus grand : l'application ne propose alors rien à ceux qui ont le plus grand.
+
+### 4.14 Vigilance : les bulletins officiels du bucket de Météo-France (J12)
+
+Le jeu d'Opendatasoft qui republiait la vigilance a cessé de se mettre à jour le 17 décembre 2026 (BACKLOG.md, Écarts constatés du 2026-12-28) : l'application lit désormais **le bucket public où Météo-France dépose ses bulletins**, sans clé, CORS ouvert.
+
+```
+GET https://meteofrance.s3.sbg.io.cloud.ovh.net/?list-type=2&prefix=data/vigilance/metropole/AAAA/MM/JJ/
+    jour UTC, de 2 à 11 ko ; un <Contents> par fichier : data/vigilance/metropole/AAAA/MM/JJ/HHMMSS/<fichier>
+    (HHMMSS : l'heure UTC de génération du dossier ; la liste dit aussi quels fichiers il porte)
+GET https://meteofrance.s3.sbg.io.cloud.ovh.net/data/vigilance/metropole/AAAA/MM/JJ/HHMMSS/CDP_CARTE_EXTERNE.json
+    environ 205 ko : toute la France, 122 domaines (96 départements, 25 domaines littoraux et « FRA »)
+```
+
+```ts
+// data/clients/vigilance.ts
+export function dayPrefix(utcMs: number): string;        // 'data/vigilance/metropole/2026/12/28/' (jour UTC, quel que soit le fuseau)
+export function buildListUrl(utcMs: number): string;
+export function latestBulletinFolder(xml: string): HttpResult<string | null>;   // null : jour sans carte
+export function buildBulletinUrl(folder: string): string;
+export function mapVigilance(raw: unknown, department: string): HttpResult<VigilanceBulletin>;
+export function fetchVigilance(department: string, nowMs?: number): Promise<HttpResult<VigilanceBulletin>>;
+export const VIGILANCE_DOWNLOAD_SHARE_MS: number;       // 1 h
+```
+
+- **Quel bulletin** : le dossier de plus grand nom (HHMMSS : l'ordre du texte est l'ordre du temps) **dont `CDP_CARTE_EXTERNE.json` figure dans la liste** d'aujourd'hui ; un jour sans carte (juste après minuit UTC) retombe sur la liste d'hier ; **rien des deux est un échec** (`malformed`), jamais un bulletin plus ancien présenté comme celui du jour. Mesuré du 5 au 28 décembre 2026 : deux dossiers par jour (05 h et 15 h UTC, soit 06 h et 16 h à Paris en hiver) et jusqu'à sept les jours de changement de situation (9 décembre) ; **chaque dossier qui porte la carte est un bulletin national complet** (122 domaines, deux échéances), pas un complément. **Certains dossiers ne portent que `CDP_TEXTES_VIGILANCE.json`** (le 8 décembre à 05:01 UTC, le 9 à 06:00 et à 11:00) : prendre le dernier dossier aurait lu une carte absente (404) pendant les heures suivantes. C'est pour cela que la liste est lue **sans délimiteur** (de 2 à 11 ko au lieu de 400 octets) : elle dit quels fichiers chaque dossier porte. Elle écarte aussi le dossier dont la carte n'est pas encore téléversée (quelques secondes, deux fois par jour : le bulletin précédent est alors lu, avec sa propre heure). Une liste qui n'en est pas une (page de portail captif servie en 200) ou tronquée (`IsTruncated`) est un échec : le dernier dossier pourrait manquer. Le service worker n'a pas de `DOMParser` : la liste se lit par expression régulière.
+- **Lecture** (`mapVigilance`) : `product.periods[]` (échéances J et J1) → `timelaps.domain_ids[]` → le domaine du département (`domain_id` égal au code, `2A`, `2B` compris) et son littoral (code suivi de « 10 », vagues-submersion) → `phenomenon_items[]` (`phenomenon_id` est du **texte** : « 3 ») → `timelaps_items[]`, des **tranches** `{begin_time, end_time, color_id}` dont chacune a son niveau (1 vert à 4 rouge). L'heure d'émission est `meta.product_datetime`. Une tranche illisible est écartée, jamais complétée ; un bulletin sans heure d'émission, ou sans aucune tranche lisible pour le département, est un échec. Les crues (phénomène 4) n'ont aucune tranche dans ce fichier : rien n'est affiché à leur place. **Les heures de début sont celles du bulletin** (« jaune de 15 h à 3 h ») et non plus la fenêtre entière de l'échéance du jeu d'Opendatasoft.
+- **Un seul téléchargement pour plusieurs départements** : le fichier national est partagé (un emplacement, indexé par l'adresse du dossier, jusqu'à `VIGILANCE_DOWNLOAD_SHARE_MS`, y compris pendant qu'il se télécharge) ; la liste d'un jour, minuscule, est relue à chaque fois (c'est elle qui dit qu'un bulletin est paru) ; **un échec n'est jamais partagé**. La veille du service worker et le widget ont chacun leur mémoire, donc chacun son téléchargement par exécution (environ 205 ko, contre 2 à 4 ko par département avec l'ancien jeu).
+- **Vie privée** : les deux requêtes ne portent que la date (le préfixe du jour) : le fichier est national, le département se lit sur l'appareil. Ni département ni position ne partent, ce que l'ancien jeu recevait (`domain_id in ("69","6910")`).
+- **Cache** : inchangé, un bulletin par département dans IndexedDB (`CACHE_TTL_MS.vigilance`, 15 minutes) ; un échec réseau sert la dernière copie, dite périmée. `meteofrance.s3.sbg.io.cloud.ovh.net` est dans `API_HOSTS` du service worker (aucune copie du service worker : elle servirait un dossier périmé).
+- **Aucun repli** sur l'ancien jeu : une source qui ne se met plus à jour mais répond toujours est précisément le défaut qui a motivé J12. Quand le bucket ne répond pas, la ligne dit « indisponible » et garde la copie enregistrée.
+- **Fraîcheur dite** : `summarizeVigilance` écarte les périodes terminées, donc un bulletin ancien n'a plus de vigilance en cours. `VigilanceLine` ne dit **jamais « verte »** d'un bulletin de plus de `BULLETIN_STALE_HOURS` (30 h) sans vigilance en cours : « le dernier bulletin lu pour Rhône (69) date du 17 septembre à 16h, trop ancien pour dire où en est la vigilance » (`bulletinDatePhrase`, jour et mois : « vendredi 16h » ne dit pas de quelle semaine), sans pastille de niveau. Une vigilance encore en cours reste dite, avec la mention de péremption du bandeau.
+- **Captures** : `tests/fixtures/live/vigilance-cdp-carte-externe.json` (le bulletin du 28 décembre 2026 à 05 h UTC, réduit à neuf domaines : FRA, 13, 1310, 29, 2910, 2A, 2A10, 69, 84 ; structure et valeurs intactes), `vigilance-cdp-orange-2026-12-09.json` (le bulletin du 9 décembre à 11 h UTC, réduit à FRA, 88, 70 et 69 : **une vigilance orange réelle**, neige-verglas orange puis jaune dans les Vosges et la Haute-Saône) et `vigilance-bucket-list.xml` (la liste du 9 décembre, jour chargé : sept dossiers dont deux ne portent que les textes). `tests/fixtures/vigilance.ts` fabrique des bulletins de cette forme pour les essais (`rhoneBulletin`, `bulletinDocument`, `bucketListing`), et un essai compare leur forme à la capture. Contrôle hebdomadaire : `tests/contract/vigilance.contract.ts` (forme, **les 96 départements lisibles**, bulletin de moins de 30 h, littoral des Bouches-du-Rhône).
+- **Limites** : le rangement du bucket n'est pas une API documentée (aucune promesse de stabilité : le contrôle hebdomadaire le surveille, et un changement fait dire « indisponible », sans repli) ; aucun niveau rouge n'a été vu dans les données réelles (le sens du niveau 4 est celui de l'échelle officielle, testé sur des données fabriquées ; l'orange, lui, est lu sur le vrai bulletin du 9 décembre) ; rien n'a été essayé sur un téléphone.
 
 ## 5. Contrat d'états de l'interface
 

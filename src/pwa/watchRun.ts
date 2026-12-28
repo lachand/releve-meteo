@@ -240,7 +240,7 @@ async function vigilanceNotifications(
   // Un bulletin par departement et par veille, meme pour plusieurs lieux.
   let pending = bulletins.get(department.code);
   if (pending === undefined) {
-    pending = fetchVigilance(department.code);
+    pending = fetchVigilance(department.code, now.getTime());
     bulletins.set(department.code, pending);
   }
   const result = await pending;

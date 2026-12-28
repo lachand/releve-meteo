@@ -4,6 +4,7 @@ import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
 import { resetMemoryLastPlaceForTests } from '../src/data/cache/lastPlace';
 import { resetStationDownloadsForTests } from '../src/data/clients/meteostat';
+import { resetVigilanceDocumentForTests } from '../src/data/clients/vigilance';
 
 // Les vues chargees a la demande (React.lazy) peuvent mettre plus d'une
 // seconde a apparaitre quand toute la suite tourne en parallele.
@@ -13,6 +14,8 @@ afterEach(() => {
   cleanup();
   // Un telechargement partage ne doit jamais fuir d'un test a l'autre.
   resetStationDownloadsForTests();
+  // Ni le bulletin national de vigilance : un departement ne doit pas lire celui d'un test precedent.
+  resetVigilanceDocumentForTests();
   // Ni le dernier lieu ouvert, ni les preferences : chaque test part d'une application neuve.
   if (typeof localStorage !== 'undefined') {
     localStorage.clear();

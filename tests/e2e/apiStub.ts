@@ -8,6 +8,8 @@ import type { MarineCapture } from '../fixtures/marine';
 import { shiftedRelay } from '../fixtures/relay';
 import type { RelayFile } from '../fixtures/relay';
 import { stationPointPayload } from '../fixtures/stationPoint';
+import { VIGILANCE_BUCKET, bucketListing, rhoneBulletin } from '../fixtures/vigilance';
+import type { RhoneOptions } from '../fixtures/vigilance';
 import { stubTileRequests } from './tileStub';
 
 /*
@@ -16,7 +18,7 @@ import { stubTileRequests } from './tileStub';
  * a 13h27 UTC pour Lyon (tests/fixtures/live/). L'horloge du navigateur est
  * figee au meme instant : les echeances, la cascade et la verification
  * sont ainsi celles d'un vrai releve, mais deterministes. Aucune requete
- * ne part vers Open-Meteo, Meteostat, Opendatasoft ou les serveurs de
+ * ne part vers Open-Meteo, Meteostat, le bucket de Meteo-France ou les serveurs de
  * tuiles.
  */
 
@@ -54,6 +56,12 @@ export interface StubOptions {
    * un instant de nuit simule un service dont la derniere image est de nuit.
    */
   readonly satelliteLatest?: string;
+  /**
+   * Bulletin de vigilance du Rhone (tests/fixtures/vigilance.ts) : par defaut tout vert, emis a 16 h
+   * (14 h UTC) le jour fige. `storms: 3` : orages en orange aujourd'hui ; `issued`, `middle` et `end`
+   * decalent le bulletin (un bulletin ancien).
+   */
+  readonly vigilance?: RhoneOptions;
   /**
    * Publie la derniere APK, dont les notes disent cette version (« Version : 0.1.N (code N) »).
    * Sans cette option la publication repond 404 : un test qui ne s'y interesse pas n'en voit rien
@@ -120,9 +128,19 @@ export async function stubApis(page: Page, options: StubOptions = {}): Promise<v
       body: fixture('meteostat-07480-2026.csv.gz'),
     }),
   );
-  await page.route('https://public.opendatasoft.com/**', (route) =>
-    route.fulfill(json(fixture('vigilance-rhone.json'))),
-  );
+  // Vigilance : la liste d'un jour du bucket officiel (un dossier de bulletin, quel que soit le jour
+  // demande : l'horloge est figee) puis le bulletin national, ici celui du seul Rhone.
+  await page.route(`${VIGILANCE_BUCKET}/**`, (route) => {
+    const url = new URL(route.request().url());
+    return url.searchParams.has('list-type')
+      ? route.fulfill({
+          status: 200,
+          contentType: 'application/xml',
+          headers: { 'access-control-allow-origin': '*' },
+          body: bucketListing(url.searchParams.get('prefix') ?? '', ['050004']),
+        })
+      : route.fulfill(json(Buffer.from(JSON.stringify(rhoneBulletin(options.vigilance)))));
+  });
   // Mer : les captures reelles de Marseille (Mediterranee, sans maree sensible) et de Dunkerque
   // (mer du Nord, maree de presque 5 m), dont l'axe du temps est decale sur le jour fige de l'horloge.
   // La latitude demandee choisit la capture : le reste de la reponse est celui du service.

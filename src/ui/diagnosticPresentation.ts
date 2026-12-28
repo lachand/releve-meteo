@@ -8,7 +8,7 @@ export const DIAGNOSTIC_LABELS: Readonly<Record<DiagnosticSource, string>> = {
   ensemble: 'Ensemble ECMWF (Open-Meteo)',
   verification: 'Vérification (Open-Meteo et Meteostat)',
   station: 'Relevés de station (Meteostat)',
-  vigilance: 'Vigilance (Météo-France, via Opendatasoft)',
+  vigilance: 'Vigilance (bulletins officiels de Météo-France)',
   airQuality: 'Qualité de l’air et pollens (CAMS)',
   nowcast: 'Pluie au quart d’heure (AROME)',
   grid: 'Cartes de prévision (Open-Meteo)',

@@ -5,6 +5,7 @@ import {
   VIGILANCE_LEVEL_MEANINGS,
   VIGILANCE_LEVEL_WORDS,
   VIGILANCE_PHENOMENON_LABELS,
+  bulletinDatePhrase,
   bulletinTimePhrase,
   vigilancePeriodPhrase,
 } from '../vigilancePresentation';
@@ -106,12 +107,18 @@ export function VigilanceLine({ state, summary, now }: VigilanceProps) {
     text = 'Vigilance Météo-France indisponible pour l’instant : consultez la carte officielle.';
   } else if (state.value.department === null || state.value.bulletin === null || summary === null) {
     text = 'Pas de vigilance départementale pour ce lieu, hors de France métropolitaine.';
+  } else if (summary.warnings.length === 0 && summary.stale) {
+    // Un bulletin ancien n'a plus de periode a venir : tout y serait « vert » par defaut. Dire
+    // verte une vigilance qu'on ne connait pas serait une affirmation sans source.
+    text = `Vigilance Météo-France : le dernier bulletin lu pour ${departmentLabel(state.value.department)} date du ${bulletinDatePhrase(state.value.bulletin.issuedUtcMs)}, trop ancien pour dire où en est la vigilance.`;
   } else if (summary.warnings.length === 0) {
     text = `Vigilance Météo-France : verte pour ${departmentLabel(state.value.department)}, aujourd’hui et demain (bulletin de ${bulletinTimePhrase(state.value.bulletin.issuedUtcMs, now)}).`;
   } else {
     text = `Vigilance Météo-France ${VIGILANCE_LEVEL_WORDS[summary.maxLevel]} pour ${departmentLabel(state.value.department)} : détail en tête du relevé.`;
   }
-  const level = state.status === 'ready' && summary !== null ? summary.maxLevel : null;
+  // Pas de pastille pour un bulletin trop ancien et sans vigilance en cours : elle affirmerait un niveau.
+  const known = summary !== null && !(summary.stale && summary.warnings.length === 0);
+  const level = state.status === 'ready' && known ? summary.maxLevel : null;
   return (
     <p className={styles.line}>
       {level === null ? null : <Swatch level={level} />}

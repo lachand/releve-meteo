@@ -63,7 +63,7 @@ async function warningsOf(
   }
   let pending = bulletins.get(department.code);
   if (pending === undefined) {
-    pending = fetchVigilance(department.code).then((result) => {
+    pending = fetchVigilance(department.code, now.getTime()).then((result) => {
       if (!result.ok) {
         return [];
       }

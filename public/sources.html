@@ -342,14 +342,22 @@
             Vigilance météorologique départementale de
             <a href="https://vigilance.meteofrance.fr/fr">Météo-France</a>, sous
             <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a>,
-            lue sans clé sur le jeu public
-            <a
-              href="https://public.opendatasoft.com/explore/dataset/weatherref-france-vigilance-meteo-departement/"
-              >weatherref-france-vigilance-meteo-departement</a
-            >
-            d’Opendatasoft, qui la republie. C’est une expertise de prévisionnistes : Relevé
-            l’affiche telle quelle, distincte des « phénomènes à surveiller », qu’il calcule à
-            partir des modèles avec leurs critères chiffrés.
+            lue sans clé dans le dossier public (<code>meteofrance.s3.sbg.io.cloud.ovh.net</code>)
+            où Météo-France dépose ses bulletins : un dossier par bulletin, publié deux fois par
+            jour et à chaque changement de situation. Relevé lit le plus récent de ces dossiers qui
+            porte la carte (certains ne portent que les textes), d’aujourd’hui ou, juste après
+            minuit (UTC), d’hier, jamais plus ancien. Le fichier du bulletin couvre toute la France
+            (environ 200 ko) et il est le même pour tout le monde : Relevé ne demande ni département
+            ni position (le département se lit sur l’appareil) et ne le lit qu’une fois pour
+            plusieurs départements. Chaque phénomène y porte ses tranches d’heures, chacune avec son
+            niveau : l’heure où une vigilance commence est donc celle du bulletin. Un bulletin de
+            plus de 30 heures est dit trop ancien, avec sa date : Relevé ne dit jamais « verte »
+            d’une vigilance qu’il ne connaît plus. Ce dossier remplace un jeu d’Opendatasoft, qui
+            republiait la vigilance mais ne se mettait plus à jour depuis le 17 décembre 2026. Les
+            crues, que ce fichier ne détaille pas, ne sont pas affichées : la carte officielle les
+            montre. C’est une expertise de prévisionnistes : Relevé l’affiche telle quelle,
+            distincte des « phénomènes à surveiller », qu’il calcule à partir des modèles avec leurs
+            critères chiffrés.
           </dd>
           <dt>Infoclimat</dt>
           <dd>

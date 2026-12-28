@@ -147,4 +147,53 @@ describe('VigilanceLine', () => {
     expect(screen.getByText(text)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Carte officielle' })).toBeInTheDocument();
   });
+
+  // Un bulletin plus vieux que BULLETIN_STALE_HOURS n'a plus de periode a venir : tout y est « vert »
+  // par defaut. La ligne ne doit pas le dire vert pour autant.
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const OLD_GREEN: VigilanceBulletin = {
+    ...GREEN,
+    issuedUtcMs: GREEN.issuedUtcMs - 11 * DAY_MS,
+    periods: GREEN.periods.map((period) => ({
+      ...period,
+      beginUtcMs: period.beginUtcMs - 11 * DAY_MS,
+      endUtcMs: period.endUtcMs - 11 * DAY_MS,
+    })),
+  };
+
+  it('ne dit pas verte la vigilance d un bulletin trop ancien : elle dit sa date', () => {
+    const summary = summarizeVigilance(OLD_GREEN, NOW);
+    expect(summary.stale).toBe(true);
+    const { container } = render(
+      <VigilanceLine state={ready(OLD_GREEN)} summary={summary} now={NOW} />,
+    );
+    expect(container).toHaveTextContent(
+      'Vigilance Météo-France : le dernier bulletin lu pour Rhône (69) date du 17 septembre à 16h, trop ancien pour dire où en est la vigilance.',
+    );
+    expect(container).not.toHaveTextContent(/verte/);
+    // Aucune pastille verte non plus : elle affirmerait le niveau sans le mot.
+    expect(container.querySelector('[data-level]')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Carte officielle' })).toBeInTheDocument();
+  });
+
+  it('garde la ligne d une vigilance encore en cours meme quand son bulletin est ancien', () => {
+    const old: VigilanceBulletin = { ...ORANGE_STORMS, issuedUtcMs: NOW.getTime() - 31 * 3600_000 };
+    const summary = summarizeVigilance(old, NOW);
+    expect(summary.stale).toBe(true);
+    expect(summary.warnings.length).toBeGreaterThan(0);
+    const { container } = render(<VigilanceLine state={ready(old)} summary={summary} now={NOW} />);
+    expect(container).toHaveTextContent(/orange pour Rhône \(69\) : détail en tête du relevé/);
+    expect(container.querySelector('[data-level="3"]')).not.toBeNull();
+  });
+
+  it('dit encore verte la vigilance d un bulletin frais', () => {
+    const fresh = { ...GREEN, issuedUtcMs: NOW.getTime() - 29 * 3600_000 };
+    const summary = summarizeVigilance(fresh, NOW);
+    expect(summary.stale).toBe(false);
+    const { container } = render(
+      <VigilanceLine state={ready(fresh)} summary={summary} now={NOW} />,
+    );
+    expect(container).toHaveTextContent(/verte pour Rhône \(69\)/);
+    expect(container.querySelector('[data-level="1"]')).not.toBeNull();
+  });
 });

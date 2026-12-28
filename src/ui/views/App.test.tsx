@@ -37,10 +37,11 @@ import gridRaw from '../../../tests/fixtures/live/grid-lyon-arome.json?raw';
 import meteostatDataUrl from '../../../tests/fixtures/live/meteostat-07480-2026.csv.gz?inline';
 import nowcastRaw from '../../../tests/fixtures/live/nowcast-lyon.json?raw';
 import previousRunsRaw from '../../../tests/fixtures/live/previous-runs-bron.json?raw';
-import vigilanceRaw from '../../../tests/fixtures/live/vigilance-rhone.json?raw';
 import relayFrance from '../../../tests/fixtures/live/relay-france.json';
 import releaseRaw from '../../../tests/fixtures/live/github-release-apk-latest.json?raw';
 import { shiftedRelay } from '../../../tests/fixtures/relay';
+import { rhoneBulletin } from '../../../tests/fixtures/vigilance';
+import { vigilanceHandlers } from '../../../tests/vigilanceMsw';
 import { stationPointPayload } from '../../../tests/fixtures/stationPoint';
 import { readPostponedApk } from '../../data/cache/apkUpdatePostponed';
 import { APK_DOWNLOAD_URL, APK_RELEASE_URL } from '../../data/clients/apkRelease';
@@ -65,9 +66,6 @@ function meteostatBytes(): ArrayBuffer {
   const base64 = meteostatDataUrl.slice(meteostatDataUrl.indexOf(',') + 1);
   return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)).buffer;
 }
-
-const VIGILANCE_URL =
-  'https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/weatherref-france-vigilance-meteo-departement/records';
 
 function liveHandlers(
   options: { failForecast?: boolean; failVerification?: boolean; relay?: object } = {},
@@ -114,7 +112,7 @@ function liveHandlers(
         headers: { 'Content-Type': 'application/gzip' },
       }),
     ),
-    http.get(VIGILANCE_URL, () => HttpResponse.json(live(vigilanceRaw))),
+    ...vigilanceHandlers(rhoneBulletin()),
     // Par defaut le relais des observations n'est pas publie (l'etat des lieux avant la premiere
     // publication) ; les tests de l'aerodrome lui donnent un fichier.
     http.get(OBSERVATIONS_URL, () =>
@@ -646,17 +644,8 @@ describe('App', { timeout: 30000 }, () => {
   });
 
   it('place une vigilance orange en tete du releve', async () => {
-    const orange = live(vigilanceRaw) as { results: Record<string, unknown>[] };
-    orange.results = orange.results.map((record) =>
-      record.phenomenon_id === 3 && record.begin_time === '2026-09-28T14:00:00+00:00'
-        ? { ...record, color_id: 3 }
-        : record,
-    );
     // Le premier gestionnaire qui correspond l'emporte.
-    server.use(
-      http.get(VIGILANCE_URL, () => HttpResponse.json(orange)),
-      ...liveHandlers(),
-    );
+    server.use(...vigilanceHandlers(rhoneBulletin({ storms: 3 })), ...liveHandlers());
     await openLyon();
     const banner = await screen.findByRole(
       'region',

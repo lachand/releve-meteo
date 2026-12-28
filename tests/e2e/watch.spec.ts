@@ -4,6 +4,7 @@ import { expect } from '@playwright/test';
 import type { BrowserContext, Page, Worker } from '@playwright/test';
 import { test } from './fixtures';
 import { LYON_URL, stubApis } from './apiStub';
+import { VIGILANCE_BUCKET, bucketListing, rhoneBulletin } from '../fixtures/vigilance';
 import { DAY_MS, daysSinceFixture } from './fixtureDays';
 
 /*
@@ -40,15 +41,14 @@ async function stubWorkerApis(context: BrowserContext, days: number): Promise<vo
   };
   forecast.hourly.time = forecast.hourly.time.map((t) => shiftIso(t, days));
   forecast.daily.time = forecast.daily.time.map((t) => shiftIso(t, days));
-  const vigilance = live('vigilance-rhone.json') as { results: Record<string, unknown>[] };
-  vigilance.results = vigilance.results.map((record) => ({
-    ...record,
-    // Orages en orange, aujourd'hui et demain.
-    color_id: record.phenomenon_id === 3 ? 3 : record.color_id,
-    begin_time: shiftIso(String(record.begin_time), days),
-    end_time: shiftIso(String(record.end_time), days),
-    product_datetime: shiftIso(String(record.product_datetime), days),
-  }));
+  // Orages en orange, aujourd'hui et demain, comme le bulletin du 28 septembre mais decale d'autant de jours.
+  const vigilance = rhoneBulletin({
+    issued: shiftIso('2026-09-28T14:00:00Z', days),
+    middle: shiftIso('2026-09-28T22:00:00Z', days),
+    end: shiftIso('2026-09-29T22:00:00Z', days),
+    storms: 3,
+    stormsTomorrow: 3,
+  });
   const json = (body: unknown) => ({
     status: 200,
     contentType: 'application/json',
@@ -57,9 +57,17 @@ async function stubWorkerApis(context: BrowserContext, days: number): Promise<vo
   });
   // context.route : seul a voir les requetes du service worker.
   await context.route('https://api.open-meteo.com/**', (route) => route.fulfill(json(forecast)));
-  await context.route('https://public.opendatasoft.com/**', (route) =>
-    route.fulfill(json(vigilance)),
-  );
+  await context.route(`${VIGILANCE_BUCKET}/**`, (route) => {
+    const url = new URL(route.request().url());
+    return url.searchParams.has('list-type')
+      ? route.fulfill({
+          status: 200,
+          contentType: 'application/xml',
+          headers: { 'access-control-allow-origin': '*' },
+          body: bucketListing(url.searchParams.get('prefix') ?? '', ['050004']),
+        })
+      : route.fulfill(json(vigilance));
+  });
 }
 
 /** Etat de veille ecrit comme la page le recopierait. */
@@ -339,12 +347,13 @@ test('la veille enregistre des instantanes de prevision meme sans permission de 
       }),
     }),
   );
-  await context.route('https://public.opendatasoft.com/**', (route) =>
+  // Le bucket repond, mais aucun bulletin n'y est paru ces deux jours : rien a notifier.
+  await context.route(`${VIGILANCE_BUCKET}/**`, (route) =>
     route.fulfill({
       status: 200,
-      contentType: 'application/json',
+      contentType: 'application/xml',
       headers: { 'access-control-allow-origin': '*' },
-      body: JSON.stringify({ results: [] }),
+      body: bucketListing(new URL(route.request().url()).searchParams.get('prefix') ?? '', []),
     }),
   );
   await page.goto(LYON_URL);

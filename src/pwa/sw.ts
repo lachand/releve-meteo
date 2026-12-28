@@ -53,8 +53,10 @@ const API_HOSTS = new Set([
   'archive-api.open-meteo.com',
   'air-quality-api.open-meteo.com',
   'data.meteostat.net',
-  // Vigilance Meteo-France republiee par Opendatasoft.
-  'public.opendatasoft.com',
+  // Vigilance Meteo-France : le bucket public ou elle depose ses bulletins officiels. La liste d'un
+  // jour se relit a chaque lecture (c'est elle qui dit qu'un bulletin est paru) : jamais de copie du
+  // service worker, qui servirait un dossier perime ; la couche donnees garde le bulletin quinze minutes.
+  'meteofrance.s3.sbg.io.cloud.ovh.net',
   // Relais des observations d'aerodromes (fichier statique de la branche de donnees du depot) : le
   // fichier change toutes les demi-heures, la couche donnees le garde cinq minutes. Jamais le cache
   // du service worker, qui le servirait perime.

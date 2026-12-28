@@ -26,7 +26,7 @@ const ALLOWED_EXTERNAL_HOSTNAMES: ReadonlySet<string> = new Set([
   'air-quality-api.open-meteo.com',
   'marine-api.open-meteo.com',
   'data.meteostat.net',
-  'public.opendatasoft.com',
+  'meteofrance.s3.sbg.io.cloud.ovh.net',
   'raw.githubusercontent.com',
   'api.github.com',
   'tile.openstreetmap.org',

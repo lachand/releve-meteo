@@ -2,7 +2,8 @@ import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { server } from '../../tests/msw';
 import forecastLyon from '../../tests/fixtures/live/forecast-lyon.json';
-import vigilanceRhone from '../../tests/fixtures/live/vigilance-rhone.json';
+import { VIGILANCE_BUCKET, rhoneBulletin } from '../../tests/fixtures/vigilance';
+import { vigilanceHandlers } from '../../tests/vigilanceMsw';
 import type { WatchEntry, WatchState } from '../domain/watch';
 import { DEFAULT_NOTIFY } from '../domain/weatherNotices';
 import type { NotifyPrefs } from '../domain/weatherNotices';
@@ -14,8 +15,6 @@ const NOW = new Date('2026-09-28T13:27:00Z');
 const MORNING = new Date('2026-09-28T07:12:00Z');
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 const AIR_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
-const VIGILANCE_URL =
-  'https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/weatherref-france-vigilance-meteo-departement/records';
 
 const LYON: WatchEntry = {
   place: {
@@ -59,18 +58,6 @@ function state(
   };
 }
 
-/** Bulletin du Rhone ou les orages du jour passent a `level`. */
-function rhoneWithStorms(level: number) {
-  return {
-    ...vigilanceRhone,
-    results: vigilanceRhone.results.map((record) =>
-      record.phenomenon_id === 3 && record.echeance === 'J'
-        ? { ...record, color_id: level }
-        : record,
-    ),
-  };
-}
-
 describe('collectWatchNotifications', () => {
   it('notifie l alerte franchie avec le modele de la cascade, et la vigilance orange', async () => {
     const forecastParams: URLSearchParams[] = [];
@@ -79,7 +66,7 @@ describe('collectWatchNotifications', () => {
         forecastParams.push(new URL(request.url).searchParams);
         return HttpResponse.json(forecastLyon);
       }),
-      http.get(VIGILANCE_URL, () => HttpResponse.json(rhoneWithStorms(3))),
+      ...vigilanceHandlers(rhoneBulletin({ storms: 3 })),
     );
     const notifications = await collectWatchNotifications(state([LYON]), NOW);
     expect(notifications).toEqual([
@@ -217,7 +204,7 @@ describe('collectWatchNotifications', () => {
   it('ne renotifie pas ce qui est deja connu, ni une vigilance jaune', async () => {
     server.use(
       http.get(FORECAST_URL, () => HttpResponse.json(forecastLyon)),
-      http.get(VIGILANCE_URL, () => HttpResponse.json(rhoneWithStorms(2))),
+      ...vigilanceHandlers(rhoneBulletin({ storms: 2 })),
     );
     const first = await collectWatchNotifications(state([LYON]), NOW);
     expect(first.map((n) => n.key)).toEqual([expect.stringMatching(/^alerte\|chaud\|/)]);
@@ -226,13 +213,10 @@ describe('collectWatchNotifications', () => {
   });
 
   it('lit un bulletin par departement, et saute un lieu dont la prevision echoue', async () => {
-    let vigilanceCalls = 0;
+    const counts = { listings: 0, documents: 0 };
     server.use(
       http.get(FORECAST_URL, () => new HttpResponse(null, { status: 400 })),
-      http.get(VIGILANCE_URL, () => {
-        vigilanceCalls += 1;
-        return HttpResponse.json(rhoneWithStorms(3));
-      }),
+      ...vigilanceHandlers(rhoneBulletin({ storms: 3 }), { counts }),
     );
     const villeurbanne: WatchEntry = {
       ...LYON,
@@ -240,7 +224,8 @@ describe('collectWatchNotifications', () => {
     };
     const notifications = await collectWatchNotifications(state([LYON, villeurbanne]), NOW);
     expect(notifications.map((n) => n.title)).toEqual(['Vigilance orange orages · Rhône (69)']);
-    expect(vigilanceCalls).toBe(1);
+    // Un bulletin par departement : une liste et un fichier pour deux lieux du meme departement.
+    expect(counts).toEqual({ listings: 1, documents: 1 });
   });
 
   describe('pause et plage d heures d une regle', () => {
@@ -277,7 +262,7 @@ describe('collectWatchNotifications', () => {
   it('se tait sans departement, sans regle active ou quand tout echoue', async () => {
     server.use(
       http.get(FORECAST_URL, () => HttpResponse.json({ nonsense: true })),
-      http.get(VIGILANCE_URL, () => new HttpResponse(null, { status: 500 })),
+      http.get(`${VIGILANCE_BUCKET}/`, () => new HttpResponse(null, { status: 500 })),
     );
     const noDepartment: WatchEntry = { ...LYON, department: null };
     const disabled: WatchEntry = {

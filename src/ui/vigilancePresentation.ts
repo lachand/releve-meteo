@@ -1,6 +1,6 @@
 import { localIsoFromUtc } from '../domain/time';
 import type { VigilanceLevel, VigilancePhenomenon, VigilanceWarning } from '../domain/vigilance';
-import { formatHour, formatWeekday } from './format';
+import { formatDayMonth, formatHour, formatWeekday } from './format';
 
 /*
  * Mots de la vigilance Meteo-France : les niveaux et phenomenes portent
@@ -106,4 +106,13 @@ export function bulletinTimePhrase(issuedUtcMs: number, now: Date): string {
   return nextDate(issued.date) === today
     ? `hier ${issued.hour}`
     : `${formatWeekday(issued.date)} ${issued.hour}`;
+}
+
+/**
+ * « 17 septembre à 16h » : la date d'un bulletin trop ancien pour se dire « hier » ou « vendredi »
+ * (un jour de la semaine ne dit pas de quelle semaine), en heure de Paris.
+ */
+export function bulletinDatePhrase(issuedUtcMs: number): string {
+  const iso = localIsoFromUtc(issuedUtcMs);
+  return `${formatDayMonth(iso.slice(0, 10))} à ${formatHour(iso)}`;
 }

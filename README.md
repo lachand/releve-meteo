@@ -87,8 +87,10 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   restent la référence). Une grandeur que le service ne donne pas est dite, jamais
   remplacée par un zéro.
 - **Vigilance Météo-France officielle** du département, sans clé : bandeau
-  en tête du relevé dès le jaune, avec période, heure du bulletin et lien
-  vers la carte officielle ; distincte des phénomènes calculés par Relevé.
+  en tête du relevé dès le jaune, avec période (l'heure où elle commence, telle
+  que le bulletin la donne), heure du bulletin et lien vers la carte officielle ;
+  distincte des phénomènes calculés par Relevé. Un bulletin trop ancien est dit
+  tel, avec sa date : l'application ne l'affiche jamais comme une vigilance verte.
 - **Hier, prévu contre réel, et échéances courtes.** Pour hier, ce que
   chaque modèle prévoyait la veille face aux mesures de la station ; de 1 à
   12 h, des notes établies sur les prévisions que l'application enregistre
@@ -232,9 +234,10 @@ Toutes gratuites et sans clé :
   l'imageur d'éclairs du satellite MTG, et images des nuages (infrarouge et
   type de nuage) de son imageur FCI ;
 - [Vigilance Météo-France](https://vigilance.meteofrance.fr/fr) (Licence
-  Ouverte) : vigilance départementale, lue sans clé sur le jeu public
-  d'[Opendatasoft](https://public.opendatasoft.com/explore/dataset/weatherref-france-vigilance-meteo-departement/)
-  qui la republie ;
+  Ouverte) : vigilance départementale, lue sans clé dans le dossier public où
+  Météo-France dépose ses bulletins (le plus récent, jamais plus vieux que la
+  veille ; un bulletin de plus de 30 heures est dit trop ancien, jamais lu
+  comme « verte ») ;
 - IGN Admin Express (Licence Ouverte) : contours simplifiés des
   départements, pour situer un lieu hors ligne ;
 - [OpenStreetMap](https://www.openstreetmap.org/) (ODbL) : fond de carte.
