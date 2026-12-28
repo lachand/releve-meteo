@@ -39,8 +39,11 @@ import nowcastRaw from '../../../tests/fixtures/live/nowcast-lyon.json?raw';
 import previousRunsRaw from '../../../tests/fixtures/live/previous-runs-bron.json?raw';
 import vigilanceRaw from '../../../tests/fixtures/live/vigilance-rhone.json?raw';
 import relayFrance from '../../../tests/fixtures/live/relay-france.json';
+import releaseRaw from '../../../tests/fixtures/live/github-release-apk-latest.json?raw';
 import { shiftedRelay } from '../../../tests/fixtures/relay';
 import { stationPointPayload } from '../../../tests/fixtures/stationPoint';
+import { readPostponedApk } from '../../data/cache/apkUpdatePostponed';
+import { APK_DOWNLOAD_URL, APK_RELEASE_URL } from '../../data/clients/apkRelease';
 import { OBSERVATIONS_URL } from '../../data/clients/observations';
 import { App } from './App';
 
@@ -1254,4 +1257,150 @@ describe('App', { timeout: 30000 }, () => {
     );
     expect(screen.queryByText(/Mesuré à l’aérodrome de/)).not.toBeInTheDocument();
   }, 20000);
+});
+
+describe('App : mises à jour de l’application Android', { timeout: 30000 }, () => {
+  /** La publication reelle du 28 decembre, dont les notes disent la version voulue. */
+  function releaseSaying(code: number | null): Record<string, unknown> {
+    const notes =
+      code === null
+        ? 'APK de debug de Relevé. Commit : 920bf07. Remplacé par chaque nouvel envoi.'
+        : `APK de debug de Relevé. Commit : 920bf07. Version : 0.1.${code} (code ${code}). Remplacé par chaque nouvel envoi.`;
+    return { ...live(releaseRaw), body: notes };
+  }
+
+  function installApp(code: number): void {
+    Object.defineProperty(window, 'ReleveAndroid', {
+      configurable: true,
+      value: {
+        appVersion: () => JSON.stringify({ versionCode: code, versionName: `0.1.${code}` }),
+      },
+    });
+  }
+
+  afterEach(() => {
+    delete (window as unknown as Record<string, unknown>).ReleveAndroid;
+  });
+
+  it('propose la version plus récente dans l’application, et « Plus tard » la masque', async () => {
+    installApp(12);
+    server.use(...liveHandlers());
+    server.use(http.get(APK_RELEASE_URL, () => HttpResponse.json(releaseSaying(14))));
+    const user = await openLyon();
+    const heading = await screen.findByRole('heading', { level: 1, name: 'Lyon' });
+
+    const banner = await screen.findByText(
+      'Une nouvelle version de l’application est disponible : 0.1.14 (vous avez la 0.1.12).',
+    );
+    expect(screen.getByRole('link', { name: 'Télécharger' })).toHaveAttribute(
+      'href',
+      APK_DOWNLOAD_URL,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Plus tard' }));
+    expect(banner).not.toBeInTheDocument();
+    expect(readPostponedApk()).toBe(14);
+    // Le bandeau disparait avec le bouton qui avait le focus : il revient au titre du lieu.
+    expect(heading).toHaveFocus();
+  });
+
+  it('n’affiche pas le bandeau par-dessus les réglages, qui disent la même chose', async () => {
+    installApp(12);
+    server.use(...liveHandlers());
+    server.use(http.get(APK_RELEASE_URL, () => HttpResponse.json(releaseSaying(14))));
+    const user = await openLyon();
+    await screen.findByText(/Une nouvelle version de l’application est disponible/);
+
+    await user.click(screen.getByRole('button', { name: 'Réglages' }));
+    const panel = await screen.findByRole('region', { name: 'Application Android' });
+    expect(screen.queryByText(/Une nouvelle version de l’application est disponible/)).toBeNull();
+    expect(within(panel).getByText(/Version plus récente publiée : 0\.1\.14/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Fermer' }));
+    expect(
+      await screen.findByText(/Une nouvelle version de l’application est disponible/),
+    ).toBeInTheDocument();
+  });
+
+  it('ne remontre pas au lancement suivant la version déjà repoussée', async () => {
+    installApp(12);
+    server.use(...liveHandlers());
+    server.use(http.get(APK_RELEASE_URL, () => HttpResponse.json(releaseSaying(14))));
+    const user = await openLyon();
+    await user.click(await screen.findByRole('button', { name: 'Plus tard' }));
+
+    cleanup();
+    window.history.replaceState(null, '', '/');
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: 'Lyon' });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    expect(screen.queryByText(/Une nouvelle version de l’application/)).not.toBeInTheDocument();
+  });
+
+  it('ne propose rien quand la version installée est la dernière', async () => {
+    installApp(14);
+    server.use(...liveHandlers());
+    server.use(http.get(APK_RELEASE_URL, () => HttpResponse.json(releaseSaying(14))));
+    await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await waitFor(() => expect(readDiagnostics().apkRelease.lastSuccess).not.toBeNull());
+    expect(screen.queryByText(/Une nouvelle version de l’application/)).not.toBeInTheDocument();
+  });
+
+  it('ne demande rien à GitHub dans un navigateur', async () => {
+    let calls = 0;
+    server.use(...liveHandlers());
+    server.use(
+      http.get(APK_RELEASE_URL, () => {
+        calls += 1;
+        return HttpResponse.json(releaseSaying(14));
+      }),
+    );
+    await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    expect(calls).toBe(0);
+    expect(screen.queryByText(/Une nouvelle version de l’application/)).not.toBeInTheDocument();
+  });
+
+  it('dit dans les réglages ce que la publication dit, et vérifie à la demande', async () => {
+    installApp(12);
+    let calls = 0;
+    server.use(...liveHandlers());
+    server.use(
+      http.get(APK_RELEASE_URL, () => {
+        calls += 1;
+        // Les notes ne disent pas encore la version, puis la disent : la verification relit.
+        return HttpResponse.json(releaseSaying(calls === 1 ? null : 13));
+      }),
+    );
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await user.click(screen.getByRole('button', { name: 'Réglages' }));
+
+    const panel = await screen.findByRole('region', { name: 'Application Android' });
+    expect(
+      await within(panel).findByText('La publication ne dit pas sa version : rien n’est proposé.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Une nouvelle version de l’application/)).not.toBeInTheDocument();
+
+    await user.click(within(panel).getByRole('button', { name: 'Vérifier maintenant' }));
+    expect(
+      await within(panel).findByText(/Version plus récente publiée : 0\.1\.13/),
+    ).toBeInTheDocument();
+    expect(calls).toBe(2);
+  });
+
+  it('ne montre pas le feuillet dans les réglages d’un navigateur', async () => {
+    server.use(...liveHandlers());
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await user.click(screen.getByRole('button', { name: 'Réglages' }));
+    await screen.findByRole('heading', { name: 'Réglages' });
+    expect(screen.queryByRole('region', { name: 'Application Android' })).not.toBeInTheDocument();
+  });
 });

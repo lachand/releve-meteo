@@ -43,6 +43,7 @@ src/
 │   ├── satellite.ts       # satellite observe : produits, zone, images a montrer
 │   ├── marine.ts          # mer : vagues, houle, clapot, eau, niveau de la mer et marees
 │   ├── rainCalibration.ts # probabilites de pluie annoncees, puis jour pluvieux ou sec : table de fiabilite
+│   ├── apkUpdate.ts       # mises a jour de l'application Android : notes de la publication, version installee, offre
 │   ├── derived.ts
 │   └── time.ts
 ├── data/
@@ -61,6 +62,7 @@ src/
 │   │   ├── satellite.ts       # satellite observe : infrarouge, type de nuage
 │   │   ├── marine.ts          # mer et houle (Open-Meteo Marine)
 │   │   ├── rainReanalysis.ts  # pluie horaire ERA5 (archive Open-Meteo) pour trancher les jours de la veille
+│   │   ├── apkRelease.ts      # publication de la derniere APK (API publique de GitHub), pour les mises a jour de l'application Android
 │   │   └── http.ts
 │   ├── mappers/
 │   │   ├── openMeteoMapper.ts
@@ -72,6 +74,7 @@ src/
 │   │   ├── datasetStore.ts    # cache generique a expiration (v2)
 │   │   ├── rainCalibrationStore.ts # probabilites de pluie annoncees, par lieu (genre 'rainCalibration')
 │   │   ├── modelChoice.ts     # choix manuel du modele, par lieu
+│   │   ├── apkUpdatePostponed.ts # « Plus tard » : la derniere version repoussee (localStorage)
 │   │   └── preferences.ts
 │   ├── queue.ts
 │   └── repository.ts
@@ -647,6 +650,28 @@ export function rainReliability(records): RainReliability | null;   // 6 tranche
 - **Tous ces seuils sont des choix de prudence**, chiffrés ici et nulle part ailleurs, qu'aucune donnée n'a encore éprouvés (BACKLOG, « Écarts constatés »).
 - Tests : `rainCalibration.test.ts` (54, **100 % de couverture**), dont dix heures à 0,1 mm, les jours de changement d'heure, un jour à une seule heure connue, des enregistrements abîmés, la fusion dans les deux sens et chaque tranche.
 
+### 3.19 `apkUpdate.ts`
+
+Faut-il proposer une mise à jour de l'application Android ? (J11.) Pur : aucune lecture du réseau ni de l'appareil, tout est paramètre.
+
+```ts
+export interface ApkVersion { code: number; name: string }          // le numéro qu'Android compare, et le nom affiché
+export interface PublishedApk { version: ApkVersion; commit: string | null }
+export type UpdateState = 'unknown' | 'current' | 'available';
+export interface UpdateOffer { state: UpdateState; newer: PublishedApk | null; showBanner: boolean }
+export function parseApkNotes(notes: unknown): PublishedApk | null;       // « Version : 0.1.14 (code 14) » et « Commit : 920bf07 »
+export function parseAssetDigest(digest: unknown): string | null;         // « sha256:<64 hexadécimaux> », en minuscules
+export function parseInstalledVersion(text: unknown): ApkVersion | null;  // {"versionCode":14,"versionName":"0.1.14"}
+export function updateOffer(input: { installed: ApkVersion; published: PublishedApk | null; postponedCode: number | null }): UpdateOffer;
+```
+
+- **Des notes qui ne disent pas leur version ne proposent rien, et ne disent pas « à jour » non plus** : `updateOffer` rend `unknown` (jamais `current`), et l'interface écrit « La publication ne dit pas sa version : rien n'est proposé. » C'est le cas d'une publication d'avant J11, qui n'écrivait pas la version.
+- **Strictement plus grand** : une version publiée de même numéro, ou plus ancienne, est `current` : on ne propose jamais de revenir en arrière. Un numéro valide va de 1 à 2 100 000 000 (le plus grand `versionCode` qu'Android accepte) ; un nombre négatif, décimal, nul, trop grand ou une chaîne est refusé, côté notes comme côté appareil.
+- **« Plus tard »** ne masque le bandeau que pour la version repoussée (`postponedCode`) : une version plus récente le fait revenir.
+- **Le commit n'est qu'un détail** : absent ou mal formé il reste `null` sans rien casser (7 à 40 hexadécimaux, minuscules).
+- **L'empreinte** n'est jamais lue dans les notes (n'importe quel texte y serait accepté) : `parseAssetDigest` ne lit que le champ `digest` que GitHub calcule sur la pièce envoyée.
+- Tests : `apkUpdate.test.ts` (**100 % de couverture**).
+
 ## 4. Couche données
 
 ### 4.1 Correspondance des identifiants de modèle
@@ -1033,6 +1058,41 @@ export function settleRainWithReanalysis(place): Promise<HttpResult<DatasetResul
 - **Sauvegarde** (`data/cache/backup.ts`) : champ `rain`, un historique par lieu, relu avec `mergeRainRecords` ; un fichier plus ancien n'a pas ce champ (version du fichier inchangée). Restaurer fusionne avec l'appareil : une probabilité dite la veille ne se refait pas, elle ne se perd donc jamais.
 - **Hors du journal** (`JournalEntry`), délibérément : le journal est écrit à la lecture de la station avec un bilan d'hier, alors qu'ici l'annonce doit être gardée **la veille**, quand aucun relevé n'existe encore, et l'issue peut venir six jours plus tard de la réanalyse. Pas de ligne dans le journal des sources non plus : la réanalyse ne se lit qu'en cas de besoin.
 - **Capture** : `tests/fixtures/live/archive-rain-lyon.json` (28 décembre 2026, ERA5, 336 heures demandées dont 193 connues).
+
+### 4.13 Mises à jour de l'application Android (J11)
+
+L'APK n'est dans aucun magasin : elle est publiée en pré-publication `apk-latest` du dépôt (`scripts/publish-apk.sh`), et la page web qu'elle embarque ne change qu'avec une nouvelle APK. L'application propose donc elle-même la mise à jour. **Seule l'application Android le fait** (le pont natif `ReleveAndroid.appVersion` est absent d'un navigateur : aucune requête ne part).
+
+```
+page (useApkUpdate)  --appVersion()-->  Android (AppVersion.kt)   {"versionCode":14,"versionName":"0.1.14"}
+page                 --GET-->           api.github.com/repos/<depot>/releases/tags/apk-latest   (anonyme, sans paramètre)
+page                 compare les numéros sur l'appareil ; « Télécharger » = lien fixe, ouvert dans le navigateur du téléphone
+```
+
+```ts
+// data/clients/apkRelease.ts
+export const APK_RELEASE_URL: string;      // l'API de GitHub, sans paramètre
+export const APK_DOWNLOAD_URL: string;     // le lien direct de l'APK, FIXE : jamais lu dans la réponse
+export interface ApkRelease { published: PublishedApk | null; sha256: string | null; sizeBytes: number | null; uploadedAtUtcMs: number | null }
+export function mapApkRelease(raw: unknown): HttpResult<ApkRelease>;
+export function fetchApkRelease(): Promise<HttpResult<ApkRelease>>;
+// repository.ts
+export function getApkRelease(options?: { force?: boolean }): Promise<HttpResult<DatasetResult<ApkRelease>>>;   // genre 'apkRelease' v1, TTL 6 h
+// data/cache/apkUpdatePostponed.ts : clé « meteo-fr:apk-update-postponed », hors préférences et hors sauvegarde
+// pwa/androidApp.ts : androidInstalledVersion(): ApkVersion | null
+```
+
+- **Vie privée** : une seule requête GET, sans paramètre ni en-tête d'identification, vers un hôte public ; ni lieu, ni identifiant, ni version installée n'en partent (la comparaison se fait sur l'appareil). Un test du client le garde (aucun paramètre, aucun en-tête d'autorisation ni de cookie). `api.github.com` figure dans `API_HOSTS` du service worker (rien n'est gardé par lui) et dans la liste d'hôtes de la page « Sources ».
+- **Limite de GitHub** : sans compte, 60 requêtes par heure et par adresse. Le jeu est gardé **6 heures** (`CACHE_TTL_MS.apkRelease`) ; « Vérifier maintenant » relit en forçant (`force`), et en cas d'échec (limite atteinte, réseau) la dernière copie est servie avec `stale: true`, dite dans les réglages. Un échec sans copie est dit, sans rien proposer.
+- **L'empreinte SHA-256 est celle de GitHub** : le champ `digest` de la pièce (vérifié le 28 décembre : égal au SHA-256 du fichier réellement téléchargé), jamais une valeur écrite dans les notes. Les notes ne portent que la version et le commit.
+- **Les notes sont un contrat entre deux fichiers** : `scripts/apk-notes.sh` les écrit (« Version : 0.1.<n> (code <n>) », avec le numéro d'exécution de la CI, le même que `versionCode` et `versionName` dans `android/app/build.gradle.kts`) et `parseApkNotes` les lit. `tests/apkNotes.test.ts` fait passer les notes du vrai script dans le vrai lecteur. Avant de publier, le script relit la version écrite **dans l'APK** (`aapt2 dump badging`) et **refuse de publier** si elle diffère de celle que les notes diraient : sinon l'application proposerait sans fin une mise à jour déjà installée. Sans `aapt2`, il avertit sans bloquer.
+- **Pas d'installation directe** : le lien s'ouvre dans le navigateur du téléphone (`shouldOverrideUrlLoading` ouvre tout lien hors de l'application dans le navigateur) et Android demande lui-même de confirmer l'installation ; l'application n'installe jamais rien seule. L'installation directe (téléchargement dans l'application puis `PackageInstaller`) n'est pas faite.
+- **Le même appareil, la même clé** : l'APK est signée par la clé de debug du dépôt (`android/app/debug.keystore`), ce qui permet d'installer une version plus récente par-dessus. Cette clé est publique : elle ne prouve pas la provenance (voir « Sources »).
+- **Absent d'une variante Play Store** (J10) : une application distribuée par la boutique se met à jour par la boutique (le règlement de Google Play est à relire au moment de J10), l'appel est donc à retirer de cette variante.
+- **Poser le bandeau** : au-dessus de la barre d'onglets, hors du flux (aucun décalage), masqué quand les réglages sont ouverts (ils disent la même chose). **Réglages > Application Android** : version installée, ce que dit la publication, dernière lecture, lien « Télécharger l'APK » quand une version est plus récente, « Vérifier maintenant », empreinte dans un élément replié.
+- **Purge** : « Purger les données locales » efface aussi la version repoussée.
+- **Capture** : `tests/fixtures/live/github-release-apk-latest.json` (28 décembre 2026, les seuls champs lus). Contrôle hebdomadaire : `tests/contract/apkRelease.contract.ts` (forme, empreinte, taille, lien qui sert un fichier ZIP).
+- **Limites** : la première APK qui contient ce code s'installe à la main une fois (les précédentes ne savent pas se mettre à jour) ; rien n'a été essayé sur un vrai téléphone ; deux branches qui publient sur le même tag (`apk-latest`) peuvent faire publier un numéro plus petit après un plus grand : l'application ne propose alors rien à ceux qui ont le plus grand.
 
 ## 5. Contrat d'états de l'interface
 

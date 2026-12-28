@@ -360,6 +360,35 @@
       </section>
 
       <section>
+        <h2>Mises à jour de l’application Android</h2>
+        <p>
+          Seule l’application Android de Relevé (la coque qui embarque ce site) propose ses mises à
+          jour ; le site, lui, se met à jour tout seul. L’application n’est pas dans un magasin :
+          son APK de test est publiée sur
+          <a href="https://github.com/lachand/releve-meteo/releases/tag/apk-latest"
+            >la page des publications du projet</a
+          >. Pour savoir si une version plus récente existe, l’application lit cette publication sur
+          l’API publique de GitHub (<code>api.github.com</code>), sans compte et sans clé : une
+          seule requête, sans paramètre ni identifiant, au plus toutes les six heures. Elle n’y
+          envoie ni votre position, ni la version que vous avez, ni rien qui vous distingue : la
+          comparaison des numéros de version se fait sur votre appareil. Sans compte, GitHub limite
+          à 60 requêtes par heure et par adresse : si la limite est atteinte, l’application garde sa
+          dernière lecture et le dit.
+        </p>
+        <p>
+          Ce qu’elle lit : le numéro de version et le commit que les notes de la publication
+          annoncent, la taille et la date d’envoi du fichier, et son empreinte SHA-256, calculée par
+          GitHub à l’envoi du fichier (jamais par Relevé). Un fichier n’est jamais téléchargé ni
+          installé sans vous : le lien s’ouvre dans le navigateur du téléphone, et Android demande
+          lui-même de confirmer l’installation. L’APK de test est signée avec la clé de débogage du
+          projet, publique par construction : elle protège contre une mise à jour qui ne viendrait
+          pas du projet, pas contre quelqu’un qui aurait la main sur le dépôt. Pour vérifier un
+          fichier téléchargé, comparez son empreinte (<code>sha256sum</code> sur un ordinateur) à
+          celle que l’application affiche dans ses réglages.
+        </p>
+      </section>
+
+      <section>
         <h2>Si une source change</h2>
         <p>
           Ces services sont gratuits et ne s’engagent pas sur leur disponibilité. Chaque lundi, un
@@ -367,8 +396,10 @@
           réponse à une capture : une clé qui disparaît, une série devenue vide ou un jeu qui n’est
           plus rafraîchi ouvre un ticket sur la page des signalements du projet. Le fichier des
           bulletins d’aérodromes y est aussi vérifié : un fichier qui n’est plus renouvelé depuis
-          plus de quatre heures ouvre un ticket. Il ne compare pas les valeurs et ne dit rien de
-          leur justesse : c’est le rôle de la vérification contre le réel, plus haut.
+          plus de quatre heures ouvre un ticket. La publication de l’APK l’est aussi : sa forme, son
+          empreinte, et un lien de téléchargement qui doit servir un fichier. Il ne compare pas les
+          valeurs et ne dit rien de leur justesse : c’est le rôle de la vérification contre le réel,
+          plus haut.
         </p>
       </section>
 

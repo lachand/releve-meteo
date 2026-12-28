@@ -59,6 +59,9 @@ const API_HOSTS = new Set([
   // fichier change toutes les demi-heures, la couche donnees le garde cinq minutes. Jamais le cache
   // du service worker, qui le servirait perime.
   'raw.githubusercontent.com',
+  // Publication de la derniere APK (mises a jour de l'application Android) : une requete anonyme, que
+  // la couche donnees garde six heures. Le service worker n'en garde aucune copie.
+  'api.github.com',
 ]);
 
 // Vide au lot 3, peuple au lot 6 : fond de carte OpenStreetMap et overlay

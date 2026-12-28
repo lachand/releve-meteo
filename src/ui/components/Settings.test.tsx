@@ -3,7 +3,22 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { defaultPreferences } from '../../data/cache/preferences';
 import { recordDiagnostic, resetDiagnosticsForTests } from '../../data/cache/diagnostics';
+import type { ApkUpdate } from '../hooks/useApkUpdate';
 import { Settings } from './Settings';
+
+function apkUpdate(overrides: Partial<ApkUpdate> = {}): ApkUpdate {
+  return {
+    installed: { code: 12, name: '0.1.12' },
+    status: 'ready',
+    release: { published: null, sha256: null, sizeBytes: null, uploadedAtUtcMs: null },
+    offer: { state: 'unknown', newer: null, showBanner: false },
+    stale: false,
+    checkedAt: null,
+    check: vi.fn(),
+    postpone: vi.fn(),
+    ...overrides,
+  };
+}
 
 describe('Settings', () => {
   it('appelle onSetWindUnit au changement de select', async () => {
@@ -172,5 +187,36 @@ describe('Settings', () => {
     expect(diagnostic).toHaveTextContent('Aucune lecture réussie notée sur cet appareil.');
     localStorage.clear();
     resetDiagnosticsForTests();
+  });
+});
+
+describe('Settings : application Android', () => {
+  function renderSettings(update?: ApkUpdate) {
+    render(
+      <Settings
+        preferences={defaultPreferences()}
+        onSetWindUnit={vi.fn()}
+        onSetTheme={vi.fn()}
+        onPurge={vi.fn().mockResolvedValue(undefined)}
+        onClose={vi.fn()}
+        apkUpdate={update}
+      />,
+    );
+  }
+
+  it('montre le feuillet dans l’application, avec sa version', () => {
+    renderSettings(apkUpdate());
+    expect(screen.getByRole('region', { name: 'Application Android' })).toBeInTheDocument();
+    expect(screen.getByText(/Version installée : 0\.1\.12/)).toBeInTheDocument();
+  });
+
+  it('ne montre rien dans un navigateur (aucune version installée à dire)', () => {
+    renderSettings(apkUpdate({ installed: null, status: 'idle', release: null, offer: null }));
+    expect(screen.queryByRole('region', { name: 'Application Android' })).not.toBeInTheDocument();
+  });
+
+  it('ne montre rien quand l’appelant ne le fournit pas', () => {
+    renderSettings(undefined);
+    expect(screen.queryByRole('region', { name: 'Application Android' })).not.toBeInTheDocument();
   });
 });

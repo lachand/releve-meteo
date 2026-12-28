@@ -45,6 +45,7 @@ import { Settings } from '../components/Settings';
 import { ShareButton } from '../components/ShareButton';
 import { Tabs } from '../components/Tabs';
 import type { TabItem } from '../components/Tabs';
+import { ApkUpdateBanner } from '../components/ApkUpdateBanner';
 import { UpdateBanner } from '../components/UpdateBanner';
 import { forecastFailureSentence } from '../failurePresentation';
 import { formatCompact, formatLongDate } from '../format';
@@ -60,6 +61,7 @@ import { useForecast } from '../hooks/useForecast';
 import { useForecastDrift } from '../hooks/useForecastDrift';
 import { useRainCalibration } from '../hooks/useRainCalibration';
 import { useGeolocation } from '../hooks/useGeolocation';
+import { useApkUpdate } from '../hooks/useApkUpdate';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { useModelChoice } from '../hooks/useModelChoice';
 import { usePreferences } from '../hooks/usePreferences';
@@ -171,6 +173,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { updateAvailable, applyUpdate } = useServiceWorkerUpdate();
   const { available: installAvailable, promptInstall } = useInstallPrompt();
+  const apkUpdate = useApkUpdate();
   const [installDismissed, setInstallDismissed] = useState(false);
   const preferences = usePreferences();
   // Le lieu ouvert est retenu : l'application rouvrira dessus.
@@ -581,6 +584,20 @@ export function App() {
           onDismiss={() => setInstallDismissed(true)}
         />
       )}
+      {!settingsOpen &&
+        apkUpdate.installed !== null &&
+        apkUpdate.offer?.showBanner === true &&
+        apkUpdate.offer.newer !== null && (
+          <ApkUpdateBanner
+            installed={apkUpdate.installed}
+            newer={apkUpdate.offer.newer}
+            onPostpone={() => {
+              apkUpdate.postpone();
+              // Le bandeau disparait avec le bouton qui avait le focus : il revient en haut du contenu.
+              titleRef.current?.focus();
+            }}
+          />
+        )}
 
       <header className={styles.masthead}>
         <div className={styles.brand}>
@@ -692,6 +709,7 @@ export function App() {
           onPurge={preferences.purgeLocalData}
           onClose={() => setSettingsOpen(false)}
           watch={watch}
+          apkUpdate={apkUpdate}
         />
       )}
 

@@ -54,6 +54,13 @@ export interface StubOptions {
    * un instant de nuit simule un service dont la derniere image est de nuit.
    */
   readonly satelliteLatest?: string;
+  /**
+   * Publie la derniere APK, dont les notes disent cette version (« Version : 0.1.N (code N) »).
+   * Sans cette option la publication repond 404 : un test qui ne s'y interesse pas n'en voit rien
+   * (et l'application n'interroge GitHub que dans l'application Android, que seuls les essais de
+   * mise a jour simulent).
+   */
+  readonly apkRelease?: { readonly versionCode: number | null };
 }
 
 export async function stubApis(page: Page, options: StubOptions = {}): Promise<void> {
@@ -125,6 +132,22 @@ export async function stubApis(page: Page, options: StubOptions = {}): Promise<v
       fixture(latitude > 50 ? 'marine-dunkerque.json' : 'marine-marseille.json').toString('utf8'),
     ) as MarineCapture;
     return route.fulfill(json(Buffer.from(JSON.stringify(shiftedMarine(capture, '2026-09-28')))));
+  });
+  // Publication de l'APK : api.github.com repond avec l'en-tete CORS, 404 compris. La capture reelle du
+  // 28 decembre 2026, dont seules les notes changent pour dire la version voulue.
+  await page.route('https://api.github.com/**', (route) => {
+    if (options.apkRelease === undefined) {
+      return route.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } });
+    }
+    const { versionCode } = options.apkRelease;
+    const capture = JSON.parse(
+      fixture('github-release-apk-latest.json').toString('utf8'),
+    ) as Record<string, unknown>;
+    const notes =
+      versionCode === null
+        ? 'APK de debug de Relevé. Commit : 920bf07. Remplacé par chaque nouvel envoi.'
+        : `APK de debug de Relevé. Commit : 920bf07. Version : 0.1.${versionCode} (code ${versionCode}). Remplacé par chaque nouvel envoi.`;
+    return route.fulfill(json(Buffer.from(JSON.stringify({ ...capture, body: notes }))));
   });
   // Relais des observations : raw.githubusercontent.com repond avec l'en-tete CORS, 404 compris.
   await page.route('https://raw.githubusercontent.com/**', (route) =>

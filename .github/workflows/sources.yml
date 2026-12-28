@@ -47,6 +47,11 @@ jobs:
         # Sur une PR, des services seulement injoignables (quota 429, reseau) ne font pas echouer le job :
         # cela ne dit rien du code de la PR (voir scripts/contract-verdict.sh). Un contrat rompu, lui, fait
         # echouer la PR, et le controle hebdomadaire echoue dans tous les cas.
+        env:
+          # Pour le seul controle de la publication de l'APK (api.github.com) : sans compte, GitHub limite a
+          # 60 requetes par heure et par adresse, que les machines de la CI se partagent. Ce jeton n'est lu
+          # que par ce controle ; l'application, elle, n'envoie jamais rien d'identifiant.
+          GITHUB_TOKEN: ${{ github.token }}
         run: npm run contract || bash scripts/contract-verdict.sh contract-report.json "$GITHUB_EVENT_NAME"
 
       - name: Report

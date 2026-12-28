@@ -28,6 +28,8 @@ import { fetchEnsemble } from './clients/ensemble';
 import { fetchForecastGrid } from './clients/forecastGrid';
 import { fetchLightningFrames } from './clients/lightning';
 import { fetchSatelliteFrames } from './clients/satellite';
+import { fetchApkRelease } from './clients/apkRelease';
+import type { ApkRelease } from './clients/apkRelease';
 import { fetchObservations } from './clients/observations';
 import { fetchRainReanalysis } from './clients/rainReanalysis';
 import type { LightningFrames } from './clients/lightning';
@@ -195,10 +197,12 @@ async function throughCache<T>(input: {
   readonly placeId: string;
   readonly ttlMs: number;
   readonly fetcher: () => Promise<HttpResult<T>>;
+  /** Relire meme si la copie gardee est fraiche (un bouton « Verifier maintenant »). */
+  readonly force?: boolean;
 }): Promise<HttpResult<DatasetResult<T>>> {
   const now = Date.now();
   const cached = await getDataset<T>(input.kind, input.placeId);
-  if (cached !== null && cached.expiresAt > now) {
+  if (input.force !== true && cached !== null && cached.expiresAt > now) {
     return { ok: true, value: { value: cached.value, fetchedAt: cached.storedAt, stale: false } };
   }
   return enqueue(`${input.kind}:${input.placeId}`, async () => {
@@ -613,6 +617,23 @@ export function getAerodromeReports(): Promise<
     placeId: 'france',
     ttlMs: CACHE_TTL_MS.observations,
     fetcher: fetchObservations,
+  });
+}
+
+/**
+ * La derniere APK publiee (domain/apkUpdate.ts), un seul jeu pour tout le monde. `force` relit
+ * meme si la copie gardee est fraiche ; si GitHub ne repond pas, la copie gardee est rendue, dite
+ * perimee.
+ */
+export function getApkRelease(
+  options: { readonly force?: boolean } = {},
+): Promise<HttpResult<DatasetResult<ApkRelease>>> {
+  return throughCache({
+    kind: 'apkRelease',
+    placeId: 'apk-latest',
+    ttlMs: CACHE_TTL_MS.apkRelease,
+    fetcher: fetchApkRelease,
+    force: options.force,
   });
 }
 

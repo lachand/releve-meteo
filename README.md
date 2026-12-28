@@ -170,8 +170,20 @@ disent le modèle retenu, la confiance (hors vignette, qui la dit à l'oreille)
 et l'âge de leur contenu. Le contenu est calculé par la même
 logique TypeScript que la page, dans une WebView sans interface lancée par
 WorkManager : rien n'est récrit en Kotlin. APK de test : artefact
-`releve-debug-apk` du workflow « Android ». Détails, limites et suite dans
+`releve-debug-apk` du workflow « Android », et pré-publication `apk-latest`
+(page des publications du dépôt). Détails, limites et suite dans
 [WIDGET_ANDROID.md](WIDGET_ANDROID.md).
+
+**Mises à jour de l'application.** Comme l'APK n'est dans aucun magasin, et que
+la page qu'elle embarque ne change qu'avec elle, l'application Android propose
+elle-même la mise à jour : un bandeau (« Plus tard » ou « Télécharger ») et une
+section « Application Android » des réglages, qui dit la version installée, celle
+de la publication, son empreinte SHA-256 (calculée par GitHub) et permet de
+relire la publication. Une seule requête anonyme, sans paramètre, au plus toutes
+les six heures, vers l'API publique de GitHub : ni position ni version installée
+n'en partent. Rien ne s'installe sans vous : le lien s'ouvre dans le navigateur du
+téléphone, et Android demande de confirmer. Absent d'un navigateur. Voir
+[ARCHITECTURE.md](ARCHITECTURE.md), section 4.13.
 
 ## Documentation
 
@@ -212,6 +224,9 @@ Toutes gratuites et sans clé :
   planifiée du dépôt qui publie un fichier statique (aucun serveur n'est
   exploité, voir [ARCHITECTURE.md](ARCHITECTURE.md), section 4.9) : la mesure
   d'un aérodrome voisin sous « Maintenant » ;
+- [GitHub](https://docs.github.com/rest/releases/releases) : la publication
+  de la dernière APK, lue par l'application Android seulement, pour proposer
+  ses mises à jour (voir plus haut) ;
 - [RainViewer](https://www.rainviewer.com/) : radar ;
 - [EUMETSAT](https://view.eumetsat.int/) (EUMETView) : éclairs observés par
   l'imageur d'éclairs du satellite MTG, et images des nuages (infrarouge et

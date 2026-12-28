@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readPostponedApk, writePostponedApk } from '../../data/cache/apkUpdatePostponed';
 import * as db from '../../data/cache/db';
 import { readLastPlace, writeLastPlace } from '../../data/cache/lastPlace';
 import { defaultPreferences, resetMemoryPreferencesForTests } from '../../data/cache/preferences';
@@ -121,6 +122,17 @@ describe('usePreferences', () => {
 
     expect(readLastPlace()).toBeNull();
     expect(readRecentPlaces()).toEqual([]);
+  });
+
+  it('purgeLocalData oublie aussi la mise à jour de l’application repoussée', async () => {
+    writePostponedApk(14);
+    const { result } = renderHook(() => usePreferences());
+
+    await act(async () => {
+      await result.current.purgeLocalData();
+    });
+
+    expect(readPostponedApk()).toBeNull();
   });
 
   it('enregistre la puissance crete valide et la persiste, null hors limites', () => {

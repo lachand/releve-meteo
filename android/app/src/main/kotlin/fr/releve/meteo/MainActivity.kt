@@ -164,6 +164,13 @@ class MainActivity : Activity() {
         fun notificationsState(): String = Notifier.state(applicationContext)
 
         /**
+         * La version installee, en JSON : {"versionCode":14,"versionName":"0.1.14"}. La page la compare a la
+         * derniere APK publiee pour proposer une mise a jour ; « {} » quand Android ne la donne pas.
+         */
+        @JavascriptInterface
+        fun appVersion(): String = AppVersion.read(applicationContext)
+
+        /**
          * Remet un fichier fabrique par la page (l'image du bilan, la sauvegarde) a la feuille de partage
          * d'Android : une WebView ne telecharge rien. Vrai quand la feuille s'ouvre, faux quand le
          * contenu est illisible ou trop gros.

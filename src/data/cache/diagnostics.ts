@@ -22,6 +22,7 @@ export const DIAGNOSTIC_SOURCES = [
   'satellite',
   'previousDay',
   'observations',
+  'apkRelease',
 ] as const;
 
 export type DiagnosticSource = (typeof DIAGNOSTIC_SOURCES)[number];

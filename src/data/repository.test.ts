@@ -14,6 +14,7 @@ import {
   FORECAST_DAYS,
   getAerodromeReports,
   getAirQuality,
+  getApkRelease,
   getClimate,
   getEnsemble,
   getForecast,
@@ -38,6 +39,8 @@ import departments from '../../public/data/departements-fr.json';
 import relayFrance from '../../tests/fixtures/live/relay-france.json';
 import vigilanceRhone from '../../tests/fixtures/live/vigilance-rhone.json';
 import { OBSERVATIONS_URL } from './clients/observations';
+import { APK_RELEASE_URL } from './clients/apkRelease';
+import apkRelease from '../../tests/fixtures/live/github-release-apk-latest.json';
 
 const place: Place = {
   id: '45.4900:5.4700',
@@ -1260,5 +1263,64 @@ describe('getAerodromeReports', () => {
     const result = await getAerodromeReports();
     expect(result.ok).toBe(false);
     expect(readDiagnostics().observations.lastFailure).toMatchObject({ kind: 'malformed' });
+  });
+});
+
+describe('getApkRelease', () => {
+  it('lit la publication une fois, la garde six heures et note la lecture au journal', async () => {
+    let calls = 0;
+    server.use(
+      http.get(APK_RELEASE_URL, () => {
+        calls += 1;
+        return HttpResponse.json(apkRelease);
+      }),
+    );
+    const first = await getApkRelease();
+    const second = await getApkRelease();
+    expect(calls).toBe(1);
+    expect(first.ok && first.value.value.sizeBytes).toBe(6127612);
+    expect(first.ok && first.value.stale).toBe(false);
+    expect(second.ok && second.value.stale).toBe(false);
+    expect(readDiagnostics().apkRelease.lastSuccess).not.toBeNull();
+    expect(readDiagnostics().apkRelease.lastFailure).toBeNull();
+  });
+
+  it('relit quand on le demande, sans attendre la fin des six heures', async () => {
+    let calls = 0;
+    server.use(
+      http.get(APK_RELEASE_URL, () => {
+        calls += 1;
+        return HttpResponse.json(apkRelease);
+      }),
+    );
+    await getApkRelease();
+    await getApkRelease({ force: true });
+    await getApkRelease();
+    expect(calls).toBe(2);
+  });
+
+  it('sert la copie gardee, dite perimee, quand GitHub ne repond plus', async () => {
+    const kept = { published: null, sha256: null, sizeBytes: 1234, uploadedAtUtcMs: null };
+    // Le TTL est passe : la copie gardee est perimee, le reseau tombe.
+    await setDataset('apkRelease', 'apk-latest', kept, 0, 1);
+    server.use(http.get(APK_RELEASE_URL, () => HttpResponse.error()));
+    const result = await getApkRelease();
+    expect(result.ok && result.value).toMatchObject({ stale: true, value: kept });
+    expect(readDiagnostics().apkRelease.lastFailure?.kind).toBe('network');
+  });
+
+  it('une relecture demandee qui echoue sert aussi la copie gardee', async () => {
+    const kept = { published: null, sha256: null, sizeBytes: 1234, uploadedAtUtcMs: null };
+    await setDataset('apkRelease', 'apk-latest', kept, Date.now(), Date.now() + 3_600_000);
+    server.use(http.get(APK_RELEASE_URL, () => new HttpResponse(null, { status: 403 })));
+    const result = await getApkRelease({ force: true });
+    expect(result.ok && result.value).toMatchObject({ stale: true, value: kept });
+  });
+
+  it('rend l echec quand la limite de GitHub est atteinte et que rien n est garde', async () => {
+    server.use(http.get(APK_RELEASE_URL, () => new HttpResponse(null, { status: 403 })));
+    const result = await getApkRelease();
+    expect(result.ok).toBe(false);
+    expect(readDiagnostics().apkRelease.lastFailure).not.toBeNull();
   });
 });

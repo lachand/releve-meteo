@@ -1,0 +1,82 @@
+/*
+ * Meme place et meme gabarit que l'invitation a installer : posee au-dessus de la barre d'onglets
+ * basse (56 px sous 640 px), hors du flux, elle ne decale rien (CLS) quand la publication est lue
+ * apres le premier rendu.
+ */
+.banner {
+  position: fixed;
+  right: var(--esp-4);
+  bottom: calc(56px + env(safe-area-inset-bottom) + var(--esp-2));
+  left: var(--esp-4);
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-3) var(--esp-4);
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: var(--esp-3) var(--esp-4);
+  border: var(--filet-encre);
+  border-radius: var(--rayon);
+  background: var(--papier-haut);
+  color: var(--encre);
+  font-size: var(--pas-s);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--encre) 18%, transparent);
+}
+
+@media (min-width: 640px) {
+  .banner {
+    bottom: var(--esp-4);
+  }
+}
+
+@media print {
+  .banner {
+    display: none;
+  }
+}
+
+.banner p {
+  margin: 0;
+}
+
+.hint {
+  flex-basis: 100%;
+  color: var(--encre-faible);
+  font-size: var(--pas-xs);
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  gap: var(--esp-2);
+}
+
+.banner button,
+.banner .download {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--esp-4);
+  border: var(--filet);
+  border-radius: var(--rayon);
+  background: var(--papier);
+  color: var(--encre);
+  font-family: var(--font-display);
+  font-size: var(--pas-xs);
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.banner button:hover,
+.banner .download:hover {
+  background: var(--grille-faible);
+}
+
+.banner .download {
+  border-color: var(--encre);
+  font-weight: 600;
+}

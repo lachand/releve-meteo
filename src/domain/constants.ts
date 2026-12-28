@@ -48,4 +48,9 @@ export const CACHE_TTL_MS = {
   previousDay: 6 * 60 * 60 * 1000,
   /** Le relais est reecrit toutes les demi-heures ; le navigateur garde le fichier cinq minutes. */
   observations: 5 * 60 * 1000,
+  /**
+   * Une publication d'APK par construction de la CI, au plus quelques-unes par jour : six heures
+   * suffisent, et GitHub limite a 60 requetes par heure et par adresse sans compte.
+   */
+  apkRelease: 6 * 60 * 60 * 1000,
 } as const;

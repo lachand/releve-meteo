@@ -11,16 +11,26 @@
 # resultat est LU : une publication qui n'est pas publiee avec l'APK fait echouer l'etape.
 set -euo pipefail
 
+# Les notes (lues par l'application pour proposer les mises a jour) et la relecture de la version de l'APK.
+# shellcheck source=scripts/apk-notes.sh
+source "$(dirname "${BASH_SOURCE[0]}")/apk-notes.sh"
+
 apk="${1:?chemin du fichier APK attendu}"
 repo="${GITHUB_REPOSITORY:?}"
 sha="${GITHUB_SHA:?}"
 branch="${GITHUB_REF_NAME:?}"
+# Le numero d'execution de la CI : celui que Gradle a fait versionCode de l'APK (android/app/build.gradle.kts).
+build="${GITHUB_RUN_NUMBER:?}"
 
 tag="apk-latest"
 asset="releve-debug.apk"
 title="APK de test (debug)"
 # Un APK de debug de Relevé pese environ 6 Mo : en dessous, la piece est vide ou tronquee.
 min_bytes=1000000
+
+# La version que les notes vont dire doit etre celle de l'APK : sinon l'application proposerait sans fin
+# une mise a jour qu'elle a deja. Rien n'est publie, ni deplace, avant ce controle.
+check_apk_version "$apk" "$build"
 
 # Deux envois rapproches : seul le plus recent publie, sinon un envoi lent remplacerait un APK
 # recent par un ancien. Si la tete de la branche est illisible, on publie quand meme.
@@ -47,7 +57,7 @@ git push --force origin "refs/tags/${tag}"
 
 dir=$(mktemp -d)
 cp "$apk" "${dir}/${asset}"
-notes="APK de debug de Relevé, non signé pour la publication. Branche : ${branch}. Commit : ${sha:0:7}. Remplacé par chaque nouvel envoi."
+notes=$(apk_notes "$branch" "$sha" "$build")
 
 if gh api "repos/${repo}/releases/tags/${tag}" --silent 2>/dev/null; then
   gh release upload "$tag" "${dir}/${asset}" --clobber --repo "$repo"

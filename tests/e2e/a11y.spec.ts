@@ -49,13 +49,18 @@ for (const theme of ['light', 'dark'] as const) {
   }
 }
 
-test('axe : reglages', async ({ page }) => {
-  await stubApis(page);
-  await page.goto(LYON_URL);
-  await page.getByRole('button', { name: 'Réglages' }).click();
-  await expect(page.getByRole('region', { name: 'Veille en arrière-plan' })).toBeVisible();
-  expect(await violations(page)).toEqual([]);
-});
+// Les reglages en theme sombre aussi : le champ de la puissance crete (solaire), seul champ de texte de
+// la page, heritait de l'encre faible a 11 px sur le fond sombre du navigateur (4,02:1 pour 4,5:1).
+for (const theme of ['light', 'dark'] as const) {
+  test(`axe : reglages, theme ${theme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await stubApis(page);
+    await page.goto(LYON_URL);
+    await page.getByRole('button', { name: 'Réglages' }).click();
+    await expect(page.getByRole('region', { name: 'Veille en arrière-plan' })).toBeVisible();
+    expect(await violations(page)).toEqual([]);
+  });
+}
 
 // Pages statiques : lire, sources et accessibilite, en clair et en sombre.
 const STATIC_PAGES = [

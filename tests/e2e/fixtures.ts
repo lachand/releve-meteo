@@ -28,6 +28,7 @@ const ALLOWED_EXTERNAL_HOSTNAMES: ReadonlySet<string> = new Set([
   'data.meteostat.net',
   'public.opendatasoft.com',
   'raw.githubusercontent.com',
+  'api.github.com',
   'tile.openstreetmap.org',
   'tilecache.rainviewer.com',
   'api.rainviewer.com',

@@ -20,6 +20,7 @@ on:
       - 'package-lock.json'
       - 'vite.config.ts'
       - 'scripts/publish-apk.sh'
+      - 'scripts/apk-notes.sh'
       - '.github/workflows/android.yml'
   pull_request:
     paths:
@@ -27,6 +28,7 @@ on:
       - 'src/widget/**'
       - 'widget.html'
       - 'scripts/publish-apk.sh'
+      - 'scripts/apk-notes.sh'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 

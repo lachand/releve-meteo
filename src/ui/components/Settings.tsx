@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { Preferences } from '../../domain/types';
+import type { ApkUpdate } from '../hooks/useApkUpdate';
 import type { BackgroundWatch } from '../hooks/useBackgroundWatch';
+import { ApkUpdatePanel } from './ApkUpdatePanel';
 import { BackupPanel } from './BackupPanel';
 import { DiagnosticPanel } from './DiagnosticPanel';
 import { OfflineMapsPanel } from './OfflineMapsPanel';
@@ -21,6 +23,8 @@ interface SettingsProps {
   readonly onClose: () => void;
   /** Veille en arriere-plan ; absente, la section n'est pas montree. */
   readonly watch?: BackgroundWatch;
+  /** Mises a jour de l'application Android ; absentes, ou hors de l'application, la section n'est pas montree. */
+  readonly apkUpdate?: ApkUpdate;
 }
 
 export function Settings({
@@ -33,6 +37,7 @@ export function Settings({
   onPurge,
   onClose,
   watch,
+  apkUpdate,
 }: SettingsProps) {
   const [confirmingPurge, setConfirmingPurge] = useState(false);
   const [peakText, setPeakText] = useState(() => String(preferences.solar.peakKwp ?? ''));
@@ -130,6 +135,10 @@ export function Settings({
       )}
 
       {watch !== undefined && <WatchSettings watch={watch} />}
+
+      {apkUpdate !== undefined && apkUpdate.installed !== null && (
+        <ApkUpdatePanel update={apkUpdate} />
+      )}
 
       <OfflineMapsPanel favourites={preferences.favourites} />
 

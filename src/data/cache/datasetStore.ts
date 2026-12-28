@@ -24,7 +24,8 @@ export type DatasetKind =
   | 'calibration'
   | 'rainCalibration'
   | 'previousDay'
-  | 'observations';
+  | 'observations'
+  | 'apkRelease';
 
 export interface CachedDataset<T> {
   readonly value: T;
@@ -70,6 +71,8 @@ const DATASET_SCHEMA: Readonly<Record<DatasetKind, number>> = {
   previousDay: 1,
   // Bulletins METAR des aerodromes francais, un seul jeu national (domain/aerodromes.ts).
   observations: 1,
+  // La derniere APK publiee (domain/apkUpdate.ts), un seul jeu pour tout le monde.
+  apkRelease: 1,
 };
 
 function keyOf(kind: DatasetKind, placeId: string): string {

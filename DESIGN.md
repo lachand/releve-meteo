@@ -694,6 +694,46 @@ Feuillet « Probabilités vérifiées » de l'onglet Fiabilité, **replié d'off
 - **Jours en attente** : une ligne dit combien attendent encore (« la station n'a pas assez mesuré, ou la réanalyse ERA5 ne publie un jour qu'avec environ cinq jours de retard »). Un jour que rien ne tranche est abandonné au bout de 40 jours, jamais compté sec.
 - **380 px** : le tableau défile dans sa région (focalisable au clavier, nommée par la légende) ; la page ne déborde jamais.
 
+### 6.15 Application Android : proposer une mise à jour (J11)
+
+Deux endroits, jamais dans un navigateur : un bandeau quand une version plus récente est publiée, et une section des réglages. L'application n'est pas dans un magasin : sans eux, rien ne dit qu'une nouvelle APK existe, et la page qu'elle embarque ne change qu'avec elle.
+
+```
+┌──────────────────────────────────────────────┐
+│ (contenu du relevé)                          │
+│                                              │
+│ ┌──────────────────────────────────────────┐ │  posé au-dessus de la barre
+│ │ Une nouvelle version de l'application    │ │  d'onglets, hors du flux
+│ │ est disponible : 0.1.14 (vous avez la    │ │  (aucun décalage), role="status"
+│ │ 0.1.12).                                 │ │
+│ │ [ PLUS TARD ]        [ TÉLÉCHARGER ]     │ │  deux commandes de 44 px
+│ │ Le fichier s'ouvre dans votre navigateur.│ │
+│ │ Android demande de confirmer             │ │  petit, ton faible
+│ │ l'installation ; vos lieux et vos        │ │
+│ │ réglages restent sur l'appareil.         │ │
+│ └──────────────────────────────────────────┘ │
+│ [ Aujourd'hui ] [ Heures ] [ Jours ] ...     │
+└──────────────────────────────────────────────┘
+
+RÉGLAGES > APPLICATION ANDROID
+Version installée : 0.1.12 (n° 12).
+Version plus récente publiée : 0.1.14 (n° 14), commit 920bf07, 6,1 Mo, envoyée le 28 décembre à 09h06.
+Dernière lecture de la publication : 28 décembre à 09h12.
+[ Télécharger l'APK ]
+[ Vérifier maintenant ]
+> Empreinte SHA-256 de l'APK                      replié
+  b599476795ffd930...                             calculée par GitHub
+Relevé n'est pas dans un magasin d'applications ... (une requête anonyme, rien n'est installé sans vous)
+```
+
+- **Une seule fois, jamais en dehors de l'application** : le bandeau et la section n'existent que si le pont natif donne la version installée. Dans un navigateur, ni l'un ni l'autre n'existent et aucune requête ne part vers GitHub.
+- **Le bandeau est un message de statut** (`role="status"`) : annoncé sans prendre le focus, et il ne bouge rien (position fixe, comme l'invitation à installer). Il est masqué quand les réglages sont ouverts, qui disent la même chose, et sous l'impression.
+- **« Plus tard » masque cette version seulement** : une version encore plus récente le fait revenir. Le focus passe au titre du lieu (le bouton qui l'avait disparaît avec le bandeau). La version repoussée est gardée sur l'appareil (`meteo-fr:apk-update-postponed`) ; « Purger les données locales » l'efface. Les réglages disent toujours la mise à jour, repoussée ou non.
+- **« Télécharger » est un vrai lien** vers une adresse fixe, ouvert dans le navigateur du téléphone : la WebView ne télécharge rien, et c'est Android qui demande de confirmer l'installation. Le bandeau le dit en une phrase, sans surenchère.
+- **Jamais « à jour » sans le savoir** : quand la publication ne dit pas sa version, la section écrit « La publication ne dit pas sa version : rien n'est proposé. » et le bandeau n'apparaît pas. « Aucune version plus récente n'est publiée. » ne s'écrit que lorsque la version publiée est lue et n'est pas plus récente. Une vérification qui échoue le dit (« Vérification impossible : GitHub ne répond pas pour l'instant. Réessayez plus tard. »), et une copie gardée est dite (« Copie gardée sur l'appareil : GitHub ne répond pas. ») : un échec ne retire pas une mise à jour déjà connue.
+- **L'empreinte SHA-256** n'apparaît que lorsqu'une version plus récente est proposée **et** que GitHub la donne ; elle est dans un élément natif replié (`<details>`), avec la commande qui la recalcule sur un ordinateur (`sha256sum`). Elle est celle de GitHub, jamais reconstituée.
+- **Cibles et couleurs** : 44 px pour « Plus tard », « Télécharger », « Télécharger l'APK » et « Vérifier maintenant » ; encre et papier du reste de l'application, aucune couleur seule ne porte le sens ; contrôlé par axe en thème clair et sombre (`tests/e2e/apk-update.spec.ts`).
+
 ## 7. Rédaction de l'interface
 
 - Nommer les choses par ce que l'utilisateur reconnaît. « Relevé du 17/08 à 14h », pas « cache hit, TTL expired ».

@@ -4,6 +4,9 @@
  * l'objet n'existe pas et rien ne change.
  */
 
+import { parseInstalledVersion } from '../domain/apkUpdate';
+import type { ApkVersion } from '../domain/apkUpdate';
+
 export interface AndroidAppBridge {
   /** Demande un calcul immediat du contenu des widgets. */
   readonly refreshWidgets?: () => void;
@@ -17,6 +20,11 @@ export interface AndroidAppBridge {
    * la feuille s'ouvre, faux quand l'application n'a pas pu preparer le fichier.
    */
   readonly shareFile?: (name: string, mimeType: string, base64: string, title: string) => boolean;
+  /**
+   * La version de l'application installee, en JSON : `{"versionCode":12,"versionName":"0.1.12"}`. Elle
+   * ne sert qu'a la comparer, sur l'appareil, a la derniere APK publiee (domain/apkUpdate.ts).
+   */
+  readonly appVersion?: () => string;
 }
 
 export type AndroidNotificationsState = 'on' | 'off' | 'denied';
@@ -25,6 +33,18 @@ export type AndroidNotificationsState = 'on' | 'off' | 'denied';
 export function androidNotificationsState(): AndroidNotificationsState | null {
   const state = androidApp()?.notificationsState?.();
   return state === 'on' || state === 'off' || state === 'denied' ? state : null;
+}
+
+/**
+ * La version de l'application installee, ou null hors de l'application (navigateur, PWA installee),
+ * dans une version qui ne la dit pas, ou quand le pont repond autre chose qu'une version lisible.
+ */
+export function androidInstalledVersion(): ApkVersion | null {
+  try {
+    return parseInstalledVersion(androidApp()?.appVersion?.());
+  } catch {
+    return null;
+  }
 }
 
 export function androidApp(): AndroidAppBridge | null {
