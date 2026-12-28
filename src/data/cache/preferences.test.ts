@@ -3,6 +3,7 @@ import type { AlertRule, Place } from '../../domain/types';
 import {
   addAlert,
   addFavourite,
+  apiKeyFingerprint,
   defaultPreferences,
   reorderFavourites,
   removeFavourite,
@@ -196,6 +197,21 @@ describe('validApiKey', () => {
     expect(validApiKey('a'.repeat(4096))).toBe('a'.repeat(4096));
     expect(validApiKey('a'.repeat(8))).toBe('a'.repeat(8));
     expect(validApiKey('a'.repeat(7))).toBeNull();
+  });
+});
+
+describe('apiKeyFingerprint', () => {
+  it('donne la meme empreinte courte a la meme cle, et une autre a une autre cle', () => {
+    const first = apiKeyFingerprint('cle-meteofrance-1234');
+    expect(first).toMatch(/^[0-9a-f]{8}$/);
+    expect(apiKeyFingerprint('cle-meteofrance-1234')).toBe(first);
+    expect(apiKeyFingerprint('cle-meteofrance-1235')).not.toBe(first);
+  });
+
+  it('ne laisse pas lire la cle : elle ne sert qu’a recharger un jeu quand la cle change', () => {
+    const key = 'cle-meteofrance-1234';
+    expect(apiKeyFingerprint(key)).not.toContain(key);
+    expect(apiKeyFingerprint(key).length).toBe(8);
   });
 });
 

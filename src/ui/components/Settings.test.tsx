@@ -157,7 +157,11 @@ describe('Settings', () => {
     );
     const box = screen.getByRole('checkbox', { name: /Lecture rapide/ });
     expect(box).not.toBeChecked();
-    expect(screen.getByText(/Les vigilances et vos alertes restent affichées/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Les vigilances, vos alertes et le bulletin d’avalanche, si vous l’avez réglé/,
+      ),
+    ).toBeInTheDocument();
     await user.click(box);
     expect(onSetQuickReading).toHaveBeenCalledWith(true);
   });
@@ -230,5 +234,62 @@ describe('Settings : application Android', () => {
   it('ne montre rien quand l’appelant ne le fournit pas', () => {
     renderSettings(undefined);
     expect(screen.queryByRole('region', { name: 'Application Android' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Settings : bulletin d’avalanche', () => {
+  const KEY = 'cle-meteofrance-abcdef-123456';
+
+  it('montre le réglage de la clé quand l’appelant le branche, avec la clé enregistrée sans la citer', async () => {
+    render(
+      <Settings
+        preferences={{
+          ...defaultPreferences(),
+          apiKeys: { meteofrance: KEY, infoclimat: null },
+        }}
+        onSetWindUnit={vi.fn()}
+        onSetTheme={vi.fn()}
+        onSetMeteoFranceKey={vi.fn()}
+        onPurge={vi.fn().mockResolvedValue(undefined)}
+        onClose={vi.fn()}
+      />,
+    );
+    // Le réglage est chargé à l'ouverture des réglages : on l'attend.
+    expect(await screen.findByLabelText('Clé API Météo-France')).toHaveValue(KEY);
+    expect(screen.getByRole('region', { name: /Montagne/ })).toBeInTheDocument();
+    expect(
+      screen.getByText(`Une clé de ${KEY.length} caractères est enregistrée sur cet appareil.`),
+    ).toBeInTheDocument();
+  });
+
+  it('transmet la clé saisie à l’enregistrement', async () => {
+    const onSetMeteoFranceKey = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Settings
+        preferences={defaultPreferences()}
+        onSetWindUnit={vi.fn()}
+        onSetTheme={vi.fn()}
+        onSetMeteoFranceKey={onSetMeteoFranceKey}
+        onPurge={vi.fn().mockResolvedValue(undefined)}
+        onClose={vi.fn()}
+      />,
+    );
+    await user.type(await screen.findByLabelText('Clé API Météo-France'), KEY);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(onSetMeteoFranceKey).toHaveBeenCalledWith(KEY);
+  });
+
+  it('n’affiche pas la section quand le réglage n’est pas branché', () => {
+    render(
+      <Settings
+        preferences={defaultPreferences()}
+        onSetWindUnit={vi.fn()}
+        onSetTheme={vi.fn()}
+        onPurge={vi.fn().mockResolvedValue(undefined)}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.queryByLabelText('Clé API Météo-France')).not.toBeInTheDocument();
   });
 });

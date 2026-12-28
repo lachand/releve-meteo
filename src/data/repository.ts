@@ -697,3 +697,16 @@ export function getAvalanche(
     },
   });
 }
+
+/** Le massif lu pour essayer une cle : le Mont-Blanc, dont le bulletin parait toute la saison. */
+export const KEY_TEST_MASSIF_ID = 3;
+
+/**
+ * Essaie une cle : lit le bulletin du massif d'essai avec elle, sans le garder ni noter la lecture au
+ * journal (un essai n'est pas une lecture du lieu), et sans reessayer un refus. Le resultat est celui du
+ * client : la cle n'y figure jamais.
+ */
+export async function testAvalancheKey(apiKey: string): Promise<HttpResult<AvalancheBulletin>> {
+  const { fetchAvalanche } = await import('./clients/avalanche');
+  return fetchAvalanche(KEY_TEST_MASSIF_ID, apiKey, { retries: 0 });
+}

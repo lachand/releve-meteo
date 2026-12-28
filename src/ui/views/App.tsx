@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   getAirQuality,
+  getAvalanche,
   getClimate,
   getMarine,
   getEnsemble,
@@ -11,7 +12,7 @@ import {
   getVerifications,
 } from '../../data/repository';
 import { readLastPlace, writeLastPlace } from '../../data/cache/lastPlace';
-import { readPreferences } from '../../data/cache/preferences';
+import { apiKeyFingerprint, readPreferences } from '../../data/cache/preferences';
 import { evaluateAirAlerts } from '../../domain/airAlerts';
 import { evaluateAlerts } from '../../domain/alerts';
 import type { AlertHit } from '../../domain/alerts';
@@ -22,6 +23,7 @@ import type { ProbabilityHit } from '../../domain/probabilityAlerts';
 import type { SpreadHit } from '../../domain/spreadAlerts';
 import { temperatureConfidenceOn } from '../../domain/calibration';
 import { blendDaily } from '../../domain/dailyBlend';
+import type { Massif } from '../../domain/massif';
 import { summarizeDays } from '../../domain/forecastDrift';
 import { dailyEnsemble, rainOutlook, temperatureSpaghetti } from '../../domain/ensemble';
 import { MODEL_ORDER } from '../../domain/models';
@@ -47,6 +49,7 @@ import { Tabs } from '../components/Tabs';
 import type { TabItem } from '../components/Tabs';
 import { ApkUpdateBanner } from '../components/ApkUpdateBanner';
 import { UpdateBanner } from '../components/UpdateBanner';
+import { avalancheView } from '../avalancheView';
 import { forecastFailureSentence } from '../failurePresentation';
 import { formatCompact, formatLongDate } from '../format';
 import { PrintIcon } from '../tabIcons';
@@ -64,6 +67,7 @@ import { useRainCalibration } from '../hooks/useRainCalibration';
 import { useGeolocation } from '../hooks/useGeolocation';
 import { useApkUpdate } from '../hooks/useApkUpdate';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
+import { useMassifLookup } from '../hooks/useMassifLookup';
 import { useModelChoice } from '../hooks/useModelChoice';
 import { usePreferences } from '../hooks/usePreferences';
 import { useRecentPlaces } from '../hooks/useRecentPlaces';
@@ -271,6 +275,19 @@ export function App() {
   const vigilance = useDataset(place === null ? null : `vigilance|${place.id}`, () =>
     getVigilance(place as Place),
   );
+  // Le bulletin d'avalanche : seulement pour un lieu en massif (retrouve par ses coordonnees, sur l'appareil),
+  // et seulement avec la cle de l'utilisateur. Sans cle, rien n'est demande a Meteo-France. La cle change la
+  // cle du jeu (par son empreinte, jamais par elle-meme) : une cle corrigee relit le bulletin.
+  const massifLookup = useMassifLookup(resolvedPlace);
+  const meteoFranceKey = preferences.preferences.apiKeys.meteofrance;
+  const avalancheMassif = massifLookup.status === 'found' ? massifLookup.massif : null;
+  const avalancheBulletin = useDataset(
+    avalancheMassif !== null && meteoFranceKey !== null
+      ? `avalanche|${avalancheMassif.id}|${apiKeyFingerprint(meteoFranceKey)}`
+      : null,
+    // Le massif et la cle sont non nuls des que la cle du jeu l'est.
+    () => getAvalanche((avalancheMassif as Massif).id, meteoFranceKey as string),
+  );
 
   const verifications = useMemo(
     () => (verification.status === 'ready' ? verification.value.verifications : []),
@@ -333,6 +350,8 @@ export function App() {
       window.history.replaceState(null, '', search);
     }
   }, [place, searchView, preferred]);
+
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
 
   const navigate = useCallback((next: ViewKey, sectionId?: string) => {
     if (sectionId !== undefined) {
@@ -436,6 +455,7 @@ export function App() {
         vigilance.status === 'ready' && vigilance.value.bulletin !== null
           ? summarizeVigilance(vigilance.value.bulletin, now)
           : null,
+      avalanche: avalancheView(massifLookup, meteoFranceKey !== null, avalancheBulletin),
       episodes: detectPhenomena(horizon.filter((p) => p !== null)),
       explanation: explainSelection(cascade.rankingNow, cascade.activeModel, preferred),
       windUnit: preferences.preferences.units.wind,
@@ -446,6 +466,7 @@ export function App() {
       preferred,
       setPreferred,
       navigate,
+      openSettings,
       favourites: preferences.preferences.favourites,
       openPlace: setPlace,
       openPoint,
@@ -505,6 +526,10 @@ export function App() {
     aerodromes,
     station,
     vigilance,
+    massifLookup,
+    meteoFranceKey,
+    avalancheBulletin,
+    openSettings,
     preferences.preferences.units.wind,
     preferences.preferences.solar.peakKwp,
     preferred,
@@ -708,6 +733,7 @@ export function App() {
           onSetQuickReading={preferences.setQuickReading}
           onRestored={() => window.location.reload()}
           onSetPeakKwp={preferences.setPeakKwp}
+          onSetMeteoFranceKey={preferences.setMeteoFranceKey}
           onPurge={preferences.purgeLocalData}
           onClose={() => setSettingsOpen(false)}
           watch={watch}

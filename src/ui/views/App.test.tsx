@@ -28,6 +28,8 @@ import type { ForecastSnapshot } from '../../domain/leadScores';
 import type { LocalIsoHour } from '../../domain/types';
 import { resetDepartmentsForTests, resetStationsForTests } from '../../data/repository';
 import departments from '../../../public/data/departements-fr.json';
+import massifsJson from '../../../public/data/massifs-bra.json';
+import apiMontBlancRaw from '../../../tests/fixtures/live/avalanche-bra-api-mont-blanc.xml?raw';
 import airQualityRaw from '../../../tests/fixtures/live/air-quality-lyon.json?raw';
 import archiveRaw from '../../../tests/fixtures/live/archive-lyon.json?raw';
 import ensembleRaw from '../../../tests/fixtures/live/ensemble-lyon.json?raw';
@@ -40,11 +42,13 @@ import previousRunsRaw from '../../../tests/fixtures/live/previous-runs-bron.jso
 import relayFrance from '../../../tests/fixtures/live/relay-france.json';
 import releaseRaw from '../../../tests/fixtures/live/github-release-apk-latest.json?raw';
 import { shiftedRelay } from '../../../tests/fixtures/relay';
+import { shiftedAvalancheXml } from '../../../tests/fixtures/avalanche';
 import { rhoneBulletin } from '../../../tests/fixtures/vigilance';
 import { vigilanceHandlers } from '../../../tests/vigilanceMsw';
 import { stationPointPayload } from '../../../tests/fixtures/stationPoint';
 import { readPostponedApk } from '../../data/cache/apkUpdatePostponed';
 import { APK_DOWNLOAD_URL, APK_RELEASE_URL } from '../../data/clients/apkRelease';
+import { AVALANCHE_API_URL } from '../../data/clients/avalanche';
 import { OBSERVATIONS_URL } from '../../data/clients/observations';
 import { App } from './App';
 
@@ -1438,4 +1442,144 @@ describe('App : mises à jour de l’application Android', { timeout: 30000 }, (
     await screen.findByRole('heading', { name: 'Réglages' });
     expect(screen.queryByRole('region', { name: 'Application Android' })).not.toBeInTheDocument();
   });
+});
+
+describe('App : bulletin d’avalanche', { timeout: 30000 }, () => {
+  const KEY = 'cle-meteofrance-abcdef-123456';
+  const CHAMONIX_URL = '/?lat=45.9237&lon=6.8694&nom=Chamonix&alt=1035&dep=Haute-Savoie';
+
+  /** Le bulletin du Mont-Blanc, dont les dates sont decalees au 27 et 28 septembre : l'horloge de l'essai. */
+  function bulletinXml(): string {
+    return shiftedAvalancheXml(apiMontBlancRaw);
+  }
+
+  function serve(options: { xml?: string; status?: number } = {}) {
+    const asked: { apikey: string | null; url: string }[] = [];
+    let outlines = 0;
+    server.use(
+      ...liveHandlers(),
+      http.get('*/data/massifs-bra.json', () => {
+        outlines += 1;
+        return HttpResponse.json(massifsJson as never);
+      }),
+      http.get(AVALANCHE_API_URL, ({ request }) => {
+        asked.push({ apikey: request.headers.get('apikey'), url: request.url });
+        return options.status === undefined
+          ? new HttpResponse(options.xml ?? bulletinXml(), {
+              headers: { 'Content-Type': 'text/xml' },
+            })
+          : new HttpResponse(null, { status: options.status });
+      }),
+    );
+    return { asked, outlines: () => outlines };
+  }
+
+  function withKey(): void {
+    writePreferences({ ...defaultPreferences(), apiKeys: { meteofrance: KEY, infoclimat: null } });
+  }
+
+  it('lieu en massif sans clé : le feuillet le dit, ne demande rien à Météo-France, et mène aux réglages', async () => {
+    const served = serve();
+    window.history.replaceState(null, '', CHAMONIX_URL);
+    const user = userEvent.setup();
+    render(<App />);
+    expect(
+      await screen.findByRole('heading', { name: 'Bulletin d’avalanche' }, { timeout: 10000 }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Mont-Blanc · Alpes du Nord')).toBeInTheDocument();
+    expect(screen.getByText(/aucune demande n’est faite sans elle/)).toBeInTheDocument();
+    expect(served.asked).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: 'Régler la clé' }));
+    expect(await screen.findByRole('heading', { name: 'Réglages' })).toBeInTheDocument();
+    expect(await screen.findByLabelText('Clé API Météo-France')).toBeInTheDocument();
+  });
+
+  it('lieu en massif avec une clé : lit le bulletin avec la clé dans l’en-tête, et le cite avec sa provenance', async () => {
+    withKey();
+    const served = serve();
+    window.history.replaceState(null, '', CHAMONIX_URL);
+    render(<App />);
+    expect(
+      await screen.findByRole(
+        'list',
+        { name: 'Indice de risque par tranche d’altitude' },
+        { timeout: 10000 },
+      ),
+    ).toHaveAttribute('data-provenance', 'forecast');
+    const bands = within(
+      screen.getByRole('list', { name: 'Indice de risque par tranche d’altitude' }),
+    ).getAllByRole('listitem');
+    expect(bands.map((band) => band.textContent)).toEqual([
+      'Sous 2000\u00a0m : 1 (faible)',
+      'Au-dessus de 2000\u00a0m : 2 (limité)',
+    ]);
+    expect(
+      screen.getByText('Altitude du lieu : 1035 m (lue dans la prévision).'),
+    ).toBeInTheDocument();
+    expect(served.asked).toHaveLength(1);
+    expect(served.asked[0]?.apikey).toBe(KEY);
+    // Le numero du massif part, jamais la position ni la cle.
+    const url = new URL(served.asked[0]?.url ?? '');
+    expect(url.searchParams.get('id-massif')).toBe('3');
+    expect(url.search).not.toContain(KEY);
+    expect(url.search).not.toContain('45.92');
+  });
+
+  it('un bulletin dont l’échéance est passée se dit périmé, sans montrer ses indices', async () => {
+    withKey();
+    serve({ xml: shiftedAvalancheXml(apiMontBlancRaw, { expired: true }) });
+    window.history.replaceState(null, '', CHAMONIX_URL);
+    render(<App />);
+    expect(
+      await screen.findByText(/n’est plus en vigueur/, {}, { timeout: 10000 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/\(faible\)/)).not.toBeInTheDocument();
+  });
+
+  it('une clé refusée se dit, avec le moyen de la corriger, sans servir de copie ni citer la clé', async () => {
+    withKey();
+    serve({ status: 401 });
+    window.history.replaceState(null, '', CHAMONIX_URL);
+    render(<App />);
+    expect(
+      await screen.findByText(/Météo-France refuse la clé \(réponse 401\)/, {}, { timeout: 10000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Régler la clé' })).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain(KEY);
+  });
+
+  it('la lecture rapide garde le bulletin d’avalanche réglé, et le dit une seule fois', async () => {
+    writePreferences({
+      ...defaultPreferences(),
+      apiKeys: { meteofrance: KEY, infoclimat: null },
+      display: { ...defaultPreferences().display, quick: true },
+    });
+    serve();
+    window.history.replaceState(null, '', CHAMONIX_URL);
+    render(<App />);
+    expect(
+      await screen.findByRole(
+        'list',
+        { name: 'Indice de risque par tranche d’altitude' },
+        { timeout: 10000 },
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { name: 'Bulletin d’avalanche' })).toHaveLength(1);
+    // Lecture rapide : le reste de l'accueil complet n'est pas la.
+    expect(
+      screen.queryByRole('heading', { name: 'Les 24 prochaines heures' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('lieu hors massif : aucun feuillet, aucun contour lu, rien demandé à Météo-France', async () => {
+    withKey();
+    const served = serve();
+    server.use(...liveHandlers({ failVerification: true }));
+    await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    expect(screen.queryByRole('heading', { name: 'Bulletin d’avalanche' })).not.toBeInTheDocument();
+    expect(served.outlines()).toBe(0);
+    expect(served.asked).toEqual([]);
+  }, 20000);
 });

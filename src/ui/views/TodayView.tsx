@@ -35,6 +35,11 @@ const SolarPanel = lazy(() =>
   import('../components/SolarPanel').then((m) => ({ default: m.SolarPanel })),
 );
 
+// Le bulletin d'avalanche ne concerne que les lieux en massif : son code n'est charge que pour eux.
+const AvalanchePanel = lazy(() =>
+  import('../components/AvalanchePanel').then((m) => ({ default: m.AvalanchePanel })),
+);
+
 export const PHENOMENA_HORIZON_HOURS = 72;
 
 export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
@@ -90,6 +95,22 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
     now: vm.now,
     elevation: vm.place.elevation,
   });
+
+  // Le bulletin d'avalanche (lieux en massif seulement) : sous la montagne en lecture complete, apres le
+  // creneau sec en lecture rapide ; le meme feuillet, jamais les deux a la fois.
+  const avalancheSheet =
+    vm.avalanche === null ? null : (
+      <Collapsible id="avalanche" eyebrow="Montagne" title="Bulletin d’avalanche" defaultOpen>
+        <Suspense fallback={<p className="note">Chargement du bulletin…</p>}>
+          <AvalanchePanel
+            view={vm.avalanche}
+            elevation={vm.place.elevation}
+            now={vm.now}
+            onOpenSettings={vm.openSettings}
+          />
+        </Suspense>
+      </Collapsible>
+    );
 
   return (
     <div className={styles.stack}>
@@ -169,6 +190,9 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
         </Section>
       )}
 
+      {/* Un bulletin officiel de montagne que l'on a pris la peine de regler ne se cache pas en lecture rapide. */}
+      {vm.quick && avalancheSheet}
+
       {vm.quick && (
         <p className={styles.quickNote}>
           Lecture rapide : les heures, les jours, les modèles et la fiabilité restent dans les
@@ -246,6 +270,8 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
                 <MountainPanel outlook={mountain} />
               </Collapsible>
             )}
+
+          {avalancheSheet}
 
           {vm.marine !== null && (
             <Collapsible id="marine" eyebrow="Littoral" title="Mer et houle" defaultOpen>

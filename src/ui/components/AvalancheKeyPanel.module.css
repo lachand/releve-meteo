@@ -1,0 +1,37 @@
+/* Le champ de la cle : plus large que les autres champs des reglages, une cle fait plusieurs dizaines de caracteres. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-1);
+  margin: var(--esp-3) 0 var(--esp-2);
+  max-width: 32em;
+  font-size: var(--pas-xs);
+  color: var(--encre-faible);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.field input {
+  min-height: 44px;
+  padding: 0 var(--esp-2);
+  border: var(--filet);
+  border-radius: var(--rayon);
+  background: var(--papier);
+  color: var(--encre);
+  font-size: var(--pas-m);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.steps {
+  margin: var(--esp-2) 0 var(--esp-3);
+  padding-left: var(--esp-5);
+  max-width: 40em;
+  color: var(--encre-faible);
+  font-size: var(--pas-s);
+  line-height: 1.5;
+}
+
+.steps li + li {
+  margin-top: var(--esp-1);
+}

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
+import { NO_BULLETIN_BODY, shiftedAvalancheXml } from '../fixtures/avalanche';
 import { shiftedMarine } from '../fixtures/marine';
 import type { MarineCapture } from '../fixtures/marine';
 import { shiftedRelay } from '../fixtures/relay';
@@ -69,6 +70,13 @@ export interface StubOptions {
    * mise a jour simulent).
    */
   readonly apkRelease?: { readonly versionCode: number | null };
+  /**
+   * Bulletin d'avalanche de Meteo-France (API DonneesPubliquesBRA, `public-api.meteofrance.fr`) : la
+   * capture reelle du Mont-Blanc, dates decalees sur le jour fige (tests/fixtures/avalanche.ts). Sans
+   * cette option le service repond « pas de bulletin » (404), comme hors saison. `expired` : un bulletin
+   * dont l'echeance est passee ; `status` : repond ce code a la place (401 pour une cle refusee).
+   */
+  readonly avalanche?: { readonly expired?: boolean; readonly status?: number };
 }
 
 export async function stubApis(page: Page, options: StubOptions = {}): Promise<void> {
@@ -150,6 +158,38 @@ export async function stubApis(page: Page, options: StubOptions = {}): Promise<v
       fixture(latitude > 50 ? 'marine-dunkerque.json' : 'marine-marseille.json').toString('utf8'),
     ) as MarineCapture;
     return route.fulfill(json(Buffer.from(JSON.stringify(shiftedMarine(capture, '2026-09-28')))));
+  });
+  // Bulletin d'avalanche. La cle part dans l'en-tete `apikey`, ce qui declenche une requete de controle
+  // (OPTIONS) que le vrai service accepte (200, `apikey` permis, toutes origines) : on la repete ici, pour
+  // les navigateurs ou Playwright ne la traite pas seul. Les reponses d'erreur portent l'en-tete CORS.
+  await page.route('https://public-api.meteofrance.fr/**', (route) => {
+    const cors = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers': 'apikey',
+      'access-control-allow-methods': 'GET',
+    };
+    if (route.request().method() === 'OPTIONS') {
+      return route.fulfill({ status: 200, headers: cors });
+    }
+    const stub = options.avalanche;
+    if (stub === undefined || stub.status !== undefined) {
+      const status = stub?.status ?? 404;
+      return route.fulfill({
+        status,
+        contentType: 'application/json',
+        headers: cors,
+        body:
+          status === 404 ? NO_BULLETIN_BODY : '{"code":"900901","message":"Invalid Credentials"}',
+      });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: 'text/xml; charset=utf-8',
+      headers: cors,
+      body: shiftedAvalancheXml(fixture('avalanche-bra-api-mont-blanc.xml').toString('utf8'), {
+        expired: stub.expired === true,
+      }),
+    });
   });
   // Publication de l'APK : api.github.com repond avec l'en-tete CORS, 404 compris. La capture reelle du
   // 28 decembre 2026, dont seules les notes changent pour dire la version voulue.

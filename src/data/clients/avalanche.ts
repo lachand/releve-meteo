@@ -20,9 +20,10 @@ import type { HttpResult, RequestOptions } from './http';
  * l'adresse (qu'un journal pourrait garder), jamais dans un echec renvoye, jamais dans une cle de cache.
  * L'API repond avec `Access-Control-Allow-Headers: apikey` : un navigateur peut l'appeler directement.
  *
- * Le document est le meme XML que l'archive ouverte (`BULLETINS_NEIGE_AVALANCHE`, verifie sur les 35
- * bulletins du 26 decembre 2026). Non eprouve avec une vraie cle : le projet n'en a pas (voir BACKLOG).
- * Les dates y sont des heures murales de Paris sans fuseau.
+ * Le document est le meme XML que l'archive ouverte (`BULLETINS_NEIGE_AVALANCHE`). Eprouve le 28 decembre
+ * 2026 avec une vraie cle : les 35 massifs repondent, et leur forme est celle de l'archive (capture dans
+ * tests/fixtures/live/avalanche-bra-api-mont-blanc.xml, voir tests/fixtures/README.md). Les dates y sont
+ * des heures murales de Paris sans fuseau.
  *
  * Regle de lecture : un champ de risque illisible refuse tout le bulletin. On ne montre jamais un risque
  * a moitie lu, ni un indice ramene a un risque faible par defaut : l'utilisateur est alors renvoye au

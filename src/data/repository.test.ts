@@ -15,7 +15,9 @@ import {
   getAerodromeReports,
   getAirQuality,
   getApkRelease,
+  KEY_TEST_MASSIF_ID,
   getAvalanche,
+  testAvalancheKey,
   getClimate,
   getEnsemble,
   getForecast,
@@ -43,7 +45,9 @@ import { vigilanceHandlers } from '../../tests/vigilanceMsw';
 import { OBSERVATIONS_URL } from './clients/observations';
 import { APK_RELEASE_URL } from './clients/apkRelease';
 import { AVALANCHE_API_URL } from './clients/avalanche';
+import apiMontBlancRaw from '../../tests/fixtures/live/avalanche-bra-api-mont-blanc.xml?raw';
 import hauteBigorreRaw from '../../tests/fixtures/live/avalanche-bra-haute-bigorre.xml?raw';
+import massifsFile from '../../public/data/massifs-bra.json';
 import apkRelease from '../../tests/fixtures/live/github-release-apk-latest.json';
 
 const place: Place = {
@@ -1426,6 +1430,50 @@ describe('getAvalanche', () => {
     const result = await getAvalanche(66, KEY);
     expect(result.ok).toBe(false);
     expect(readDiagnostics().avalanche.lastFailure?.kind).toBe('malformed');
+  });
+});
+
+describe('testAvalancheKey', () => {
+  const KEY = 'cle-secrete-abcdef-123456';
+
+  it('essaie la cle sur le Mont-Blanc, dont le numero est celui du contour de ce nom', () => {
+    expect(massifsFile.massifs.find((massif) => massif.id === KEY_TEST_MASSIF_ID)?.name).toBe(
+      'Mont-Blanc',
+    );
+  });
+
+  it('lit le bulletin avec la cle dans l’en-tete, une seule fois, sans rien garder ni noter', async () => {
+    const seen: { apikey: string | null; url: string }[] = [];
+    server.use(
+      http.get(AVALANCHE_API_URL, ({ request }) => {
+        seen.push({ apikey: request.headers.get('apikey'), url: request.url });
+        return new HttpResponse(apiMontBlancRaw, { headers: { 'Content-Type': 'text/xml' } });
+      }),
+    );
+    const result = await testAvalancheKey(KEY);
+    expect(result.ok && result.value.massifId).toBe(3);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.apikey).toBe(KEY);
+    expect(seen[0]?.url).not.toContain(KEY);
+    expect(new URL(seen[0]?.url ?? '').searchParams.get('id-massif')).toBe('3');
+    // Un essai n'est pas une lecture : ni copie gardee, ni ligne au journal de diagnostic.
+    expect(await getDatasetForTest(3)).toBeNull();
+    expect(readDiagnostics().avalanche.lastSuccess).toBeNull();
+  });
+
+  it('rend un refus tel quel, sans reessayer, sans le noter ni citer la cle', async () => {
+    let calls = 0;
+    server.use(
+      http.get(AVALANCHE_API_URL, () => {
+        calls += 1;
+        return HttpResponse.json({ code: '900901' }, { status: 401 });
+      }),
+    );
+    const result = await testAvalancheKey(KEY);
+    expect(result).toEqual({ ok: false, failure: { kind: 'malformed', detail: 'HTTP 401' } });
+    expect(calls).toBe(1);
+    expect(readDiagnostics().avalanche.lastFailure).toBeNull();
+    expect(JSON.stringify(result)).not.toContain(KEY);
   });
 });
 

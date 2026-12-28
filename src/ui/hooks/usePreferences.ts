@@ -16,6 +16,7 @@ import {
   reorderFavourites as reorderFavouritesInPrefs,
   setAlertPause as setAlertPauseInPrefs,
   setAlias as setAliasInPrefs,
+  setApiKey as setApiKeyInPrefs,
   setPeakKwp as setPeakKwpInPrefs,
   setQuickReading as setQuickReadingInPrefs,
   setTheme as setThemeInPrefs,
@@ -38,6 +39,8 @@ export interface PreferencesApi {
   readonly setTheme: (theme: Preferences['theme']) => void;
   readonly setQuickReading: (quick: boolean) => void;
   readonly setPeakKwp: (peakKwp: number | null) => void;
+  /** Cle personnelle de l'API des bulletins d'avalanche de Meteo-France ; `null` ou illisible : effacee. */
+  readonly setMeteoFranceKey: (key: string | null) => void;
   readonly addAlert: (rule: NewAlertRule) => void;
   readonly toggleAlert: (id: string) => void;
   readonly removeAlert: (id: string) => void;
@@ -106,6 +109,14 @@ export function usePreferences(): PreferencesApi {
   const setPeakKwp = useCallback((peakKwp: number | null) => {
     setPreferences((current) => {
       const next = setPeakKwpInPrefs(current, peakKwp);
+      writePreferences(next);
+      return next;
+    });
+  }, []);
+
+  const setMeteoFranceKey = useCallback((key: string | null) => {
+    setPreferences((current) => {
+      const next = setApiKeyInPrefs(current, 'meteofrance', key);
       writePreferences(next);
       return next;
     });
@@ -184,6 +195,7 @@ export function usePreferences(): PreferencesApi {
     setTheme,
     setQuickReading,
     setPeakKwp,
+    setMeteoFranceKey,
     addAlert,
     toggleAlert,
     removeAlert,

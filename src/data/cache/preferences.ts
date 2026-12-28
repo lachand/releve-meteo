@@ -114,6 +114,20 @@ export function validApiKey(value: unknown): string | null {
   return API_KEY_FORMAT.test(trimmed) ? trimmed : null;
 }
 
+/**
+ * Une empreinte courte (FNV-1a sur 32 bits) d'une cle, pour recharger un jeu de donnees quand la cle
+ * change sans jamais mettre la cle elle-meme dans un identifiant. Ce n'est pas un condensat
+ * cryptographique : elle ne protege rien, elle distingue deux cles saisies a la suite.
+ */
+export function apiKeyFingerprint(key: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < key.length; index += 1) {
+    hash ^= key.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
 /** Les cles relues du stockage : une entree absente, d'un enregistrement ancien ou abimee vaut `null`. */
 function readApiKeys(stored: unknown): Preferences['apiKeys'] {
   const keys = (typeof stored === 'object' && stored !== null ? stored : {}) as Record<

@@ -184,6 +184,40 @@ describe('usePreferences', () => {
     expect(localStorage.getItem('autre-application:cle')).toBe('a garder');
   });
 
+  it('retient la clé de Météo-France saisie, sur cet appareil, sans les espaces du copier-coller', () => {
+    const { result } = renderHook(() => usePreferences());
+    act(() => result.current.setMeteoFranceKey('  cle-meteofrance-1234  '));
+
+    expect(result.current.preferences.apiKeys.meteofrance).toBe('cle-meteofrance-1234');
+    const stored = JSON.parse(localStorage.getItem('meteo-fr:prefs') ?? 'null') as {
+      apiKeys: { meteofrance: string | null; infoclimat: string | null };
+    };
+    expect(stored.apiKeys).toEqual({ meteofrance: 'cle-meteofrance-1234', infoclimat: null });
+  });
+
+  it('n’enregistre jamais une clé à moitié valide : une valeur illisible ou effacée vaut null', () => {
+    const { result } = renderHook(() => usePreferences());
+    act(() => result.current.setMeteoFranceKey('cle-meteofrance-1234'));
+    act(() => result.current.setMeteoFranceKey('trop court'));
+    expect(result.current.preferences.apiKeys.meteofrance).toBeNull();
+
+    act(() => result.current.setMeteoFranceKey('cle-meteofrance-1234'));
+    act(() => result.current.setMeteoFranceKey(null));
+    expect(result.current.preferences.apiKeys.meteofrance).toBeNull();
+  });
+
+  it('purgeLocalData efface aussi la clé de Météo-France', async () => {
+    const { result } = renderHook(() => usePreferences());
+    act(() => result.current.setMeteoFranceKey('cle-meteofrance-1234'));
+
+    await act(async () => {
+      await result.current.purgeLocalData();
+    });
+
+    expect(result.current.preferences.apiKeys.meteofrance).toBeNull();
+    expect(localStorage.getItem('meteo-fr:prefs') ?? '').not.toContain('cle-meteofrance-1234');
+  });
+
   it('purgeLocalData efface aussi les cartes téléchargées', async () => {
     // Les tuiles gardees disent quelles zones l'utilisateur a regardees : « tout effacer » les compte.
     const { result } = renderHook(() => usePreferences());

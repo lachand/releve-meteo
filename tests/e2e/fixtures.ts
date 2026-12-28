@@ -33,6 +33,7 @@ const ALLOWED_EXTERNAL_HOSTNAMES: ReadonlySet<string> = new Set([
   'tilecache.rainviewer.com',
   'api.rainviewer.com',
   'view.eumetsat.int',
+  'public-api.meteofrance.fr',
 ]);
 
 function isAllowedRequestUrl(rawUrl: string): boolean {

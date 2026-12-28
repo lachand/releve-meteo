@@ -41,7 +41,8 @@ function nextDate(date: string): string {
   return new Date(Date.parse(`${date}T12:00:00Z`) + DAY_MS).toISOString().slice(0, 10);
 }
 
-function dayWord(date: string, today: string): string {
+/** « aujourd’hui », « demain », ou le jour de la semaine ; `date` et `today` en 'AAAA-MM-JJ'. */
+export function dayWord(date: string, today: string): string {
   if (date === today) {
     return 'aujourd’hui';
   }

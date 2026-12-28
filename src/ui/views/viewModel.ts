@@ -19,6 +19,7 @@ import type { StationTrace } from '../../domain/stationTrace';
 import type { LeadScores } from '../../domain/leadScores';
 import type { YesterdayReview } from '../../domain/yesterdayReview';
 import type { VigilanceSummary } from '../../domain/vigilance';
+import type { AvalancheView } from '../avalancheView';
 import type {
   AlertRule,
   NewAlertRule,
@@ -90,6 +91,8 @@ export interface ForecastViewModel {
   /** Vigilance Meteo-France du departement, et sa synthese a l'instant. */
   readonly vigilance: DatasetState<VigilanceReport>;
   readonly vigilanceSummary: VigilanceSummary | null;
+  /** Feuillet du bulletin d'avalanche ; null hors massif (et pendant la lecture des contours). */
+  readonly avalanche: AvalancheView | null;
   readonly episodes: readonly PhenomenonEpisode[];
   readonly explanation: SelectionExplanation;
   readonly windUnit: Preferences['units']['wind'];
@@ -107,6 +110,8 @@ export interface ForecastViewModel {
    * jusqu'a lui (au lieu de revenir en haut de page).
    */
   readonly navigate: (view: ViewKey, sectionId?: string) => void;
+  /** Ouvre les reglages (la saisie de la cle du bulletin d'avalanche, par exemple). */
+  readonly openSettings: () => void;
   /** Lieux favoris, dans l'ordre choisi. */
   readonly favourites: readonly Place[];
   /** Ouvre le releve d'un autre lieu, dans la vue courante. */

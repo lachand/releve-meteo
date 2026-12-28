@@ -58,6 +58,9 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto(LYON_URL);
     await page.getByRole('button', { name: 'Réglages' }).click();
     await expect(page.getByRole('region', { name: 'Veille en arrière-plan' })).toBeVisible();
+    // Le réglage de la clé du bulletin d'avalanche est chargé à la demande : on l'attend, pour que axe lise
+    // toujours le panneau (son champ masqué et ses trois commandes) et non son texte d'attente.
+    await expect(page.getByLabel('Clé API Météo-France')).toBeVisible();
     expect(await violations(page)).toEqual([]);
   });
 }

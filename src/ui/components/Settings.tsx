@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import type { Preferences } from '../../domain/types';
 import type { ApkUpdate } from '../hooks/useApkUpdate';
 import type { BackgroundWatch } from '../hooks/useBackgroundWatch';
@@ -9,6 +9,12 @@ import { OfflineMapsPanel } from './OfflineMapsPanel';
 import styles from './Settings.module.css';
 import { WatchSettings } from './WatchSettings';
 
+// Le reglage de la cle du bulletin d'avalanche ne sert qu'a ceux qui en veulent un : son code (et celui
+// de ses phrases) n'est charge qu'a l'ouverture des reglages.
+const AvalancheKeyPanel = lazy(() =>
+  import('./AvalancheKeyPanel').then((m) => ({ default: m.AvalancheKeyPanel })),
+);
+
 interface SettingsProps {
   readonly preferences: Preferences;
   readonly onSetWindUnit: (wind: Preferences['units']['wind']) => void;
@@ -17,6 +23,8 @@ interface SettingsProps {
   readonly onSetQuickReading?: (quick: boolean) => void;
   /** Puissance crete solaire ; absente, la section n'est pas montree. */
   readonly onSetPeakKwp?: (peakKwp: number | null) => void;
+  /** Cle de l'API des bulletins d'avalanche de Meteo-France ; absente, la section n'est pas montree. */
+  readonly onSetMeteoFranceKey?: (key: string | null) => void;
   /** Sauvegarde et restauration ; absente, la section n'est pas montrée. */
   readonly onRestored?: () => void;
   readonly onPurge: () => Promise<void>;
@@ -33,6 +41,7 @@ export function Settings({
   onSetTheme,
   onSetQuickReading,
   onSetPeakKwp,
+  onSetMeteoFranceKey,
   onRestored,
   onPurge,
   onClose,
@@ -102,8 +111,9 @@ export function Settings({
             />
             <span>
               Lecture rapide : l’accueil ne garde que le bulletin du moment, la pluie au quart
-              d’heure et le créneau sec, en grand. Les vigilances et vos alertes restent affichées,
-              et toutes les autres vues restent à un onglet.
+              d’heure et le créneau sec, en grand. Les vigilances, vos alertes et le bulletin
+              d’avalanche, si vous l’avez réglé, restent affichés, et toutes les autres vues restent
+              à un onglet.
             </span>
           </label>
         </section>
@@ -132,6 +142,15 @@ export function Settings({
             sans tenir compte de l’orientation ni des masques. Enregistrée sur cet appareil.
           </p>
         </section>
+      )}
+
+      {onSetMeteoFranceKey !== undefined && (
+        <Suspense fallback={<p className={styles.explanation}>Chargement du réglage de la clé…</p>}>
+          <AvalancheKeyPanel
+            savedKey={preferences.apiKeys.meteofrance}
+            onSave={onSetMeteoFranceKey}
+          />
+        </Suspense>
       )}
 
       {watch !== undefined && <WatchSettings watch={watch} />}

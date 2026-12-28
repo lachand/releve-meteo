@@ -49,13 +49,16 @@ function hostsInCode(): string[] {
 
 /**
  * Des liens que l'utilisateur ouvre lui-meme (mentions des cartes, bouton de la carte officielle de
- * vigilance, telechargement de l'APK) : l'application ne les lit pas, rien ne part avant le clic.
+ * vigilance, bulletin officiel d'avalanche et portail ou se cree la cle de l'API, telechargement de
+ * l'APK) : l'application ne les lit pas, rien ne part avant le clic.
  */
 const LINKS_ONLY = new Set([
   'www.rainviewer.com',
   'www.openstreetmap.org',
   'www.eumetsat.int',
   'vigilance.meteofrance.fr',
+  'meteofrance.com',
+  'portail-api.meteofrance.fr',
   'github.com',
 ]);
 
@@ -69,6 +72,15 @@ describe('public/confidentialite.html', () => {
     const present = new Set(hostsInCode());
     const stale = [...LINKS_ONLY].filter((host) => !present.has(host));
     expect(stale).toEqual([]);
+  });
+
+  it('dit que le bulletin d’avalanche n’est demandé qu’avec une clé, sans position, et que la clé ne quitte pas l’appareil', () => {
+    expect(text).toContain('Seulement si vous avez saisi');
+    expect(text).toContain('numéro du massif');
+    expect(text).toContain('jamais ses coordonnées');
+    expect(text).toContain('dans l’en-tête de la requête, jamais dans l’adresse');
+    expect(text).toContain('Sans clé, Relevé n’envoie rien à ce service');
+    expect(text).toContain('n’entre ni dans la sauvegarde en fichier');
   });
 
   it('dit ce qui reste sur l’appareil, et comment l’effacer avec le bouton qui existe', () => {
