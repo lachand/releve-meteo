@@ -1258,11 +1258,12 @@ describe('App : mises à jour de l’application Android', { timeout: 30000 }, (
     return { ...live(releaseRaw), body: notes };
   }
 
-  function installApp(code: number): void {
+  function installApp(code: number, channel = 'direct'): void {
     Object.defineProperty(window, 'ReleveAndroid', {
       configurable: true,
       value: {
-        appVersion: () => JSON.stringify({ versionCode: code, versionName: `0.1.${code}` }),
+        appVersion: () =>
+          JSON.stringify({ versionCode: code, versionName: `0.1.${code}`, channel }),
       },
     });
   }
@@ -1354,6 +1355,33 @@ describe('App : mises à jour de l’application Android', { timeout: 30000 }, (
     });
     expect(calls).toBe(0);
     expect(screen.queryByText(/Une nouvelle version de l’application/)).not.toBeInTheDocument();
+  });
+
+  it('dans la version de Google Play : ne demande rien à GitHub, ne propose rien, renvoie à Google Play', async () => {
+    installApp(12, 'play');
+    let calls = 0;
+    server.use(...liveHandlers());
+    server.use(
+      http.get(APK_RELEASE_URL, () => {
+        calls += 1;
+        return HttpResponse.json(releaseSaying(14));
+      }),
+    );
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    expect(calls).toBe(0);
+    expect(screen.queryByText(/Une nouvelle version de l’application/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Réglages' }));
+    const panel = await screen.findByRole('region', { name: 'Application Android' });
+    expect(within(panel).getByText(/Version installée : 0\.1\.12/)).toBeInTheDocument();
+    expect(within(panel).getByText(/Google Play/)).toBeInTheDocument();
+    expect(within(panel).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(panel).queryByRole('link')).not.toBeInTheDocument();
+    expect(calls).toBe(0);
   });
 
   it('dit dans les réglages ce que la publication dit, et vérifie à la demande', async () => {

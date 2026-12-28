@@ -655,13 +655,15 @@ export function rainReliability(records): RainReliability | null;   // 6 tranche
 Faut-il proposer une mise à jour de l'application Android ? (J11.) Pur : aucune lecture du réseau ni de l'appareil, tout est paramètre.
 
 ```ts
+export type AppChannel = 'direct' | 'play';                         // l'APK de GitHub, ou Google Play (J10)
 export interface ApkVersion { code: number; name: string }          // le numéro qu'Android compare, et le nom affiché
 export interface PublishedApk { version: ApkVersion; commit: string | null }
 export type UpdateState = 'unknown' | 'current' | 'available';
 export interface UpdateOffer { state: UpdateState; newer: PublishedApk | null; showBanner: boolean }
 export function parseApkNotes(notes: unknown): PublishedApk | null;       // « Version : 0.1.14 (code 14) » et « Commit : 920bf07 »
 export function parseAssetDigest(digest: unknown): string | null;         // « sha256:<64 hexadécimaux> », en minuscules
-export function parseInstalledVersion(text: unknown): ApkVersion | null;  // {"versionCode":14,"versionName":"0.1.14"}
+export function parseInstalledVersion(text: unknown): ApkVersion | null;  // {"versionCode":14,"versionName":"0.1.14","channel":"direct"}
+export function parseInstalledChannel(text: unknown): AppChannel | null;  // « direct » ou « play » exactement, sinon null
 export function updateOffer(input: { installed: ApkVersion; published: PublishedApk | null; postponedCode: number | null }): UpdateOffer;
 ```
 
@@ -1065,7 +1067,7 @@ export function settleRainWithReanalysis(place): Promise<HttpResult<DatasetResul
 L'APK n'est dans aucun magasin : elle est publiée en pré-publication `apk-latest` du dépôt (`scripts/publish-apk.sh`), et la page web qu'elle embarque ne change qu'avec une nouvelle APK. L'application propose donc elle-même la mise à jour. **Seule l'application Android le fait** (le pont natif `ReleveAndroid.appVersion` est absent d'un navigateur : aucune requête ne part).
 
 ```
-page (useApkUpdate)  --appVersion()-->  Android (AppVersion.kt)   {"versionCode":14,"versionName":"0.1.14"}
+page (useApkUpdate)  --appVersion()-->  Android (AppVersion.kt)   {"versionCode":14,"versionName":"0.1.14","channel":"direct"}
 page                 --GET-->           api.github.com/repos/<depot>/releases/tags/apk-latest   (anonyme, sans paramètre)
 page                 compare les numéros sur l'appareil ; « Télécharger » = lien fixe, ouvert dans le navigateur du téléphone
 ```
@@ -1080,7 +1082,7 @@ export function fetchApkRelease(): Promise<HttpResult<ApkRelease>>;
 // repository.ts
 export function getApkRelease(options?: { force?: boolean }): Promise<HttpResult<DatasetResult<ApkRelease>>>;   // genre 'apkRelease' v1, TTL 6 h
 // data/cache/apkUpdatePostponed.ts : clé « meteo-fr:apk-update-postponed », hors préférences et hors sauvegarde
-// pwa/androidApp.ts : androidInstalledVersion(): ApkVersion | null
+// pwa/androidApp.ts : androidInstalledVersion(): ApkVersion | null ; androidInstallChannel(): AppChannel | null
 ```
 
 - **Vie privée** : une seule requête GET, sans paramètre ni en-tête d'identification, vers un hôte public ; ni lieu, ni identifiant, ni version installée n'en partent (la comparaison se fait sur l'appareil). Un test du client le garde (aucun paramètre, aucun en-tête d'autorisation ni de cookie). `api.github.com` figure dans `API_HOSTS` du service worker (rien n'est gardé par lui) et dans la liste d'hôtes de la page « Sources ».
@@ -1089,7 +1091,7 @@ export function getApkRelease(options?: { force?: boolean }): Promise<HttpResult
 - **Les notes sont un contrat entre deux fichiers** : `scripts/apk-notes.sh` les écrit (« Version : 0.1.<n> (code <n>) », avec le numéro d'exécution de la CI, le même que `versionCode` et `versionName` dans `android/app/build.gradle.kts`) et `parseApkNotes` les lit. `tests/apkNotes.test.ts` fait passer les notes du vrai script dans le vrai lecteur. Avant de publier, le script relit la version écrite **dans l'APK** (`aapt2 dump badging`) et **refuse de publier** si elle diffère de celle que les notes diraient : sinon l'application proposerait sans fin une mise à jour déjà installée. Sans `aapt2`, il avertit sans bloquer.
 - **Pas d'installation directe** : le lien s'ouvre dans le navigateur du téléphone (`shouldOverrideUrlLoading` ouvre tout lien hors de l'application dans le navigateur) et Android demande lui-même de confirmer l'installation ; l'application n'installe jamais rien seule. L'installation directe (téléchargement dans l'application puis `PackageInstaller`) n'est pas faite.
 - **Le même appareil, la même clé** : l'APK est signée par la clé de debug du dépôt (`android/app/debug.keystore`), ce qui permet d'installer une version plus récente par-dessus. Cette clé est publique : elle ne prouve pas la provenance (voir « Sources »).
-- **Absent d'une variante Play Store** (J10) : une application distribuée par la boutique se met à jour par la boutique (le règlement de Google Play est à relire au moment de J10), l'appel est donc à retirer de cette variante.
+- **Deux canaux de distribution** (J10) : `android/app/build.gradle.kts` définit deux variantes du même code, `direct` (l'APK de GitHub) et `play` (le paquet de Google Play), et `BuildConfig.CHANNEL` dit laquelle est construite. Le pont ajoute ce canal à la version (`"channel":"direct"`). **Seul « direct » lit GitHub et propose un fichier** : le règlement de Google Play interdit à une application de se mettre à jour par une autre voie que Google Play (relu le 28 décembre 2026). Dans la variante `play`, `useApkUpdate` ne lit rien (aucune requête vers `api.github.com`), ne rend aucune offre, et **Réglages > Application Android** dit seulement la version et que Google Play la met à jour (ni lien, ni bouton). **Refus par défaut** : un canal absent, inconnu ou mal écrit (`parseInstalledChannel` n'accepte que « direct » et « play », en minuscules, sans espace) est traité comme « pas direct » ; l'application ne propose alors rien et ne montre pas le feuillet. Le canal est la variante elle-même, pas un réglage : un paquet `play` ne peut pas oublier de le dire. Gardé par `ChannelTest` dans chaque variante (JVM), `InstalledVersionTest` (émulateur, variante `direct`), les essais du hook, du feuillet et d'`App`, et `tests/e2e/apk-update.spec.ts` (aucune requête à GitHub dans la variante `play`).
 - **Poser le bandeau** : au-dessus de la barre d'onglets, hors du flux (aucun décalage), masqué quand les réglages sont ouverts (ils disent la même chose). **Réglages > Application Android** : version installée, ce que dit la publication, dernière lecture, lien « Télécharger l'APK » quand une version est plus récente, « Vérifier maintenant », empreinte dans un élément replié.
 - **Purge** : « Purger les données locales » efface aussi la version repoussée.
 - **Capture** : `tests/fixtures/live/github-release-apk-latest.json` (28 décembre 2026, les seuls champs lus). Contrôle hebdomadaire : `tests/contract/apkRelease.contract.ts` (forme, empreinte, taille, lien qui sert un fichier ZIP).

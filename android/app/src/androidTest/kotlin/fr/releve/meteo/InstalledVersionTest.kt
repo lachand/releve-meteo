@@ -30,4 +30,15 @@ class InstalledVersionTest {
         assertTrue("numero de version : $code", code >= 1)
         assertEquals("0.1.$code", name)
     }
+
+    /**
+     * Le canal est celui de la variante installee : la CI essaie « direct » (l'APK de GitHub), la seule
+     * dont la page propose les mises a jour par un lien.
+     */
+    @Test
+    fun theBridgeSaysTheChannelOfTheInstalledBuild() {
+        val said = Json.parseToJsonElement(AppVersion.read(context)).jsonObject
+        assertEquals(BuildConfig.CHANNEL, said.getValue("channel").jsonPrimitive.content)
+        assertEquals("direct", BuildConfig.CHANNEL)
+    }
 }

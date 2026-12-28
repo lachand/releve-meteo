@@ -21,6 +21,28 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    buildFeatures {
+        // BuildConfig.CHANNEL : le canal de distribution de la variante, dit a la page (AppVersion.kt).
+        buildConfig = true
+    }
+
+    // Deux variantes du meme code, pour deux circuits de distribution. « direct » est l'APK publie sur
+    // GitHub : l'application y propose ses mises a jour par un lien (src/domain/apkUpdate.ts). « play » est
+    // le paquet de Google Play, qui met l'application a jour lui-meme : sa regle interdit a une application
+    // de se mettre a jour par une autre voie, donc la page n'y propose jamais de fichier a telecharger.
+    // Le canal est la variante elle-meme : un paquet « play » ne peut pas oublier de le dire.
+    flavorDimensions += "channel"
+    productFlavors {
+        create("direct") {
+            dimension = "channel"
+            buildConfigField("String", "CHANNEL", "\"direct\"")
+        }
+        create("play") {
+            dimension = "channel"
+            buildConfigField("String", "CHANNEL", "\"play\"")
+        }
+    }
+
     signingConfigs {
         // Cle de debug du depot, publique par construction (mot de passe standard d'Android) : sans
         // elle, chaque build de la CI genere sa propre cle et Android refuse la mise a jour d'un

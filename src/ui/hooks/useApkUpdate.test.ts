@@ -27,10 +27,17 @@ function answer(value: ApkRelease, stale = false): HttpResult<DatasetResult<ApkR
 
 const FAILURE: HttpResult<DatasetResult<ApkRelease>> = { ok: false, failure: { kind: 'network' } };
 
-function installApp(versionCode = 12): void {
+function installApp(versionCode = 12, channel: string | null = 'direct'): void {
   Object.defineProperty(window, 'ReleveAndroid', {
     configurable: true,
-    value: { appVersion: () => JSON.stringify({ versionCode, versionName: `0.1.${versionCode}` }) },
+    value: {
+      appVersion: () =>
+        JSON.stringify({
+          versionCode,
+          versionName: `0.1.${versionCode}`,
+          ...(channel === null ? {} : { channel }),
+        }),
+    },
   });
 }
 
@@ -58,6 +65,54 @@ describe('useApkUpdate : hors de l application Android', () => {
     const { result } = renderHook(() => useApkUpdate());
     expect(result.current.status).toBe('idle');
     expect(getApkRelease).not.toHaveBeenCalled();
+  });
+});
+
+describe('useApkUpdate : selon le canal de distribution', () => {
+  it('dans la version de Google Play : ni lecture de GitHub, ni offre, ni bouton de verification', async () => {
+    installApp(12, 'play');
+    const { result } = renderHook(() => useApkUpdate());
+    expect(result.current).toMatchObject({
+      installed: { code: 12, name: '0.1.12' },
+      channel: 'play',
+      status: 'idle',
+      offer: null,
+      release: null,
+    });
+    act(() => result.current.check());
+    await Promise.resolve();
+    expect(getApkRelease).not.toHaveBeenCalled();
+    expect(result.current.status).toBe('idle');
+  });
+
+  it('sans canal dit par l application : rien n est lu ni proposé (refus par défaut)', async () => {
+    installApp(12, null);
+    const { result } = renderHook(() => useApkUpdate());
+    expect(result.current).toMatchObject({ channel: null, status: 'idle', offer: null });
+    act(() => result.current.check());
+    await Promise.resolve();
+    expect(getApkRelease).not.toHaveBeenCalled();
+  });
+
+  it('avec un canal inconnu : rien n est lu ni proposé', async () => {
+    installApp(12, 'store');
+    const { result } = renderHook(() => useApkUpdate());
+    expect(result.current.channel).toBeNull();
+    await Promise.resolve();
+    expect(getApkRelease).not.toHaveBeenCalled();
+  });
+
+  it('dans la version de GitHub : lit la publication, comme avant', async () => {
+    installApp(12, 'direct');
+    const { result } = renderHook(() => useApkUpdate());
+    expect(result.current.channel).toBe('direct');
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(getApkRelease).toHaveBeenCalledTimes(1);
+  });
+
+  it('hors de l application : pas de canal', () => {
+    const { result } = renderHook(() => useApkUpdate());
+    expect(result.current.channel).toBeNull();
   });
 });
 

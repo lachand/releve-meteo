@@ -17,15 +17,24 @@ const APK_URL =
   'https://github.com/lachand/releve-meteo/releases/download/apk-latest/releve-debug.apk';
 const BANNER = 'Une nouvelle version de l’application est disponible';
 
-async function installApp(page: Page, versionCode: number): Promise<void> {
-  await page.addInitScript((code) => {
-    Object.defineProperty(window, 'ReleveAndroid', {
-      configurable: true,
-      value: {
-        appVersion: () => JSON.stringify({ versionCode: code, versionName: `0.1.${code}` }),
-      },
-    });
-  }, versionCode);
+/** `channel` est ce que dit la variante construite : « direct » (l'APK de GitHub) ou « play » (Google Play). */
+async function installApp(page: Page, versionCode: number, channel = 'direct'): Promise<void> {
+  await page.addInitScript(
+    ({ code, installChannel }) => {
+      Object.defineProperty(window, 'ReleveAndroid', {
+        configurable: true,
+        value: {
+          appVersion: () =>
+            JSON.stringify({
+              versionCode: code,
+              versionName: `0.1.${code}`,
+              channel: installChannel,
+            }),
+        },
+      });
+    },
+    { code: versionCode, installChannel: channel },
+  );
 }
 
 function githubRequests(page: Page): { readonly count: () => number } {
@@ -116,6 +125,49 @@ test('ne demande rien à GitHub et ne propose rien hors de l’application Andro
   expect(requests.count()).toBe(0);
   await expect(page.getByText(BANNER)).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Application Android' })).toHaveCount(0);
+});
+
+test('dans la version de Google Play : aucune requête à GitHub, aucune offre, aucun lien vers un fichier', async ({
+  page,
+}) => {
+  const requests = githubRequests(page);
+  await installApp(page, 12, 'play');
+  // Une publication plus recente existe : la version de Google Play ne doit ni la lire ni la proposer.
+  await stubApis(page, { apkRelease: { versionCode: 14 } });
+  await page.goto(LYON_URL);
+  await expect(page.getByRole('heading', { level: 1, name: 'Lyon' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByText(BANNER)).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Réglages' }).click();
+  const panel = page.getByRole('region', { name: 'Application Android' });
+  await expect(panel).toContainText('Version installée : 0.1.12');
+  await expect(panel).toContainText('Google Play');
+  await expect(panel.getByRole('link')).toHaveCount(0);
+  await expect(panel.getByRole('button')).toHaveCount(0);
+  await expect(panel).not.toContainText(/GitHub|APK|SHA-256/);
+  await expect(page.locator('a[href*="releve-debug.apk"]')).toHaveCount(0);
+  expect(requests.count()).toBe(0);
+  expect(await violations(page)).toEqual([]);
+});
+
+test('sans canal dit par l’application : rien n’est lu ni proposé', async ({ page }) => {
+  const requests = githubRequests(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'ReleveAndroid', {
+      configurable: true,
+      value: { appVersion: () => JSON.stringify({ versionCode: 12, versionName: '0.1.12' }) },
+    });
+  });
+  await stubApis(page, { apkRelease: { versionCode: 14 } });
+  await page.goto(LYON_URL);
+  await expect(page.getByRole('heading', { level: 1, name: 'Lyon' })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: 'Réglages' }).click();
+  await expect(page.getByRole('region', { name: 'Veille en arrière-plan' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Application Android' })).toHaveCount(0);
+  await expect(page.getByText(BANNER)).toHaveCount(0);
+  expect(requests.count()).toBe(0);
 });
 
 test('ne propose rien quand la version installée est la dernière', async ({ page }) => {

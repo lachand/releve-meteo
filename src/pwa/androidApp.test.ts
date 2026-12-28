@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { androidApp, androidInstalledVersion } from './androidApp';
+import { androidApp, androidInstallChannel, androidInstalledVersion } from './androidApp';
 
 afterEach(() => {
   delete (window as unknown as Record<string, unknown>).ReleveAndroid;
@@ -56,5 +56,49 @@ describe('androidInstalledVersion', () => {
       },
     });
     expect(androidInstalledVersion()).toBeNull();
+  });
+});
+
+describe('androidInstallChannel', () => {
+  function bridgeSaying(text: unknown): void {
+    Object.defineProperty(window, 'ReleveAndroid', {
+      configurable: true,
+      value: { appVersion: () => text },
+    });
+  }
+
+  it('rend null dans un navigateur et dans une version qui ne dit pas la sienne', () => {
+    expect(androidInstallChannel()).toBeNull();
+    Object.defineProperty(window, 'ReleveAndroid', {
+      configurable: true,
+      value: { refreshWidgets: () => undefined },
+    });
+    expect(androidInstallChannel()).toBeNull();
+  });
+
+  it('lit le canal que le pont rend : l APK de GitHub ou Google Play', () => {
+    bridgeSaying('{"versionCode":12,"versionName":"0.1.12","channel":"direct"}');
+    expect(androidInstallChannel()).toBe('direct');
+    bridgeSaying('{"versionCode":12,"versionName":"0.1.12","channel":"play"}');
+    expect(androidInstallChannel()).toBe('play');
+  });
+
+  it('ne devine pas : un canal absent ou inconnu reste null', () => {
+    bridgeSaying('{"versionCode":12,"versionName":"0.1.12"}');
+    expect(androidInstallChannel()).toBeNull();
+    bridgeSaying('{"versionCode":12,"channel":"store"}');
+    expect(androidInstallChannel()).toBeNull();
+  });
+
+  it('rend null quand le pont lève une erreur', () => {
+    Object.defineProperty(window, 'ReleveAndroid', {
+      configurable: true,
+      value: {
+        appVersion: () => {
+          throw new Error('pont indisponible');
+        },
+      },
+    });
+    expect(androidInstallChannel()).toBeNull();
   });
 });

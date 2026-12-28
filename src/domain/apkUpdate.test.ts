@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { parseApkNotes, parseAssetDigest, parseInstalledVersion, updateOffer } from './apkUpdate';
+import {
+  parseApkNotes,
+  parseAssetDigest,
+  parseInstalledChannel,
+  parseInstalledVersion,
+  updateOffer,
+} from './apkUpdate';
 import type { ApkVersion, PublishedApk } from './apkUpdate';
 
 const SHA = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
@@ -118,6 +124,33 @@ describe('parseInstalledVersion', () => {
     expect(parseInstalledVersion('{"versionCode":0}')).toBeNull();
     expect(parseInstalledVersion('{"versionCode":1.5}')).toBeNull();
     expect(parseInstalledVersion('{"versionCode":2100000001}')).toBeNull();
+  });
+});
+
+describe('parseInstalledChannel', () => {
+  it('lit le canal de distribution que le pont de l application rend', () => {
+    expect(parseInstalledChannel('{"versionCode":12,"channel":"direct"}')).toBe('direct');
+    expect(parseInstalledChannel('{"versionCode":12,"channel":"play"}')).toBe('play');
+  });
+
+  it('ne rend rien d un canal absent, inconnu ou mal écrit : rien ne se propose alors', () => {
+    expect(parseInstalledChannel('{"versionCode":12}')).toBeNull();
+    expect(parseInstalledChannel('{"versionCode":12,"channel":""}')).toBeNull();
+    expect(parseInstalledChannel('{"versionCode":12,"channel":"Direct"}')).toBeNull();
+    expect(parseInstalledChannel('{"versionCode":12,"channel":" play "}')).toBeNull();
+    expect(parseInstalledChannel('{"versionCode":12,"channel":"store"}')).toBeNull();
+    expect(parseInstalledChannel('{"versionCode":12,"channel":7}')).toBeNull();
+    expect(parseInstalledChannel('{"versionCode":12,"channel":null}')).toBeNull();
+  });
+
+  it('ne rend rien d une réponse vide ou illisible', () => {
+    expect(parseInstalledChannel('{}')).toBeNull();
+    expect(parseInstalledChannel('')).toBeNull();
+    expect(parseInstalledChannel('pas du json')).toBeNull();
+    expect(parseInstalledChannel('null')).toBeNull();
+    expect(parseInstalledChannel('"direct"')).toBeNull();
+    expect(parseInstalledChannel(undefined)).toBeNull();
+    expect(parseInstalledChannel(12)).toBeNull();
   });
 });
 

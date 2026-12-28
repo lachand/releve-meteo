@@ -60,15 +60,19 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Unit tests and debug APK
+      # Deux variantes du meme code (android/app/build.gradle.kts) : « direct », l'APK de GitHub, et « play »,
+      # le paquet de Google Play. Les essais unitaires passent sur les deux ; le paquet de Google Play est
+      # construit a chaque envoi (non signe : la signature vient de secrets, voir PLAY_STORE.md) pour que la
+      # CI dise tout de suite quand il ne se construit plus, longtemps avant le jour d'une publication.
+      - name: Unit tests, debug APK and Play bundle
         working-directory: android
-        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+        run: ./gradlew --no-daemon :app:testDirectDebugUnitTest :app:testPlayDebugUnitTest :app:assembleDirectDebug :app:bundlePlayRelease
 
       - name: Upload the debug APK
         uses: actions/upload-artifact@v4
         with:
           name: releve-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/app/build/outputs/apk/direct/debug/app-direct-debug.apk
           if-no-files-found: error
 
       # L'application GitHub du telephone n'affiche pas les artefacts des Actions, et un artefact
@@ -80,7 +84,7 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/publish-apk.sh android/app/build/outputs/apk/debug/app-debug.apk
+        run: bash scripts/publish-apk.sh android/app/build/outputs/apk/direct/debug/app-direct-debug.apk
 
       - name: Enable KVM
         run: |
@@ -116,7 +120,7 @@ jobs:
           # de l'emulateur : on les recupere avant son arret, meme si un test echoue. En cas d'echec, le
           # journal complet de l'emulateur (systeme, evenements, noyau) est range avec les rapports : il
           # dira qui tue le processus (memoire du noyau, lmkd, Play Services).
-          script: ./gradlew --no-daemon :app:connectedDebugAndroidTest ; status=$? ; mkdir -p widget-screens app/build/outputs/androidTest-results ; adb pull /sdcard/Pictures/releve-widgets widget-screens || true ; if [ $status -ne 0 ] ; then adb logcat -b all -d > app/build/outputs/androidTest-results/emulator-logcat.txt ; adb shell dmesg > app/build/outputs/androidTest-results/emulator-dmesg.txt ; fi ; exit $status
+          script: ./gradlew --no-daemon :app:connectedDirectDebugAndroidTest ; status=$? ; mkdir -p widget-screens app/build/outputs/androidTest-results ; adb pull /sdcard/Pictures/releve-widgets widget-screens || true ; if [ $status -ne 0 ] ; then adb logcat -b all -d > app/build/outputs/androidTest-results/emulator-logcat.txt ; adb shell dmesg > app/build/outputs/androidTest-results/emulator-dmesg.txt ; fi ; exit $status
 
       - name: Show the trial timing
         if: always()

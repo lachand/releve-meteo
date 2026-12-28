@@ -4,8 +4,8 @@
  * l'objet n'existe pas et rien ne change.
  */
 
-import { parseInstalledVersion } from '../domain/apkUpdate';
-import type { ApkVersion } from '../domain/apkUpdate';
+import { parseInstalledChannel, parseInstalledVersion } from '../domain/apkUpdate';
+import type { AppChannel, ApkVersion } from '../domain/apkUpdate';
 
 export interface AndroidAppBridge {
   /** Demande un calcul immediat du contenu des widgets. */
@@ -21,8 +21,10 @@ export interface AndroidAppBridge {
    */
   readonly shareFile?: (name: string, mimeType: string, base64: string, title: string) => boolean;
   /**
-   * La version de l'application installee, en JSON : `{"versionCode":12,"versionName":"0.1.12"}`. Elle
-   * ne sert qu'a la comparer, sur l'appareil, a la derniere APK publiee (domain/apkUpdate.ts).
+   * La version de l'application installee, en JSON :
+   * `{"versionCode":12,"versionName":"0.1.12","channel":"direct"}`. Elle ne sert qu'a la comparer, sur
+   * l'appareil, a la derniere APK publiee (domain/apkUpdate.ts), et seulement quand le canal est
+   * « direct » (l'APK de GitHub) : la version de Google Play se met a jour par Google Play.
    */
   readonly appVersion?: () => string;
 }
@@ -42,6 +44,18 @@ export function androidNotificationsState(): AndroidNotificationsState | null {
 export function androidInstalledVersion(): ApkVersion | null {
   try {
     return parseInstalledVersion(androidApp()?.appVersion?.());
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Le canal par lequel l'application a ete installee (« direct » : l'APK de GitHub, « play » : Google
+ * Play), ou null hors de l'application, dans une version qui ne le dit pas, ou quand il est inconnu.
+ */
+export function androidInstallChannel(): AppChannel | null {
+  try {
+    return parseInstalledChannel(androidApp()?.appVersion?.());
   } catch {
     return null;
   }

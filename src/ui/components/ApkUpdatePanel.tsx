@@ -11,11 +11,29 @@ interface ApkUpdatePanelProps {
 /**
  * Reglages > Application Android : la version installee, ce que dit la publication de l'APK, et
  * de quoi verifier a la main. Montre seulement dans l'application (l'appelant ne le rend pas ailleurs).
+ *
+ * Selon le canal de distribution : l'APK de GitHub (« direct ») garde la verification et le lien ;
+ * la version de Google Play dit seulement sa version et que Google Play la met a jour (aucune lecture
+ * de GitHub, aucun lien, aucun bouton) ; un canal inconnu ne montre rien.
  */
 export function ApkUpdatePanel({ update }: ApkUpdatePanelProps) {
-  const { installed, release, offer } = update;
-  if (installed === null) {
+  const { installed, channel, release, offer } = update;
+  if (installed === null || channel === null) {
     return null;
+  }
+  if (channel === 'play') {
+    return (
+      <section className={settings.section} aria-labelledby="apk-titre">
+        <p className="eyebrow" id="apk-titre">
+          Application Android
+        </p>
+        <p className={settings.status}>Version installée : {versionLabel(installed)}.</p>
+        <p className={settings.explanation}>
+          Cette version vient de Google Play : c’est Google Play qui propose et installe les mises à
+          jour de Relevé. L’application ne cherche pas de nouvelle version elle-même.
+        </p>
+      </section>
+    );
   }
   const checking = update.status === 'checking';
   const checked = checkedSentence(update.checkedAt, update.stale);

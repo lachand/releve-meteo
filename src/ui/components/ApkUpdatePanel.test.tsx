@@ -17,6 +17,7 @@ const RELEASE: ApkRelease = {
 function update(overrides: Partial<ApkUpdate> = {}): ApkUpdate {
   return {
     installed: { code: 12, name: '0.1.12' },
+    channel: 'direct',
     status: 'ready',
     release: RELEASE,
     offer: { state: 'available', newer: RELEASE.published, showBanner: true },
@@ -109,5 +110,29 @@ describe('ApkUpdatePanel', () => {
     expect(screen.getByText(/requête anonyme/)).toBeInTheDocument();
     expect(screen.getByText(/jamais votre position/)).toBeInTheDocument();
     expect(screen.getByText(/Rien n’est téléchargé ni installé sans vous/)).toBeInTheDocument();
+  });
+
+  describe('selon le canal de distribution', () => {
+    const play = (): ApkUpdate =>
+      update({ channel: 'play', status: 'idle', release: null, offer: null, checkedAt: null });
+
+    it('dans la version de Google Play : dit la version et d où viennent les mises à jour', () => {
+      render(<ApkUpdatePanel update={play()} />);
+      expect(screen.getByRole('region', { name: 'Application Android' })).toBeInTheDocument();
+      expect(screen.getByText(/Version installée : 0\.1\.12/)).toBeInTheDocument();
+      expect(screen.getByText(/Google Play/)).toBeInTheDocument();
+    });
+
+    it('dans la version de Google Play : aucun lien vers l APK, aucune vérification, aucune mention de GitHub', () => {
+      render(<ApkUpdatePanel update={play()} />);
+      expect(screen.queryByRole('link')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+      expect(screen.queryByText(/GitHub|APK|SHA-256/)).not.toBeInTheDocument();
+    });
+
+    it('sans canal dit par l application : rien n est montré (refus par défaut)', () => {
+      const { container } = render(<ApkUpdatePanel update={update({ channel: null })} />);
+      expect(container).toBeEmptyDOMElement();
+    });
   });
 });

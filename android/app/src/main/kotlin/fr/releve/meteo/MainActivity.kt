@@ -164,8 +164,9 @@ class MainActivity : Activity() {
         fun notificationsState(): String = Notifier.state(applicationContext)
 
         /**
-         * La version installee, en JSON : {"versionCode":14,"versionName":"0.1.14"}. La page la compare a la
-         * derniere APK publiee pour proposer une mise a jour ; « {} » quand Android ne la donne pas.
+         * La version installee, en JSON : {"versionCode":14,"versionName":"0.1.14","channel":"direct"}. La
+         * page la compare a la derniere APK publiee pour proposer une mise a jour, et seulement quand le
+         * canal est « direct » (l'APK de GitHub) ; « {} » quand Android ne la donne pas.
          */
         @JavascriptInterface
         fun appVersion(): String = AppVersion.read(applicationContext)

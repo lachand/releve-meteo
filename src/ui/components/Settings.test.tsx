@@ -9,6 +9,7 @@ import { Settings } from './Settings';
 function apkUpdate(overrides: Partial<ApkUpdate> = {}): ApkUpdate {
   return {
     installed: { code: 12, name: '0.1.12' },
+    channel: 'direct',
     status: 'ready',
     release: { published: null, sha256: null, sizeBytes: null, uploadedAtUtcMs: null },
     offer: { state: 'unknown', newer: null, showBanner: false },
@@ -210,8 +211,19 @@ describe('Settings : application Android', () => {
     expect(screen.getByText(/Version installée : 0\.1\.12/)).toBeInTheDocument();
   });
 
+  it('dans la version de Google Play : le feuillet dit la version et renvoie à Google Play', () => {
+    renderSettings(
+      apkUpdate({ channel: 'play', status: 'idle', release: null, offer: null, checkedAt: null }),
+    );
+    expect(screen.getByRole('region', { name: 'Application Android' })).toBeInTheDocument();
+    expect(screen.getByText(/Google Play/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Vérifier maintenant/ })).not.toBeInTheDocument();
+  });
+
   it('ne montre rien dans un navigateur (aucune version installée à dire)', () => {
-    renderSettings(apkUpdate({ installed: null, status: 'idle', release: null, offer: null }));
+    renderSettings(
+      apkUpdate({ installed: null, channel: null, status: 'idle', release: null, offer: null }),
+    );
     expect(screen.queryByRole('region', { name: 'Application Android' })).not.toBeInTheDocument();
   });
 

@@ -12,6 +12,14 @@
  *   - « Plus tard » masque le bandeau pour une version, pas pour les suivantes.
  */
 
+/**
+ * Par ou l'application a ete distribuee. « direct » : l'APK de GitHub, qui ne se met pas a jour seule et
+ * dont les mises a jour sont proposees par ce module. « play » : Google Play, qui met l'application a
+ * jour lui-meme ; Google Play interdit a une application de se mettre a jour par une autre voie, et
+ * ses utilisateurs ne doivent jamais se voir proposer un fichier a telecharger ailleurs.
+ */
+export type AppChannel = 'direct' | 'play';
+
 export interface ApkVersion {
   /** Le numero croissant qu'Android compare (versionCode), un entier de 1 a 2 100 000 000. */
   readonly code: number;
@@ -105,6 +113,29 @@ export function parseInstalledVersion(text: unknown): ApkVersion | null {
   }
   const name = typeof versionName === 'string' ? versionName.trim() : '';
   return { code: versionCode, name: name === '' ? String(versionCode) : name };
+}
+
+/**
+ * Le canal de distribution, lu dans le texte que le pont de l'application rend :
+ * `{"versionCode":12,"versionName":"0.1.12","channel":"direct"}`. null quand le texte est vide, illisible,
+ * sans canal, ou avec un canal que ce code ne connait pas : l'appelant ne propose alors rien (refus par
+ * defaut, jamais un canal devine). La valeur doit etre exactement « direct » ou « play ».
+ */
+export function parseInstalledChannel(text: unknown): AppChannel | null {
+  if (typeof text !== 'string') {
+    return null;
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (typeof raw !== 'object' || raw === null) {
+    return null;
+  }
+  const { channel } = raw as { channel?: unknown };
+  return channel === 'direct' || channel === 'play' ? channel : null;
 }
 
 /**

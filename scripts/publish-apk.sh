@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Publie l'APK de debug comme piece de la pre-publication « apk-latest », EN PLACE.
-# Usage : scripts/publish-apk.sh chemin/vers/app-debug.apk
+# Usage : scripts/publish-apk.sh chemin/vers/app-direct-debug.apk
 # Variables fournies par Actions : GH_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA, GITHUB_REF_NAME.
 #
 # Pourquoi en place. L'ancienne etape supprimait la publication et son tag a chaque envoi, puis les
