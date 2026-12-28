@@ -49,13 +49,19 @@ test("l'impression ouvre les feuillets replies, puis les referme", async ({ page
   await openLyon(page);
   await expect(page.getByText('Modèle retenu', { exact: true })).toBeVisible({ timeout: 15000 });
 
-  const airDetails = page
-    .getByRole('heading', { name: 'Qualité de l’air et pollens' })
-    .locator('xpath=ancestor::details');
+  const airHeading = page.getByRole('heading', { name: 'Qualité de l’air et pollens' });
+  // Le feuillet doit exister avant tout : `not.toHaveAttribute` reussit aussi sur un element absent.
+  await expect(airHeading).toBeVisible();
+  const airDetails = airHeading.locator('xpath=ancestor::details');
   await expect(airDetails).not.toHaveAttribute('open', '');
 
-  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
-  await expect(airDetails).toHaveAttribute('open', '');
+  // `beforeprint` n'est envoye qu'une fois : un ecouteur pas encore pose, ou un feuillet remonte juste apres,
+  // l'ecarterait pour de bon (vu une fois sur 764 en CI, sous WebKit, passe au second essai ; non reproduit en
+  // local). Le renvoyer est sans effet de bord, l'etat « impression » n'etant qu'un booleen.
+  await expect(async () => {
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    await expect(airDetails).toHaveAttribute('open', '', { timeout: 1000 });
+  }).toPass({ timeout: 10000 });
 
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   await expect(airDetails).not.toHaveAttribute('open', '');
