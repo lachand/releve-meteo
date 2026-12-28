@@ -10,8 +10,9 @@ import { buildRainReanalysisUrl, mapRainReanalysis } from '../../src/data/client
 import { gridPoints } from '../../src/domain/grid';
 import { seaLevelOutlook } from '../../src/domain/marine';
 import { RAIN_CALIBRATION } from '../../src/domain/rainCalibration';
-import { addLocalDays, localIsoFromUtc } from '../../src/domain/time';
+import { addLocalDays } from '../../src/domain/time';
 import { DUNKERQUE, LYON, MARSEILLE, check, expectOk, expectSameShape, hasValue } from './support';
+import { serviceToday } from './serviceDay';
 
 /** Le type de l'argument d'un mapper dont l'interface brute n'est pas exportee. */
 type RawOf<F extends (raw: never) => unknown> = Parameters<F>[0];
@@ -57,7 +58,9 @@ describe('Open-Meteo : normales climatiques (archive-api.open-meteo.com)', () =>
 
 describe('Open-Meteo : pluie de la réanalyse ERA5 (bilan des probabilités annoncées)', () => {
   it('donne la pluie horaire d’ERA5, publiée avec environ cinq jours de retard', async () => {
-    const today = localIsoFromUtc(Date.now()).slice(0, 10);
+    // Le jour du service (UTC), pas celui de Paris : apres minuit a Paris, `end_date` serait demain pour lui
+    // et la requete serait refusee (HTTP 400, vu sur la CI a 23 h 01 UTC le 28 decembre).
+    const today = serviceToday(Date.now());
     const raw = expectOk(
       'pluie ERA5',
       await request<unknown>(
