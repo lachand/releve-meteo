@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OwnReading } from '../../domain/ownReadings';
 import {
+  clearOwnReadings,
   readOwnReadings,
   resetMemoryOwnReadingsForTests,
   writeOwnReadings,
@@ -51,5 +52,23 @@ describe('ownReadingsStore', () => {
     });
     writeOwnReadings([READING]);
     expect(readOwnReadings()).toEqual([READING]);
+  });
+
+  it('clearOwnReadings efface la saisie, et son repli en memoire quand le stockage est ferme', () => {
+    writeOwnReadings([READING]);
+    clearOwnReadings();
+    expect(readOwnReadings()).toEqual([]);
+    expect(localStorage.length).toBe(0);
+
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('stockage ferme');
+    });
+    writeOwnReadings([READING]);
+    expect(readOwnReadings()).toEqual([READING]);
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('stockage ferme');
+    });
+    clearOwnReadings();
+    expect(readOwnReadings()).toEqual([]);
   });
 });

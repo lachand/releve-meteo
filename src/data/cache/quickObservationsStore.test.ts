@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { QuickObservation } from '../../domain/quickObservation';
 import {
+  clearQuickObservations,
   readQuickObservations,
   resetMemoryQuickObservationsForTests,
   writeQuickObservations,
@@ -61,6 +62,24 @@ describe('quickObservationsStore', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('acces refuse');
     });
+    expect(readQuickObservations()).toEqual([]);
+  });
+
+  it('clearQuickObservations efface la saisie, et son repli en memoire quand le stockage est ferme', () => {
+    writeQuickObservations([OBSERVATION]);
+    clearQuickObservations();
+    expect(readQuickObservations()).toEqual([]);
+    expect(localStorage.length).toBe(0);
+
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('stockage ferme');
+    });
+    writeQuickObservations([OBSERVATION]);
+    expect(readQuickObservations()).toEqual([OBSERVATION]);
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('stockage ferme');
+    });
+    clearQuickObservations();
     expect(readQuickObservations()).toEqual([]);
   });
 });

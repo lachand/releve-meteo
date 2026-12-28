@@ -4,7 +4,14 @@ import { readPostponedApk, writePostponedApk } from '../../data/cache/apkUpdateP
 import * as db from '../../data/cache/db';
 import { readLastPlace, writeLastPlace } from '../../data/cache/lastPlace';
 import { defaultPreferences, resetMemoryPreferencesForTests } from '../../data/cache/preferences';
+import { readOwnReadings, writeOwnReadings } from '../../data/cache/ownReadingsStore';
+import {
+  readQuickObservations,
+  writeQuickObservations,
+} from '../../data/cache/quickObservationsStore';
 import { readRecentPlaces, writeRecentPlaces } from '../../data/cache/recentPlaces';
+import type { OwnReading } from '../../domain/ownReadings';
+import type { QuickObservation } from '../../domain/quickObservation';
 import type { Place } from '../../domain/types';
 import * as storage from '../../pwa/storage';
 import { usePreferences } from './usePreferences';
@@ -122,6 +129,57 @@ describe('usePreferences', () => {
 
     expect(readLastPlace()).toBeNull();
     expect(readRecentPlaces()).toEqual([]);
+  });
+
+  it('purgeLocalData oublie aussi les observations rapides et les relevés personnels', async () => {
+    // Ce que l'utilisateur a saisi lui-meme : la page de confidentialite promet que « Purger » l'efface.
+    const quick: QuickObservation = {
+      id: 'virieu|2026-10-03T16:00',
+      placeId: virieu.id,
+      takenAt: 1_790_000_000_000,
+      hour: '2026-10-03T16:00',
+      nature: 'rain',
+      models: [
+        { model: 'arome', precipitation: 0.8, snowfall: 0, visibility: null, weatherCode: 61 },
+      ],
+    };
+    const reading: OwnReading = {
+      placeId: virieu.id,
+      date: '2026-10-03',
+      tempMax: 20,
+      tempMin: null,
+      rain: 1.5,
+    };
+    writeQuickObservations([quick]);
+    writeOwnReadings([reading]);
+    const { result } = renderHook(() => usePreferences());
+
+    await act(async () => {
+      await result.current.purgeLocalData();
+    });
+
+    expect(readQuickObservations()).toEqual([]);
+    expect(readOwnReadings()).toEqual([]);
+  });
+
+  it('purgeLocalData ne laisse aucune clé de l’application dans le stockage local, sauf les réglages remis à zéro', async () => {
+    // Garde generale : une cle ajoutee un jour sans que la purge la connaisse est quand meme balayee.
+    localStorage.setItem('meteo-fr:section:air', 'open');
+    localStorage.setItem('meteo-fr:une-cle-future', '{"lieu":"Virieu"}');
+    localStorage.setItem('autre-application:cle', 'a garder');
+    const { result } = renderHook(() => usePreferences());
+    act(() => result.current.addFavourite(virieu));
+
+    await act(async () => {
+      await result.current.purgeLocalData();
+    });
+
+    const left = Object.keys(localStorage).filter((key) => key.startsWith('meteo-fr:'));
+    expect(left).toEqual(['meteo-fr:prefs']);
+    expect(JSON.parse(localStorage.getItem('meteo-fr:prefs') ?? 'null')).toEqual(
+      defaultPreferences(),
+    );
+    expect(localStorage.getItem('autre-application:cle')).toBe('a garder');
   });
 
   it('purgeLocalData oublie aussi la mise à jour de l’application repoussée', async () => {

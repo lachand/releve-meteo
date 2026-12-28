@@ -3,7 +3,9 @@ import { useCallback, useState } from 'react';
 import { clearPostponedApk } from '../../data/cache/apkUpdatePostponed';
 import { clearAllLocalData } from '../../data/cache/db';
 import { clearLastPlace } from '../../data/cache/lastPlace';
+import { clearAppLocalStorage } from '../../data/cache/localStorageSweep';
 import { clearModelChoices } from '../../data/cache/modelChoice';
+import { clearOwnReadings } from '../../data/cache/ownReadingsStore';
 import {
   addAlert as addAlertToPrefs,
   addFavourite as addFavouriteToPrefs,
@@ -21,6 +23,7 @@ import {
   toggleAlert as toggleAlertInPrefs,
   writePreferences,
 } from '../../data/cache/preferences';
+import { clearQuickObservations } from '../../data/cache/quickObservationsStore';
 import { clearRecentPlaces } from '../../data/cache/recentPlaces';
 import type { NewAlertRule, Place, Preferences } from '../../domain/types';
 import { requestPersistentStorageOnce } from '../../pwa/storage';
@@ -159,6 +162,11 @@ export function usePreferences(): PreferencesApi {
     clearLastPlace();
     clearRecentPlaces();
     clearPostponedApk();
+    // Ce que l'utilisateur a saisi lui-meme (la page de confidentialite promet que tout s'efface).
+    clearQuickObservations();
+    clearOwnReadings();
+    // En dernier : toute autre cle de l'application, meme ajoutee plus tard sans que la purge la connaisse.
+    clearAppLocalStorage();
     const defaults = defaultPreferences();
     writePreferences(defaults);
     setPreferences(defaults);

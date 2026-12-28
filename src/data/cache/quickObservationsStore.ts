@@ -39,6 +39,16 @@ export function writeQuickObservations(observations: readonly QuickObservation[]
   }
 }
 
+/** Oublie les observations : « Purger les donnees locales » efface aussi ce que l'utilisateur a saisi. */
+export function clearQuickObservations(): void {
+  memoryFallback = null;
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Stockage ferme : il n'y a rien d'ecrit a retirer, la copie en memoire est deja videe.
+  }
+}
+
 /** Reinitialise le repli memoire. Utilise par les tests. */
 export function resetMemoryQuickObservationsForTests(): void {
   memoryFallback = null;
