@@ -780,6 +780,54 @@ Feuillet « Bulletin d'avalanche » de la rubrique « Montagne », ouvert d'offi
 
 **Réglages > Montagne : bulletin d'avalanche (facultatif)** : l'explication (la clé reste sur l'appareil, ni sauvegardée, ni partagée, envoyée seulement à Météo-France dans un en-tête, jamais dans une adresse ; sans clé, aucune demande), les **quatre étapes** (créer un compte gratuit sur le portail, souscrire à l'API « DonneesPubliquesBRA », **générer une clé de type « API Key » avec une longue durée : la durée proposée par défaut est d'une heure**, la coller), le champ « Clé API Météo-France » (masqué, avec « Afficher la clé »), « Enregistrer », « Tester la clé » (une lecture du Mont-Blanc : « Clé acceptée par Météo-France : le bulletin du Mont-Blanc a été lu. », ou, si Météo-France répond sans bulletin, « répond et ne refuse pas la clé »), « Effacer la clé ». **Aucun message ne cite la clé** : on dit sa longueur (« Une clé de 30 caractères est enregistrée sur cet appareil. »), jamais son contenu. Le panneau est chargé à l'ouverture des Réglages (importation dynamique).
 
+### 6.17 Aujourd'hui : sol, neige et eau (K3)
+
+Feuillet « Sol, neige et eau » de la rubrique « Jardin, terre et neige », **replié d'office** (un confort par appareil, comme les autres feuillets secondaires), après « Mer et houle ». Il vaut pour **tous les lieux**. Son contenu est importé à la demande.
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ JARDIN, TERRE ET NEIGE                                   │
+│ Sol, neige et eau                                     v  │
+│ ──────────────────────────────────────────────────────── │
+│ Sol à 6 cm : 18,0 °C. Humidité de 3 à 9 cm : 33 % du     │  police de titre
+│ volume.                                                  │
+│ Pas de neige au sol maintenant, ni annoncée sur les sept │
+│ jours.                                                   │
+│ Pluie moins ET0 sur 7 jours : -9,1 mm (pluie 8,4 mm,     │  moins typographique
+│ ET0 17,5 mm).                                            │
+│ PLUIE ET ÉVAPOTRANSPIRATION, JOUR PAR JOUR               │
+│ JOUR      PLUIE     ET0      BILAN                       │  region nommee,
+│ lun. 28   0,0 mm    2,5 mm   -2,5 mm                     │  focalisable, defile
+│ mar. 29   0,0 mm    2,5 mm   -2,5 mm                     │  a 380 px
+│ mer. 30   6,0 mm    2,5 mm   +3,5 mm                     │
+│ ...                                                      │
+│ TEMPÉRATURE DU SOL, MAINTENANT ET SUR 48 HEURES          │
+│ PROFONDEUR       MAINTENANT   SUR 48 H                   │
+│ Surface (0 cm)   20,0 °C      10,0 à 20,0 °C             │
+│ 6 cm             18,0 °C      12,0 à 18,0 °C             │
+│ ...                                                      │
+│ HUMIDITÉ DU SOL, MAINTENANT ET SUR 48 HEURES             │
+│ COUCHE           MAINTENANT   SUR 48 H                   │
+│ 0 à 1 cm         31 %         31 %                       │
+│ ...                                                      │
+│ Source : ICON, le modèle du service météorologique       │  petit, ton faible
+│ allemand (DWD), lu par Open-Meteo. Ce n'est pas le       │
+│ modèle retenu plus haut : AROME et ARPEGE ne donnent ni  │
+│ le sol ni la neige au sol. Indicatif. Rien ici n'est un  │
+│ conseil d'arrosage, de semis ou de traitement.           │
+│ ET0 : ... Bilan du jour = pluie du jour moins ET0 du     │
+│ jour, en millimètres, chacune arrondie au dixième...     │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **Provenance** : tout est `forecast`, d'**un seul modèle nommé, ICON (DWD)**, qui n'est pas le modèle retenu de la page : la phrase de source le dit, et dit que la pluie du bilan est celle d'ICON, comme l'ET0, donc peut différer de celle du modèle retenu. Chaque phrase qui porte un chiffre et chaque case des trois tableaux portent `data-provenance="forecast"` (`td[data-donnee]`).
+- **Une absence n'est pas un zéro** : « Pas de neige au sol » n'est dit que sur une hauteur connue et inférieure à un demi-centimètre (le seuil est un choix de l'application, dit dans sa réserve, pas une valeur de la source) ; sans valeur, la phrase est « ICON ne donne pas de hauteur de neige pour ce point. ». Une case sans valeur porte le tiret des tableaux (la constante `MISSING`). Une grandeur qu'ICON ne donne pas pour ce point est dite en une ligne (« Non fourni par ICON (DWD) pour ce point : la température du sol et la hauteur de neige. »), avec son tableau retiré, jamais une colonne de tirets entière.
+- **Le bilan est écrit, pas seulement donné** : « Bilan du jour = pluie du jour moins ET0 du jour, en millimètres, chacune arrondie au dixième. Bilan sur 7 jours = somme des 7 bilans. » Le total n'est donné que si les sept jours ont leurs 24 heures ; sinon la phrase dit « incomplet : 5 jours sur 7 ont leurs 24 heures » et les jours complets restent dans le tableau. Le bilan est signé (plus devant un excédent, signe moins typographique devant un déficit) ; un bilan négatif n'est ni une sécheresse ni un manque d'eau dans le sol, la réserve le dit.
+- **Pas de verdict, pas de conseil** : l'humidité du sol est une **part du volume** (« 33 % du volume »), sans nature de sol : la réserve dit qu'elle se compare d'un jour à l'autre, pas à un seuil. Ni couleur, ni jauge, ni mot « sec » ou « détrempé », ni arrosage, ni semis, ni traitement. L'ET0 est dite pour ce qu'elle est (l'eau qu'un gazon court et bien alimenté rendrait à l'air), pas pour la consommation d'une culture.
+- **Le sol à 6 cm et l'humidité de 3 à 9 cm ouvrent le feuillet** parce que ce sont les profondeurs des semis et des racines superficielles ; les autres profondeurs sont dans les tableaux, avec le minimum et le maximum des 48 prochaines heures (une valeur seule quand les deux s'arrondissent pareil).
+- **Les états** : lecture (« Lecture du sol… »), indisponible (« Sol et neige indisponibles pour l'instant. », **sans le mot quota** : la cause se lit dans le journal des sources des Réglages), valeurs, et valeurs d'une copie gardée (« Ces valeurs viennent d'une copie gardée sur l'appareil, que le service n'a pas pu renouveler. »).
+- **380 px** : les trois tableaux défilent dans leur région (nommée, focalisable au clavier) ; la page ne déborde jamais. Le titre du feuillet est une cible de 44 px comme celui des autres feuillets ; contrôlé par axe en thème clair et sombre (l'onglet « Aujourd'hui » ouvre tous les feuillets).
+
 ## 7. Rédaction de l'interface
 
 - Nommer les choses par ce que l'utilisateur reconnaît. « Relevé du 17/08 à 14h », pas « cache hit, TTL expired ».

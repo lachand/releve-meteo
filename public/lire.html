@@ -339,6 +339,55 @@
       </section>
 
       <section>
+        <h2>Le sol, la neige et l’eau</h2>
+        <p>
+          Ce feuillet, replié d’office, vaut pour tous les lieux. Tout y vient d’ICON, le modèle du
+          service météorologique allemand (DWD), lu par Open-Meteo :
+          <strong>ce n’est pas le modèle retenu</strong> plus haut, car AROME et ARPEGE ne donnent
+          ni le sol ni la neige au sol. Ce sont des prévisions de modèle, sur une maille de
+          plusieurs kilomètres : le sol d’un jardin, d’un versant ou d’une vallée peut s’en écarter
+          nettement.
+        </p>
+        <dl>
+          <dt>Température du sol</dt>
+          <dd>
+            À la surface, à 6, 18 et 54 cm de profondeur, maintenant et sur les 48 prochaines heures
+            (du plus bas au plus haut).
+          </dd>
+          <dt>Humidité du sol</dt>
+          <dd>
+            La part du volume de la couche occupée par l’eau (« 33 % du volume »), en cinq couches
+            de 0 à 81 cm. Sans la nature du sol (argile, sable, humus), elle ne dit pas si la terre
+            est sèche ou détrempée : elle se compare d’un jour à l’autre, pas à un seuil.
+          </dd>
+          <dt>Neige au sol</dt>
+          <dd>
+            La hauteur maintenant et le plus haut niveau annoncé sur sept jours. En dessous d’un
+            demi-centimètre, Relevé dit « pas de neige au sol » (un choix de l’application, pas une
+            valeur de la source). Sur une maille de plusieurs kilomètres, la hauteur ne rend pas le
+            relief.
+          </dd>
+          <dt>Pluie moins ET0</dt>
+          <dd>
+            L’ET0 est l’évapotranspiration de référence (formule FAO-56 Penman-Monteith) : l’eau
+            qu’un gazon court et bien alimenté rendrait à l’air. Ce n’est ni la consommation d’une
+            culture ni celle de votre jardin. Le bilan du jour est la pluie du jour moins l’ET0 du
+            jour, en millimètres, chacune arrondie au dixième ; celui des sept jours est la somme
+            des sept bilans, donné seulement si les sept jours ont leurs 24 heures. La pluie est
+            celle d’ICON, comme l’ET0 : elle peut différer de celle du modèle retenu. Un bilan
+            négatif veut dire que l’air pourrait reprendre plus d’eau que la pluie n’en apporte ; il
+            ne dit rien de l’eau du sol.
+          </dd>
+          <dt>Ce que le modèle ne donne pas</dt>
+          <dd>
+            Une grandeur absente est dite (« Non fourni par ICON (DWD) pour ce point »), jamais
+            remplacée par un zéro : une neige sans valeur n’est pas une neige à 0 cm.
+          </dd>
+        </dl>
+        <p>Rien ici n’est un conseil d’arrosage, de semis ou de traitement.</p>
+      </section>
+
+      <section>
         <h2>Le bulletin d’avalanche, en montagne (facultatif)</h2>
         <p>
           Pour un lieu situé dans l’un des 35 massifs du bulletin de Météo-France (Alpes, Pyrénées,
@@ -529,6 +578,10 @@
           <li>
             Il ne dit pas si une sortie en montagne est raisonnable : le bulletin d’avalanche est
             cité, jamais interprété.
+          </li>
+          <li>
+            Il ne dit pas quand arroser, semer ou traiter : le sol et l’eau sont des valeurs de
+            modèle, avec leur source, sans verdict.
           </li>
           <li>
             Il ne corrige pas silencieusement une prévision : un biais connu est chiffré, la valeur

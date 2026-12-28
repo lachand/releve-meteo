@@ -42,6 +42,7 @@ src/
 │   ├── sun.ts             # hauteur du soleil (formule NOAA)
 │   ├── satellite.ts       # satellite observe : produits, zone, images a montrer
 │   ├── marine.ts          # mer : vagues, houle, clapot, eau, niveau de la mer et marees
+│   ├── soil.ts            # sol, neige au sol et ET0 d'ICON : profil du sol, hauteur de neige, bilan pluie moins ET0 sur 7 jours
 │   ├── rainCalibration.ts # probabilites de pluie annoncees, puis jour pluvieux ou sec : table de fiabilite
 │   ├── apkUpdate.ts       # mises a jour de l'application Android : notes de la publication, version installee, offre
 │   ├── geometry.ts        # point dans un anneau (lancer de rayon)
@@ -64,6 +65,7 @@ src/
 │   │   ├── lightning.ts       # eclairs observes (imageur d'eclairs de MTG)
 │   │   ├── satellite.ts       # satellite observe : infrarouge, type de nuage
 │   │   ├── marine.ts          # mer et houle (Open-Meteo Marine)
+│   │   ├── soil.ts            # sol, neige et ET0 (ICON, par Open-Meteo)
 │   │   ├── rainReanalysis.ts  # pluie horaire ERA5 (archive Open-Meteo) pour trancher les jours de la veille
 │   │   ├── apkRelease.ts      # publication de la derniere APK (API publique de GitHub), pour les mises a jour de l'application Android
 │   │   ├── avalanche.ts       # bulletin d'avalanche (API de Meteo-France, cle de l'utilisateur) : XML lu en un bulletin
@@ -716,6 +718,35 @@ export function bulletinStatus(validUntilUtcMs: number, nowUtcMs: number): 'vali
 - **Dates** : le bulletin écrit des heures murales de Paris sans fuseau (`2026-12-28T16:00:00`). `time.ts` gagne `utcMsFromParisWall(text)`, qui les convertit avec l'heure d'été et rend `null` pour un jour ou une heure qui n'existe pas (30 février, 24 h) ou un fuseau explicite, qu'on ne réinterprète pas.
 - Tests : `geometry.test.ts`, `massif.test.ts`, `avalanche.test.ts` (**100 % de couverture**).
 
+### 3.21 `soil.ts`
+
+Le sol, la neige au sol et l'eau d'un lieu (K3), d'après ICON. Pur : le temps courant est un paramètre, aucune lecture du réseau.
+
+```ts
+export interface SoilHourly {
+  timeline: LocalIsoHour[];
+  temperature: { depthCm: number; values: (number | null)[] }[];                   // 0, 6, 18 et 54 cm, degres Celsius
+  moisture: { fromCm: number; toCm: number; values: (number | null)[] }[];         // 0-1, 1-3, 3-9, 9-27 et 27-81 cm, m3/m3
+  snowDepth: (number | null)[];                                                     // metres
+  et0: (number | null)[];                                                           // mm par heure (reference FAO-56)
+  precipitation: (number | null)[];                                                 // mm par heure
+}   // chaque serie : la case i va avec timeline[i] ; une serie absente est vide
+
+export const SOIL_WINDOW_HOURS = 48;     // fenetre des minimum et maximum
+export const WATER_BALANCE_DAYS = 7;     // jours civils du bilan, aujourd'hui compris
+export const SNOW_TRACE_M = 0.005;       // en dessous : « pas de neige au sol » (une prudence de l'application, pas une valeur de la source)
+export function hasSnow(depthMetres: number): boolean;
+export function soilProfile(input: { series: SoilHourly; now: Date; hours?: number }): SoilProfile;
+export function snowOutlook(input: { series: SoilHourly; now: Date }): SnowOutlook;     // { time, current, peak }
+export function waterBalance(input: { series: SoilHourly; now: Date }): WaterBalance;   // { days, total }
+```
+
+- **Une grandeur absente reste `null`**, jamais `0` : une neige à 0 est une valeur (« pas de neige »), une neige sans valeur est une absence (« ICON ne donne pas de hauteur de neige pour ce point »). Une série absente ou vide donne des lignes de `null`, jamais des zéros.
+- **`soilProfile`** : pour chaque profondeur et chaque couche, la valeur de l'heure courante (la première heure dont l'écart à `now` est de moins d'une heure en arrière et de zéro en avant) et le minimum et le maximum de la fenêtre (de 1 heure avant exclue à 48 heures après incluse). `hasTemperature` et `hasMoisture` disent si au moins une valeur existe.
+- **`snowOutlook`** : la hauteur de l'heure courante et le plus haut niveau des sept jours avec son heure (la plus proche en cas d'égalité) ; `peak` est `null` quand aucune hauteur n'est connue.
+- **`waterBalance`** : sept jours civils de Paris à partir d'aujourd'hui. **Formule écrite dans le code et à l'écran** : bilan du jour = pluie du jour moins ET0 du jour, chacune arrondie au dixième avant la soustraction ; bilan sur 7 jours = somme des 7 bilans, de sorte que le tableau s'additionne. **Un jour n'est compté que si toutes ses heures sont dans la série avec une valeur** (23, 24 ou 25 heures : les jours de changement d'heure sont corrects) ; le total n'est donné que si les sept jours sont complets. Un jour incomplet reste dans la liste avec des `null`, il n'est jamais complété par des zéros.
+- Tests : `soil.test.ts` (28, **100 % de couverture**), dont un jour de 25 heures (octobre) et un de 23 heures (mars).
+
 ## 4. Couche données
 
 ### 4.1 Correspondance des identifiants de modèle
@@ -966,6 +997,7 @@ export async function archiveForScoring(bundle: ForecastBundle): Promise<void>;
 | `meteostat.ts` | `data.meteostat.net` | CSV gzip annuel par station, UTC, sources filtrées (`metar`, `dwd_poi`...) | `observed` |
 | `airQuality.ts` | `air-quality-api.open-meteo.com` | CAMS : indice européen, PM2,5, PM10, O3, NO2, UV, pollens | `forecast` |
 | `marine.ts` | `marine-api.open-meteo.com` | Mer : vagues, houle, clapot, température de l'eau, niveau de la mer, 3 jours horaires, lieux du littoral seulement (§4.11) | `forecast` |
+| `soil.ts` | `api.open-meteo.com` | Sol, neige au sol et ET0 d'**ICON (DWD)** : température du sol à 4 profondeurs, humidité en 5 couches, hauteur de neige, évapotranspiration de référence et pluie, 7 jours horaires, tous les lieux (§4.16) | `forecast` |
 | `rainReanalysis.ts` | `archive-api.open-meteo.com` | Pluie horaire de la **réanalyse ERA5** (`models=era5`), pour trancher les jours annoncés que la station n'a pas tranchés ; publiée avec environ cinq jours de retard (§4.12) | `estimated` |
 | `observations.ts` | `raw.githubusercontent.com` | Bulletins METAR des aérodromes français (63 vus), un fichier statique renouvelé par une tâche planifiée du dépôt (§4.9) | `observed` |
 | `avalanche.ts` | `public-api.meteofrance.fr` | Bulletin d'estimation du risque d'avalanche d'un massif (XML), avec la **clé personnelle de l'utilisateur** dans l'en-tête `apikey` ; rien n'est demandé sans clé (§4.15) | `forecast` (texte d'experts) |
@@ -1216,6 +1248,36 @@ export function avalancheView(lookup: MassifLookup, hasKey: boolean, bulletin: D
 - **Interface** : le feuillet « Bulletin d'avalanche » (`AvalanchePanel`, importé à la demande) de l'accueil (en lecture rapide aussi), et le réglage de la clé dans Réglages (`AvalancheKeyPanel`, importé à la demande) avec « Tester la clé » (une lecture du Mont-Blanc, sans réessai, sans copie). États : contours illisibles, pas de clé, lecture en cours, erreur (refus de clé, absence de bulletin, réseau...), bulletin périmé (dit, **jamais montré**), bulletin en vigueur. **Aucune couleur de danger, aucun résumé, aucun verdict** : l'indice est écrit avec le nom que Météo-France lui donne, les textes sont cités, l'altitude du lieu est dite à côté des tranches sans dire laquelle s'applique, et chaque valeur porte `data-provenance="forecast"` (un texte d'experts, jamais une mesure).
 - **Captures** : `tests/fixtures/live/avalanche-bra-api-mont-blanc.xml` (la réponse de l'API, octet pour octet) et quatre bulletins de l'archive ouverte (`avalanche-bra-haute-bigorre.xml`, `-chartreuse.xml`, `-mont-blanc.xml`, `-belledonne.xml` : sans tranche d'altitude, deux tranches, etc.) ; `tests/fixtures/avalanche.ts` décale les dates sur le jour figé des essais.
 - **Limites** : le comportement hors saison (juin à octobre) n'a pas été observé : le 404 « no matching blob » est supposé, et dit « ne publie pas de bulletin en ce moment » sans accuser la clé ; l'écran de création de la clé sur le portail n'a pas été vu (sources tierces) ; la clé proposée par défaut vaut une heure d'après l'utilisateur, d'où l'avertissement dans le réglage ; les directions `E/S/O/N` et les tranches `unknown` ne se sont jamais présentées dans les données réelles (couvertes par des essais, pas par une capture) ; l'Andorre n'a pas de massif.
+
+### 4.16 Sol, neige et évapotranspiration (K3)
+
+Une requête par lieu à `api.open-meteo.com/v1/forecast` (le même hôte que la prévision : aucun hôte nouveau), pour **un seul modèle imposé et nommé, ICON (DWD)**. AROME et ARPEGE ne donnent ni température du sol, ni humidité du sol, ni hauteur de neige (K0 ; page d'Open-Meteo pour les modèles de Météo-France relue le 28 décembre 2026), et le modèle retenu de l'écran change d'une heure à l'autre. **L'API gratuite de Météo-France ne les donne pas non plus sous une forme lisible sans serveur** (fichiers GRIB2 ou GeoTIFF, indice SWI mensuel en mailles de 8 km, ETP quotidienne d'observation : BACKLOG.md, Écarts constatés du 28 décembre 2026).
+
+```
+GET https://api.open-meteo.com/v1/forecast?latitude=<lat>&longitude=<lon>&models=icon_seamless
+    &hourly=soil_temperature_0cm,soil_temperature_6cm,soil_temperature_18cm,soil_temperature_54cm,
+            soil_moisture_0_to_1cm,soil_moisture_1_to_3cm,soil_moisture_3_to_9cm,soil_moisture_9_to_27cm,
+            soil_moisture_27_to_81cm,snow_depth,et0_fao_evapotranspiration,precipitation
+    &timezone=Europe/Paris&forecast_days=7
+```
+
+```ts
+// data/clients/soil.ts
+export const SOIL_MODEL_ID = 'icon_seamless';
+export const SOIL_HOURLY_VARIABLES: readonly string[];                       // les 12 variables, dans cet ordre
+export function buildSoilUrl(latitude: number, longitude: number): string;
+export function mapSoil(raw: RawSoil): HttpResult<SoilHourly>;               // une serie absente ou non numerique devient []
+export function fetchSoil(latitude: number, longitude: number, signal?: AbortSignal): Promise<HttpResult<SoilHourly>>;
+// repository.ts : getSoil(place), genre 'soil', duree de vie 3 h (CACHE_TTL_MS.soil), version de forme 1
+```
+
+- **Un modèle, nommé** : la pluie et l'ET0 viennent du même modèle (une différence entre deux modèles n'aurait pas de propriétaire), si bien que la pluie du bilan peut différer de celle du modèle retenu ; l'écran le dit. `icon_seamless` enchaîne ICON-D2 (2,1 km), ICON-EU (6,5 km) et ICON global (13 km) : tous les lieux de métropole ont une réponse, sur 7 jours, ce que ne ferait pas ICON-D2 seul (Marseille est hors de sa zone).
+- **Clés lues avec ou sans suffixe** : avec un seul modèle, Open-Meteo rend les clés telles que demandées ; `mapSoil` accepte aussi la forme `<clé>_<modèle>`, sans quoi un changement de forme du service viderait l'écran sans erreur. Il n'y a qu'une erreur de forme : un `hourly.time` qui n'est pas une liste de dates (`malformed`).
+- **Ce qui part** : le point du lieu, les variables, le modèle, le fuseau. Ni nom, ni clé, ni identifiant. Une seule requête par lieu et par visite ; la réponse est gardée 3 heures dans IndexedDB (genre `soil`), servie périmée et dite telle si le service ne répond plus.
+- **Journal des sources** : ligne « Sol, neige et évapotranspiration (ICON, via Open-Meteo) », source `soil`. Le texte d'erreur du feuillet est neutre (« Sol et neige indisponibles pour l'instant. ») : la cause, dont un quota atteint, se lit dans le journal des Réglages.
+- **Interface** : feuillet « Sol, neige et eau » (rubrique « Jardin, terre et neige »), replié d'office, après « Mer et houle », `SoilPanel` importé à la demande. États : lecture, indisponible, valeurs (avec une phrase si la copie est périmée), et une phrase pour chaque grandeur qu'ICON ne donne pas pour ce point (tableau retiré, jamais un zéro). Trois tableaux dans des régions défilantes accessibles au clavier ; chaque case porte `data-provenance="forecast"`.
+- **Aucune consigne** : ni arrosage, ni semis, ni traitement. L'humidité du sol est une part de volume sans nature de sol : elle ne dit ni sec ni détrempé, et se compare d'un jour à l'autre.
+- **FORME DE LA RÉPONSE NON VÉRIFIÉE PAR UN APPEL RÉEL** : le 28 décembre 2026, `api.open-meteo.com` répondait 429 (« Daily API request limit exceeded ») à la machine de développement comme aux serveurs de GitHub. Le client et le mapper sont écrits d'après la documentation d'Open-Meteo ; `tests/fixtures/soil.ts` est une réponse **construite à la main** (son en-tête le dit : ce n'est pas une capture). `tests/contract/soilProbe.contract.ts` (temporaire, sans aucune assertion) imprime les vraies réponses au prochain contrôle ; elles remplaceront la construction par une capture `tests/fixtures/live/soil-lyon.json`, et `tests/contract/soil.contract.ts` (séries remplies, sept jours, unités °C, m³/m³, m, mm, ordres de grandeur) y ajoutera la comparaison de forme (BACKLOG.md, Écarts constatés).
 
 ## 5. Contrat d'états de l'interface
 

@@ -86,6 +86,14 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   marégraphe, ni avis de navigation (le SHOM et la vigilance « vagues-submersion »
   restent la référence). Une grandeur que le service ne donne pas est dite, jamais
   remplacée par un zéro.
+- **Sol, neige et eau** (feuillet replié, tous les lieux) : température du sol
+  à 0, 6, 18 et 54 cm, humidité du sol en cinq couches, hauteur de neige au sol
+  et bilan « pluie moins ET0 » sur sept jours, la formule écrite. Tout vient
+  d'**ICON (DWD)**, nommé, qui n'est pas le modèle retenu (AROME et ARPEGE ne
+  donnent ni le sol ni la neige au sol), et reste une prévision indicative sur une
+  maille de plusieurs kilomètres : ni verdict « sec » ou « détrempé », ni conseil
+  d'arrosage, de semis ou de traitement. Une grandeur qu'ICON ne donne pas est
+  dite, jamais remplacée par un zéro.
 - **Vigilance Météo-France officielle** du département, sans clé : bandeau
   en tête du relevé dès le jaune, avec période (l'heure où elle commence, telle
   que le bulletin la donne), heure du bulletin et lien vers la carte officielle ;
