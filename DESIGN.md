@@ -109,6 +109,7 @@ Cette table est normative. Aucun composant ne doit inventer un autre encodage.
 | Rose des vents | Un pétale par secteur, qui pointe d'où vient le vent, long du nombre d'heures, découpé par force (lavis sépia `--rose-1` à `--rose-4`, mêmes seuils que la flèche) ; calme au centre ; couronne de boussole graduée ; phrase de synthèse (« Vent dominant du sud : 34 heures sur 48, surtout faible ») et modèles des heures | Graphique polaire générique, aplats translucides sans repère |
 | Niveau de risque d'un phénomène | Intensité d'encre (`--risque-*`) + mot « faible », « modéré », « fort » | Feu tricolore |
 | Vigilance Météo-France | Bandeau pleine largeur, filet `--alerte`, en tête du relevé ; pastille cerclée d'encre à la couleur officielle du niveau (`--vigilance-*`) + mot « jaune », « orange », « rouge » + source et heure du bulletin | Icône seule, couleur sans mot, vigilance présentée comme un calcul de Relevé |
+| Bulletin d'avalanche (K2) | L'indice écrit en chiffre **et** avec le nom que Météo-France lui donne (« 2 (limité) »), par tranche d'altitude, en gras ; les textes du bulletin cités tels quels, en `data-provenance="forecast"` ; heure d'émission et échéance dites | Couleur de danger (échelle européenne comprise), pastille, jauge, résumé ou verdict de Relevé, bulletin périmé montré comme celui du jour |
 | Donnée périmée | Bandeau d'horodatage en haut du contenu | Griser le contenu |
 
 Condition météo : le code WMO est traduit en pictogramme (`src/ui/symbols/WeatherSymbol.tsx`, jour ou nuit selon `isDay`) et en étiquette (`src/ui/weatherCodePresentation.ts`). Le symbole n'est jamais la seule information : il porte l'étiquette comme nom accessible, ou l'étiquette est affichée à côté. Un code absent ou inconnu n'affiche aucun symbole plutôt qu'un symbole par défaut trompeur. Une planche de légende complète est présente dans l'onglet « Heure par heure ».
@@ -733,6 +734,51 @@ Relevé n'est pas dans un magasin d'applications ... (une requête anonyme, rien
 - **Jamais « à jour » sans le savoir** : quand la publication ne dit pas sa version, la section écrit « La publication ne dit pas sa version : rien n'est proposé. » et le bandeau n'apparaît pas. « Aucune version plus récente n'est publiée. » ne s'écrit que lorsque la version publiée est lue et n'est pas plus récente. Une vérification qui échoue le dit (« Vérification impossible : GitHub ne répond pas pour l'instant. Réessayez plus tard. »), et une copie gardée est dite (« Copie gardée sur l'appareil : GitHub ne répond pas. ») : un échec ne retire pas une mise à jour déjà connue.
 - **L'empreinte SHA-256** n'apparaît que lorsqu'une version plus récente est proposée **et** que GitHub la donne ; elle est dans un élément natif replié (`<details>`), avec la commande qui la recalcule sur un ordinateur (`sha256sum`). Elle est celle de GitHub, jamais reconstituée.
 - **Cibles et couleurs** : 44 px pour « Plus tard », « Télécharger », « Télécharger l'APK » et « Vérifier maintenant » ; encre et papier du reste de l'application, aucune couleur seule ne porte le sens ; contrôlé par axe en thème clair et sombre (`tests/e2e/apk-update.spec.ts`).
+
+### 6.16 Aujourd'hui : le bulletin d'avalanche, et la clé qui l'ouvre (K2)
+
+Feuillet « Bulletin d'avalanche » de la rubrique « Montagne », ouvert d'office, **pour les lieux dans un massif seulement** (les 35 massifs officiels, retrouvés par les coordonnées du lieu). Un lieu hors massif ne montre rien de plus qu'avant : ni feuillet, ni requête, et loin des massifs même pas la lecture des contours. Le bulletin est celui de Météo-France, **cité tel que publié** : Relevé n'en tire ni résumé, ni conseil, ni couleur, et ne dit pas si une sortie est raisonnable.
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ MONTAGNE                                                 │
+│ Bulletin d'avalanche                                  ^  │
+│ ──────────────────────────────────────────────────────── │
+│ Mont-Blanc · Alpes du Nord                               │  police de titre
+│ Bulletin de hier 16h, valable jusqu'à aujourd'hui 18h    │  ton faible
+│ (heure de Paris).                                        │
+│  - Sous 2000 m : 1 (faible)                              │  liste nommée,
+│  - Au-dessus de 2000 m : 2 (limité)                      │  indice en gras
+│ « Au-dessus de 2000m indice de risque limité, plus bas   │  serif italique :
+│ indice faible. »                                         │  la phrase du bulletin
+│ Altitude du lieu : 1035 m (lue dans la prévision).       │
+│ Les tranches d'altitude valent pour l'ensemble du massif,│  petit, ton faible
+│ pas pour un point précis : Relevé ne dit pas laquelle... │
+│ Pentes signalées : toutes les orientations.              │
+│ DÉPARTS SPONTANÉS                                        │
+│ Départs au sol dans les pentes raides et lisses.         │  retours à la ligne
+│ DÉCLENCHEMENTS PAR UN SKIEUR                             │  du bulletin gardés
+│ Plaques à vent réactives en altitude.                    │
+│ Tendance pour le 29 décembre                             │
+│ Indice de risque limité                                  │
+│ > SITUATION AVALANCHEUSE                         replié  │  deux <details>
+│ > NEIGE ET CONDITIONS                            replié  │
+│ Bulletin d'estimation du risque d'avalanche de           │  petit, ton faible
+│ Météo-France ... Les textes sont cités tels que publiés. │
+│ Bulletin officiel de Météo-France                        │  lien de la zone
+└──────────────────────────────────────────────────────────┘
+```
+
+- **Cité, jamais calculé** : les phrases sont celles du bulletin (risque, pentes, départs spontanés, déclenchements par un skieur, tendance du lendemain, situation avalancheuse, neige) ; ce que le bulletin ne dit pas n'est pas remplacé par un texte de Relevé (un bloc absent est absent). Les retours à la ligne et les puces du bulletin sont gardés (`white-space: pre-line`), et le texte revient à la ligne à 380 px.
+- **L'indice a son nom, jamais une couleur** : « 2 (limité) » est écrit en chiffre et en mot, ceux de Météo-France ; il n'a ni pastille, ni jauge, ni fond coloré (ni `--vigilance-*`, ni `--risque-*`) : une couleur de danger serait la nôtre, et ce bulletin est celui des prévisionnistes. Une tranche dont le risque évolue le dit (« évoluant en 3 (marqué) »).
+- **Les tranches d'altitude valent pour tout le massif** : l'altitude du lieu est dite à côté (« Altitude du lieu : 1035 m (lue dans la prévision). », ou « non lue » plutôt qu'un 0 inventé), avec la phrase qui dit que Relevé ne choisit pas la tranche du lieu : les contours englobent des piémonts (le centre de Grenoble est dans « Chartreuse »), et c'est au lecteur d'en juger.
+- **Heure et échéance toujours dites**, en heure de Paris (« Bulletin de hier 16h, valable jusqu'à aujourd'hui 18h »). Un bulletin **amendé** le dit ; un avis de Météo-France (« fort risque d'avalanche ») est cité en tête, en gras avec un filet, jamais interprété.
+- **Un bulletin périmé ne se montre pas** : le feuillet dit « Le dernier bulletin lu pour ce massif a pris fin le 18 septembre à 18h (heure de Paris) : il n'est plus en vigueur, Relevé ne l'affiche pas. Consultez le bulletin officiel. » et rien d'autre (ni indice, ni texte). Même règle que la vigilance. Une copie enregistrée (réseau absent) le dit : « Copie enregistrée : le réseau ne répond pas. »
+- **Les états** : contours illisibles (« Relevé ne peut pas dire si ce lieu est dans un massif », lien vers les bulletins de Météo-France), **sans clé** (le massif, ce que c'est, « aucune demande n'est faite sans elle », bouton « Régler la clé »), lecture en cours, erreur (clé refusée ou expirée avec « Régler la clé » ; **« Météo-France ne publie pas de bulletin pour ce massif en ce moment » sans accuser la clé** ; réseau ; limite d'appels ; service en panne), bulletin périmé, bulletin en vigueur. Chacun garde le lien « Bulletin officiel de Météo-France » de la zone du massif.
+- **Lecture rapide** : le feuillet reste affiché (un bulletin officiel de montagne que l'on a pris la peine de régler ne se cache pas) ; il n'apparaît qu'à sa place sous « Montagne » en lecture complète, et après le créneau sec en lecture rapide, jamais deux fois.
+- **Cibles et couleurs** : 44 px pour « Régler la clé », le lien officiel et les titres des deux `<details>` ; encre et papier du reste de l'application ; contrôlé par axe en thème clair et sombre (`tests/e2e/avalanche.spec.ts`).
+
+**Réglages > Montagne : bulletin d'avalanche (facultatif)** : l'explication (la clé reste sur l'appareil, ni sauvegardée, ni partagée, envoyée seulement à Météo-France dans un en-tête, jamais dans une adresse ; sans clé, aucune demande), les **quatre étapes** (créer un compte gratuit sur le portail, souscrire à l'API « DonneesPubliquesBRA », **générer une clé de type « API Key » avec une longue durée : la durée proposée par défaut est d'une heure**, la coller), le champ « Clé API Météo-France » (masqué, avec « Afficher la clé »), « Enregistrer », « Tester la clé » (une lecture du Mont-Blanc : « Clé acceptée par Météo-France : le bulletin du Mont-Blanc a été lu. », ou, si Météo-France répond sans bulletin, « répond et ne refuse pas la clé »), « Effacer la clé ». **Aucun message ne cite la clé** : on dit sa longueur (« Une clé de 30 caractères est enregistrée sur cet appareil. »), jamais son contenu. Le panneau est chargé à l'ouverture des Réglages (importation dynamique).
 
 ## 7. Rédaction de l'interface
 

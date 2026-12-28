@@ -44,6 +44,9 @@ src/
 │   ├── marine.ts          # mer : vagues, houle, clapot, eau, niveau de la mer et marees
 │   ├── rainCalibration.ts # probabilites de pluie annoncees, puis jour pluvieux ou sec : table de fiabilite
 │   ├── apkUpdate.ts       # mises a jour de l'application Android : notes de la publication, version installee, offre
+│   ├── geometry.ts        # point dans un anneau (lancer de rayon)
+│   ├── massif.ts          # massif d'un lieu par ses coordonnees (contours officiels), boites des massifs
+│   ├── avalanche.ts       # bulletin d'avalanche : indice, tranches, pentes, validite
 │   ├── derived.ts
 │   └── time.ts
 ├── data/
@@ -63,6 +66,8 @@ src/
 │   │   ├── marine.ts          # mer et houle (Open-Meteo Marine)
 │   │   ├── rainReanalysis.ts  # pluie horaire ERA5 (archive Open-Meteo) pour trancher les jours de la veille
 │   │   ├── apkRelease.ts      # publication de la derniere APK (API publique de GitHub), pour les mises a jour de l'application Android
+│   │   ├── avalanche.ts       # bulletin d'avalanche (API de Meteo-France, cle de l'utilisateur) : XML lu en un bulletin
+│   │   ├── massifs.ts         # contours des 35 massifs, fichier statique livre avec l'application
 │   │   └── http.ts
 │   ├── mappers/
 │   │   ├── openMeteoMapper.ts
@@ -95,7 +100,8 @@ public/
 ├── manifest.webmanifest
 ├── icons/
 ├── offline.html
-└── data/coastline-fr.json
+├── data/coastline-fr.json
+└── data/massifs-bra.json      # contours officiels des 35 massifs (scripts/generate-massifs.py)
 
 tests/
 ├── fixtures/
@@ -231,6 +237,7 @@ export const CACHE_TTL_MS = {
   forecast: 60 * 60 * 1000,
   geocoding: 30 * 24 * 60 * 60 * 1000,
   vigilance: 15 * 60 * 1000,
+  avalanche: 30 * 60 * 1000,
   radar: 15 * 60 * 1000,
   ensemble: 3 * 60 * 60 * 1000,
   verification: 12 * 60 * 60 * 1000,
@@ -674,6 +681,41 @@ export function updateOffer(input: { installed: ApkVersion; published: Published
 - **L'empreinte** n'est jamais lue dans les notes (n'importe quel texte y serait accepté) : `parseAssetDigest` ne lit que le champ `digest` que GitHub calcule sur la pièce envoyée.
 - Tests : `apkUpdate.test.ts` (**100 % de couverture**).
 
+### 3.20 `geometry.ts`, `massif.ts` et `avalanche.ts`
+
+Le bulletin d'avalanche d'un lieu (K2) : retrouver son massif **par ses coordonnées**, puis dire si le bulletin lu est en vigueur. Purs : aucun réseau, le temps est un paramètre.
+
+```ts
+// geometry.ts
+export type Ring = readonly (readonly [number, number])[];                 // [longitude, latitude], anneau fermé
+export function insideRing(latitude: number, longitude: number, ring: Ring): boolean;   // lancer de rayon
+
+// massif.ts
+export type MassifZone = 'Alpes du Nord' | 'Alpes du Sud' | 'Corse' | 'Pyrénées';
+export interface Massif { id: number; name: string; zone: MassifZone; rings: readonly Ring[] }
+export function massifAt(latitude: number, longitude: number, massifs: readonly Massif[]): Massif | null;
+export const MASSIF_REGIONS: readonly MassifRegion[];                      // trois boîtes : Alpes, Pyrénées, Corse
+export function mayBeInMassif(latitude: number, longitude: number): boolean;
+
+// avalanche.ts
+export type AvalancheIndex = 1 | 2 | 3 | 4 | 5;
+export const AVALANCHE_INDEX_NAMES: Record<AvalancheIndex, string>;        // faible, limité, marqué, fort, très fort
+export type AvalancheScope =                                               // où s'applique une tranche
+  | { kind: 'massif' } | { kind: 'below' | 'above'; altitudeM: number }
+  | { kind: 'direction'; side: 'E' | 'S' | 'O' | 'N' } | { kind: 'unknown'; raw: string };
+export interface AvalancheBand { scope: AvalancheScope; index: AvalancheIndex; evolution: AvalancheIndex | null }
+export interface AvalancheBulletin { massifId; issuedWall; issuedUtcMs; validUntilWall; validUntilUtcMs; amended;
+  bands; maxIndex; riskComment; slopes; spontaneous; triggered; summary; nextDay; stability; snowQuality; notice }
+export function bulletinStatus(validUntilUtcMs: number, nowUtcMs: number): 'valid' | 'expired';
+```
+
+- **Jamais de repli sur le massif le plus proche** (contrairement aux départements) : hors des contours officiels il n'y a pas de bulletin, et le bulletin d'une autre montagne serait pire que pas de bulletin. Une coordonnée illisible ne donne aucun massif. Le centre de Grenoble tombe dans « Chartreuse » et celui de Chambéry dans « Bauges » (les contours englobent des piémonts) : c'est pourquoi l'altitude du lieu est dite à côté du bulletin (§4.15).
+- **`mayBeInMassif`** : trois boîtes (marge de 0,1 degré) qui contiennent tous les massifs ; un essai vérifie que chaque sommet du fichier livré y tient. Hors de ces boîtes (Paris, Brest, Lyon), les contours (150 ko) ne sont même pas lus.
+- **Les mots de l'échelle sont ceux de Météo-France** (« Indice de risque limité », « risque marqué évoluant en risque limité »), jamais les nôtres ; aucun niveau n'a de couleur dans l'application.
+- **Un bulletin est en vigueur jusqu'à son échéance, puis périmé** (`bulletinStatus`, l'instant exact est déjà périmé) : même règle que la vigilance, un bulletin périmé se dit périmé, il n'est jamais montré comme celui du jour.
+- **Dates** : le bulletin écrit des heures murales de Paris sans fuseau (`2026-12-28T16:00:00`). `time.ts` gagne `utcMsFromParisWall(text)`, qui les convertit avec l'heure d'été et rend `null` pour un jour ou une heure qui n'existe pas (30 février, 24 h) ou un fuseau explicite, qu'on ne réinterprète pas.
+- Tests : `geometry.test.ts`, `massif.test.ts`, `avalanche.test.ts` (**100 % de couverture**).
+
 ## 4. Couche données
 
 ### 4.1 Correspondance des identifiants de modèle
@@ -853,7 +895,8 @@ export interface Preferences {
   readonly units: { readonly temperature: 'C'; readonly wind: 'kmh' | 'kt' };
   readonly theme: 'auto' | 'light' | 'dark';
   readonly solar: { readonly peakKwp: number | null };
-  readonly apiKeys: { readonly vigilance: string | null; readonly infoclimat: string | null };
+  readonly display: { readonly quick: boolean };
+  readonly apiKeys: { readonly meteofrance: string | null; readonly infoclimat: string | null };
   readonly alerts: readonly AlertRule[];
 }
 
@@ -868,6 +911,8 @@ export interface AlertRule {
 ```
 
 Lecture défensive : un JSON corrompu ou d'une version inconnue retourne les préférences par défaut sans faire planter l'application.
+
+**Les clés d'API (`apiKeys`) sont des secrets de l'appareil** (K2) : saisies par l'utilisateur dans Réglages, jamais dans le dépôt, **jamais dans la sauvegarde en fichier, le bilan, le journal de diagnostic, une adresse ou une clé de cache**, et effacées par « Purger les données locales » (la clé est dans cette valeur). `validApiKey` n'en garde qu'une exploitable (8 à 4 096 caractères ASCII imprimables, sans espace : un en-tête HTTP n'en accepte pas d'autres) et rend `null` pour une clé à moitié valide. `apiKeyFingerprint` en tire une empreinte courte (FNV-1a, 8 hexadécimaux, qui ne protège rien) pour recharger un jeu de données quand la clé change, sans jamais mettre la clé elle-même dans un identifiant.
 
 Autres clés `localStorage` de l'appareil, chacune avec son magasin et son repli mémoire : `meteo-fr:own-readings` (« Mon relevé », H10), `meteo-fr:section:<id>` (le choix d'ouvrir ou de replier un feuillet de Fiabilité, par appareil) et `meteo-fr:quick-observations` (observations rapides, I7 : 400 au plus, tous lieux, un enregistrement par lieu et par heure). « Mon relevé » et les observations rapides entrent dans la sauvegarde (champs optionnels `ownReadings` et `quickObservations`) ; le choix des feuillets n'y entre pas, ce n'est pas une donnée. À la restauration, les observations rapides sont **réunies** à celles de l'appareil, qui l'emportent heure par heure.
 
@@ -923,6 +968,8 @@ export async function archiveForScoring(bundle: ForecastBundle): Promise<void>;
 | `marine.ts` | `marine-api.open-meteo.com` | Mer : vagues, houle, clapot, température de l'eau, niveau de la mer, 3 jours horaires, lieux du littoral seulement (§4.11) | `forecast` |
 | `rainReanalysis.ts` | `archive-api.open-meteo.com` | Pluie horaire de la **réanalyse ERA5** (`models=era5`), pour trancher les jours annoncés que la station n'a pas tranchés ; publiée avec environ cinq jours de retard (§4.12) | `estimated` |
 | `observations.ts` | `raw.githubusercontent.com` | Bulletins METAR des aérodromes français (63 vus), un fichier statique renouvelé par une tâche planifiée du dépôt (§4.9) | `observed` |
+| `avalanche.ts` | `public-api.meteofrance.fr` | Bulletin d'estimation du risque d'avalanche d'un massif (XML), avec la **clé personnelle de l'utilisateur** dans l'en-tête `apikey` ; rien n'est demandé sans clé (§4.15) | `forecast` (texte d'experts) |
+| `massifs.ts` | (même origine) `/data/massifs-bra.json` | Contours officiels des 35 massifs, fichier statique livré avec l'application, lu seulement pour un lieu qui peut être en massif | (aucune donnée météo) |
 | `vigilance.ts` | `meteofrance.s3.sbg.io.cloud.ovh.net` | Vigilance départementale officielle (niveau 1 à 4 par phénomène, tranches d'heures d'aujourd'hui et de demain), lue dans le dossier du dernier bulletin du bucket public de Météo-France (§4.14) | expertise de prévisionnistes (jamais calculée par Relevé) |
 
 La vérification compare la prévision **au point de la station** de référence quand il y en a une (sinon au point du lieu), variable par variable : station si elle a mesuré au moins la moitié de la fenêtre, sinon réanalyse. La liste des stations (`public/data/stations-fr.json`) est générée par `scripts/generate-stations.py` : seules les stations qui publient réellement des observations récentes sont retenues.
@@ -1131,6 +1178,44 @@ export const VIGILANCE_DOWNLOAD_SHARE_MS: number;       // 1 h
 - **Fraîcheur dite** : `summarizeVigilance` écarte les périodes terminées, donc un bulletin ancien n'a plus de vigilance en cours. `VigilanceLine` ne dit **jamais « verte »** d'un bulletin de plus de `BULLETIN_STALE_HOURS` (30 h) sans vigilance en cours : « le dernier bulletin lu pour Rhône (69) date du 17 septembre à 16h, trop ancien pour dire où en est la vigilance » (`bulletinDatePhrase`, jour et mois : « vendredi 16h » ne dit pas de quelle semaine), sans pastille de niveau. Une vigilance encore en cours reste dite, avec la mention de péremption du bandeau.
 - **Captures** : `tests/fixtures/live/vigilance-cdp-carte-externe.json` (le bulletin du 28 décembre 2026 à 05 h UTC, réduit à neuf domaines : FRA, 13, 1310, 29, 2910, 2A, 2A10, 69, 84 ; structure et valeurs intactes), `vigilance-cdp-orange-2026-12-09.json` (le bulletin du 9 décembre à 11 h UTC, réduit à FRA, 88, 70 et 69 : **une vigilance orange réelle**, neige-verglas orange puis jaune dans les Vosges et la Haute-Saône) et `vigilance-bucket-list.xml` (la liste du 9 décembre, jour chargé : sept dossiers dont deux ne portent que les textes). `tests/fixtures/vigilance.ts` fabrique des bulletins de cette forme pour les essais (`rhoneBulletin`, `bulletinDocument`, `bucketListing`), et un essai compare leur forme à la capture. Contrôle hebdomadaire : `tests/contract/vigilance.contract.ts` (forme, **les 96 départements lisibles**, bulletin de moins de 30 h, littoral des Bouches-du-Rhône).
 - **Limites** : le rangement du bucket n'est pas une API documentée (aucune promesse de stabilité : le contrôle hebdomadaire le surveille, et un changement fait dire « indisponible », sans repli) ; aucun niveau rouge n'a été vu dans les données réelles (le sens du niveau 4 est celui de l'échelle officielle, testé sur des données fabriquées ; l'orange, lui, est lu sur le vrai bulletin du 9 décembre) ; rien n'a été essayé sur un téléphone.
+
+### 4.15 Avalanche : le bulletin d'estimation du risque, avec la clé de l'utilisateur (K2)
+
+Le bulletin d'estimation du risque d'avalanche (BRA) de Météo-France est un texte d'experts, par massif. Le bucket ouvert n'en a que l'archive, écrite le lendemain (BACKLOG.md, Écarts constatés du 2026-12-28) : le bulletin **en vigueur** ne vient que de l'API officielle, qui demande une clé personnelle et gratuite. Décision de l'utilisateur (28 décembre) : **la clé est saisie dans l'application**, gardée sur l'appareil (§4.6), et l'application appelle l'API directement, sans relais.
+
+```
+GET https://public-api.meteofrance.fr/public/DPBRA/v1/massif/BRA?id-massif=<n>&format=xml
+    en-tête : apikey: <clé de l'utilisateur>        (jamais dans l'adresse)
+    200  text/xml, 12 à 15 ko, Access-Control-Allow-Origin: *
+    OPTIONS (requête de contrôle du navigateur) : 200, apikey permis, GET seulement
+    401  JSON {"code":"900901"|"900902","message":...}, avec l'en-tête CORS : clé refusée, expirée ou absente
+    404  JSON {"detail":"no matching blob"} : aucun bulletin servi (massif inconnu, format absent ou autre que xml)
+```
+
+```ts
+// data/clients/avalanche.ts
+export const AVALANCHE_API_URL: string;
+export function buildAvalancheUrl(massifId: number): string;                 // ?id-massif=3&format=xml
+export function mapAvalanche(xml: string, massifId: number): HttpResult<AvalancheBulletin>;
+export function fetchAvalanche(massifId: number, apiKey: string, options?: RequestOptions): Promise<HttpResult<AvalancheBulletin>>;
+// data/clients/massifs.ts
+export function loadMassifs(): Promise<HttpResult<readonly Massif[]>>;      // /data/massifs-bra.json
+// data/repository.ts
+export function getAvalanche(massifId: number, apiKey: string, options?: { force?: boolean }): Promise<HttpResult<DatasetResult<AvalancheBulletin>>>;
+export function testAvalancheKey(apiKey: string): Promise<HttpResult<AvalancheBulletin>>;   // le Mont-Blanc (n° 3), ni copie ni journal
+// ui
+export function useMassifLookup(point: { latitude: number; longitude: number } | null): MassifLookup;   // outside | loading | found | unavailable
+export function avalancheView(lookup: MassifLookup, hasKey: boolean, bulletin: DatasetState<AvalancheBulletin>): AvalancheView | null;
+```
+
+- **Mesuré le 28 décembre 2026 avec une vraie clé** : les 35 massifs des contours répondent 200 avec **le même XML que l'archive** (comparaison de forme `shapeOf`, aucune différence), sous le même numéro (seul « Dévoluy » perd son accent dans l'attribut `MASSIF`, que le code ne lit pas : il vérifie le numéro). Les dates du bulletin sont des heures murales de Paris sans fuseau. La clé doit être dans l'en-tête **`apikey`** : placée en `Authorization: Bearer`, elle est refusée (401, code 900902). Le contrôle hebdomadaire vérifie la porte de l'API (requête de contrôle, 401 lisible) sans clé, donc hors saison aussi.
+- **Le massif vient des coordonnées, sur l'appareil** : `public/data/massifs-bra.json` (148 ko, 35 massifs, sommets arrondis à 4 décimales, datée, sourcée, SHA-1 de l'original gardé) est écrit par `scripts/generate-massifs.py`, qui refuse d'écrire si l'empreinte du fichier téléchargé n'est pas celle que data.gouv.fr publie ; le contrôle hebdomadaire compare cette empreinte à la publiée. `useMassifLookup` ne lit le fichier que pour un lieu dans une des boîtes (`mayBeInMassif`), le service worker le garde (`/data/`, cache d'abord).
+- **Ce qui part vers Météo-France** : la clé (en-tête) et le **numéro du massif** (adresse), jamais la position. **Sans clé, aucune requête.** La clé n'entre ni dans une adresse, ni dans une erreur rendue, ni dans une clé de cache, ni dans le journal.
+- **Lecture** (`mapAvalanche`) : un document qui n'est pas un bulletin, le bulletin d'un autre massif, un indice, une évolution ou une date illisibles sont `malformed`, **jamais un bulletin par défaut** ; un indice n'est valable que de 1 à 5 écrit en chiffre. Une ou deux tranches : `RISQUE1`/`LOC1` (sous une altitude, à l'est ou au sud) et `RISQUE2`/`LOC2` (au-dessus, à l'ouest ou au nord) ; sans `LOC`, une seule tranche pour tout le massif (7 massifs sur 35 le 28 décembre) ; une localisation inconnue est citée telle quelle (`unknown`), jamais devinée. Les textes sont gardés tels que publiés (retours à la ligne et puces compris).
+- **Cache** : `CACHE_TTL_MS.avalanche` (30 minutes), **par numéro de massif** : un bulletin est public, la clé ne l'est pas. Un échec du service (réseau, 5xx, 429) rend la dernière copie, dite périmée ; **un refus (401, 403) est rendu tel quel** et n'est jamais masqué par une copie (`serveStaleOn`). Le jeu de données de l'interface s'identifie par le massif et l'empreinte de la clé (`avalanche|3|<empreinte>`) : une clé corrigée relit le bulletin.
+- **Interface** : le feuillet « Bulletin d'avalanche » (`AvalanchePanel`, importé à la demande) de l'accueil (en lecture rapide aussi), et le réglage de la clé dans Réglages (`AvalancheKeyPanel`, importé à la demande) avec « Tester la clé » (une lecture du Mont-Blanc, sans réessai, sans copie). États : contours illisibles, pas de clé, lecture en cours, erreur (refus de clé, absence de bulletin, réseau...), bulletin périmé (dit, **jamais montré**), bulletin en vigueur. **Aucune couleur de danger, aucun résumé, aucun verdict** : l'indice est écrit avec le nom que Météo-France lui donne, les textes sont cités, l'altitude du lieu est dite à côté des tranches sans dire laquelle s'applique, et chaque valeur porte `data-provenance="forecast"` (un texte d'experts, jamais une mesure).
+- **Captures** : `tests/fixtures/live/avalanche-bra-api-mont-blanc.xml` (la réponse de l'API, octet pour octet) et quatre bulletins de l'archive ouverte (`avalanche-bra-haute-bigorre.xml`, `-chartreuse.xml`, `-mont-blanc.xml`, `-belledonne.xml` : sans tranche d'altitude, deux tranches, etc.) ; `tests/fixtures/avalanche.ts` décale les dates sur le jour figé des essais.
+- **Limites** : le comportement hors saison (juin à octobre) n'a pas été observé : le 404 « no matching blob » est supposé, et dit « ne publie pas de bulletin en ce moment » sans accuser la clé ; l'écran de création de la clé sur le portail n'a pas été vu (sources tierces) ; la clé proposée par défaut vaut une heure d'après l'utilisateur, d'où l'avertissement dans le réglage ; les directions `E/S/O/N` et les tranches `unknown` ne se sont jamais présentées dans les données réelles (couvertes par des essais, pas par une capture) ; l'Andorre n'a pas de massif.
 
 ## 5. Contrat d'états de l'interface
 

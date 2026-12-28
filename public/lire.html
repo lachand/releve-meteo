@@ -339,6 +339,49 @@
       </section>
 
       <section>
+        <h2>Le bulletin d’avalanche, en montagne (facultatif)</h2>
+        <p>
+          Pour un lieu situé dans l’un des 35 massifs du bulletin de Météo-France (Alpes, Pyrénées,
+          Corse), Relevé peut citer le bulletin d’estimation du risque d’avalanche. C’est un texte
+          écrit par des prévisionnistes avec les observateurs de terrain, pas une sortie de modèle :
+          Relevé le cite tel que publié, avec son heure d’émission et son échéance, et n’en tire ni
+          résumé, ni conseil, ni verdict.
+        </p>
+        <dl>
+          <dt>Une clé personnelle, gratuite</dt>
+          <dd>
+            Météo-France ne sert le bulletin en vigueur qu’avec une clé que vous créez vous-même sur
+            le portail de ses API (compte gratuit, API « DonneesPubliquesBRA »). Vous la collez dans
+            les Réglages, rubrique « Montagne ». Elle reste sur votre appareil : ni la sauvegarde,
+            ni le bilan, ni le journal ne l’emportent, et elle n’est envoyée qu’à Météo-France. Sans
+            clé, Relevé ne demande rien : le feuillet dit le massif et renvoie au bulletin officiel.
+            La durée proposée par défaut est d’une heure : choisissez une durée plus longue en la
+            créant, sans quoi elle sera refusée au bout d’une heure.
+          </dd>
+          <dt>L’indice, avec son nom</dt>
+          <dd>
+            L’indice va de 1 (faible) à 5 (très fort) : il est écrit en chiffre et avec le mot de
+            Météo-France, par tranche d’altitude quand le bulletin en donne deux. Il n’a pas de
+            couleur : une couleur de danger serait la nôtre, et ce bulletin est celui des
+            prévisionnistes.
+          </dd>
+          <dt>L’altitude du lieu</dt>
+          <dd>
+            Les tranches valent pour tout le massif, pas pour un point précis. Relevé dit l’altitude
+            du lieu à côté, et ne choisit pas la tranche qui s’y applique : les contours des massifs
+            englobent des vallées et des piémonts (le centre de Grenoble est dans « Chartreuse »).
+            Hors des contours, il n’y a pas de bulletin, et Relevé n’en cherche pas un voisin.
+          </dd>
+          <dt>Un bulletin périmé, ou pas de bulletin</dt>
+          <dd>
+            Un bulletin n’est en vigueur que jusqu’à son échéance. Passée celle-ci, Relevé dit qu’il
+            a pris fin et ne l’affiche pas. Hors saison, Météo-France ne publie pas de bulletin :
+            Relevé le dit, sans accuser votre clé.
+          </dd>
+        </dl>
+      </section>
+
+      <section>
         <h2>Les mesures près de chez vous</h2>
         <p>
           Sous « Maintenant », une phrase dit la dernière mesure faite près du lieu : celle de la
@@ -483,6 +526,10 @@
         <ul>
           <li>Il ne donne pas de verdict d’usage (« bon pour le vélo ») : trop subjectif.</li>
           <li>Il ne remplace ni la vigilance, ni un avis de navigation, ni un prévisionniste.</li>
+          <li>
+            Il ne dit pas si une sortie en montagne est raisonnable : le bulletin d’avalanche est
+            cité, jamais interprété.
+          </li>
           <li>
             Il ne corrige pas silencieusement une prévision : un biais connu est chiffré, la valeur
             affichée reste celle du modèle nommé.
