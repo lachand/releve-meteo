@@ -176,11 +176,13 @@ jobs:
         id: play_bundle
         if: ${{ !cancelled() }}
         working-directory: android
+        # Les mots de passe ne sont meme pas passes a une pull request : sans fichier de cles, Gradle ne les lit pas,
+        # mais une variable qui n'existe pas ne peut pas fuir.
         env:
           RELEVE_UPLOAD_KEYSTORE: ${{ steps.upload_key.outputs.signed == 'true' && format('{0}/upload.jks', runner.temp) || '' }}
-          RELEVE_UPLOAD_STORE_PASSWORD: ${{ secrets.PLAY_UPLOAD_STORE_PASSWORD }}
-          RELEVE_UPLOAD_KEY_ALIAS: ${{ secrets.PLAY_UPLOAD_KEY_ALIAS }}
-          RELEVE_UPLOAD_KEY_PASSWORD: ${{ secrets.PLAY_UPLOAD_KEY_PASSWORD }}
+          RELEVE_UPLOAD_STORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.PLAY_UPLOAD_STORE_PASSWORD || '' }}
+          RELEVE_UPLOAD_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.PLAY_UPLOAD_KEY_ALIAS || '' }}
+          RELEVE_UPLOAD_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.PLAY_UPLOAD_KEY_PASSWORD || '' }}
         run: ./gradlew --no-daemon :app:bundlePlayRelease
 
       - name: Check the Play bundle signature
