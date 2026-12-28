@@ -22,7 +22,14 @@ export function NowcastPanel({ state, now }: NowcastPanelProps) {
     return null;
   }
   if (state.status === 'loading') {
-    return <div className={styles.skeleton} aria-busy="true" aria-label="Chargement du nowcast" />;
+    return (
+      <div
+        className={styles.skeleton}
+        role="status"
+        aria-busy="true"
+        aria-label="Chargement du nowcast"
+      />
+    );
   }
   if (state.status === 'error') {
     return <p className={styles.muted}>Pluie au quart d’heure indisponible pour le moment.</p>;

@@ -64,7 +64,12 @@ export function DaysView({
           groupées, la tendance est solide ; quand l’éventail s’ouvre, elle devient incertaine.
         </p>
         {vm.ensembleState === 'loading' && (
-          <div className={styles.skeleton} aria-busy="true" aria-label="Chargement de l'ensemble" />
+          <div
+            className={styles.skeleton}
+            role="status"
+            aria-busy="true"
+            aria-label="Chargement de l'ensemble"
+          />
         )}
         {vm.ensembleState === 'error' && (
           <p className={styles.muted}>

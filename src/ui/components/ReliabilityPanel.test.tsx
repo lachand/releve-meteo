@@ -6,13 +6,14 @@ import type { DatasetState } from '../hooks/useDataset';
 import { ReliabilityPanel } from './ReliabilityPanel';
 
 function readyState(
-  report: Omit<VerificationReport, 'observedUntil'> & {
+  report: Omit<VerificationReport, 'observedUntil' | 'baselines'> & {
     readonly observedUntil?: VerificationReport['observedUntil'];
+    readonly baselines?: VerificationReport['baselines'];
   },
 ): DatasetState<VerificationReport> {
   return {
     status: 'ready',
-    value: { observedUntil: null, ...report },
+    value: { observedUntil: null, baselines: { references: [], models: [] }, ...report },
     fetchedAt: 0,
     stale: false,
   };

@@ -5,7 +5,7 @@ import { reliabilitySections } from './reliabilitySections';
 const IDLE = { status: 'idle' } as const;
 
 describe('reliabilitySections', () => {
-  it('liste les douze feuillets dans l’ordre de la page quand la courbe heure par heure existe', () => {
+  it('liste les treize feuillets dans l’ordre de la page quand la courbe heure par heure existe', () => {
     expect(reliabilitySections('Lyon', true).map((section) => section.id)).toEqual([
       'controle',
       'trace',
@@ -19,13 +19,14 @@ describe('reliabilitySections', () => {
       'choix',
       'echeances',
       'qui-a-vu-juste',
+      'regle-simple',
     ]);
   });
 
   it('n’annonce pas la courbe heure par heure quand la station n’a rien rendu', () => {
     const ids = reliabilitySections('Lyon', false).map((section) => section.id);
     expect(ids).not.toContain('trace');
-    expect(ids).toHaveLength(11);
+    expect(ids).toHaveLength(12);
   });
 
   it('nomme le lieu dans le titre de la vérification locale', () => {
@@ -40,6 +41,18 @@ describe('reliabilitySections', () => {
       .filter((section) => section.defaultOpen)
       .map((section) => section.id);
     expect(open).toEqual(['controle', 'qui-a-vu-juste']);
+  });
+
+  it('pose la comparaison aux règles simples après la vérification locale, repliée d’office', () => {
+    const sections = reliabilitySections('Lyon', true);
+    const rule = sections.find((section) => section.id === 'regle-simple');
+    expect(rule?.defaultOpen).toBe(false);
+    expect(rule?.title).toBe(
+      'Le modèle fait-il mieux que «\u00a0demain comme aujourd’hui\u00a0»\u00a0?',
+    );
+    expect(sections.map((section) => section.id).indexOf('regle-simple')).toBe(
+      sections.map((section) => section.id).indexOf('qui-a-vu-juste') + 1,
+    );
   });
 
   it('donne à chaque feuillet un identifiant unique, un surtitre et un titre', () => {

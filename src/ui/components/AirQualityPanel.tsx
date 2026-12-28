@@ -26,6 +26,7 @@ export function AirQualityPanel({ state, hour }: AirQualityPanelProps) {
     return (
       <div
         className={styles.skeleton}
+        role="status"
         aria-busy="true"
         aria-label="Chargement de la qualité de l'air"
       />

@@ -418,6 +418,7 @@ export function App() {
           }
         : null,
       todayNormal: climateValue === null ? null : dayNormal(climateValue, today.slice(5)),
+      climate: climateValue,
       ensembleMembers: ensembleValue?.temperature.length ?? 0,
       ensembleState: ensemble.status,
       verification,
@@ -827,6 +828,7 @@ export function App() {
           {place !== null && forecastState?.status === 'loading' && (
             <div
               className={styles.loading}
+              role="status"
               aria-busy="true"
               aria-label="Chargement de la prévision"
             >
@@ -862,7 +864,12 @@ export function App() {
               >
                 <Suspense
                   fallback={
-                    <div className={styles.loading} aria-busy="true" aria-label="Chargement">
+                    <div
+                      className={styles.loading}
+                      role="status"
+                      aria-busy="true"
+                      aria-label="Chargement"
+                    >
                       <div className={styles.skeleton} />
                     </div>
                   }

@@ -13,7 +13,7 @@ import type { EnsembleDay, RainOutlookHour, TemperatureSpaghetti } from '../../d
 import type { PhenomenonEpisode } from '../../domain/phenomena';
 import type { MarineHourly, SeaLevelOutlook, WaveOutlook } from '../../domain/marine';
 import type { SoilHourly } from '../../domain/soil';
-import type { DayNormal } from '../../domain/normals';
+import type { ClimateDaily, DayNormal } from '../../domain/normals';
 import type { RainCheck } from '../../domain/rainCheck';
 import type { StationCheck } from '../../domain/stationCheck';
 import type { StationTrace } from '../../domain/stationTrace';
@@ -60,6 +60,11 @@ export interface ForecastViewModel {
   readonly temperatureSpaghetti: TemperatureSpaghetti | null;
   /** Normale 1991-2020 du jour (estimation ERA5) ; null tant qu'elle n'est pas lue. */
   readonly todayNormal: DayNormal | null;
+  /**
+   * Le climat 1991-2020 du lieu (maxima et minima quotidiens, ERA5), deja lu pour la normale du jour ;
+   * null tant qu'il ne l'est pas. La comparaison de la fiabilite aux regles simples (K6) s'en sert.
+   */
+  readonly climate: ClimateDaily | null;
   /** Mer et houle ; null hors du littoral. */
   readonly marine: {
     readonly state: DatasetState<MarineHourly>;

@@ -90,6 +90,12 @@ export function reliabilitySections(
       title: `Qui a vu juste à ${placeName}`,
       defaultOpen: true,
     },
+    {
+      id: 'regle-simple',
+      eyebrow: 'Règles simples',
+      title: 'Le modèle fait-il mieux que «\u00a0demain comme aujourd’hui\u00a0»\u00a0?',
+      defaultOpen: false,
+    },
   ];
   return sections.filter((section) => section.id !== 'trace' || hasTrace);
 }

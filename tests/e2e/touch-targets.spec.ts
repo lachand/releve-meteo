@@ -61,9 +61,9 @@ test('a 380 px, le coup d’œil et le sommaire de Fiabilité ont des cibles d�
     timeout: 15000,
   });
   const nav = page.getByRole('navigation', { name: 'Sections de la fiabilité' });
-  // Le sommaire ouvert montre ses douze boutons ; fermé, il n'a que son titre.
+  // Le sommaire ouvert montre ses treize boutons ; fermé, il n'a que son titre.
   await nav.getByText('Aller à une section').click();
-  await expect(nav.getByRole('button')).toHaveCount(12);
+  await expect(nav.getByRole('button')).toHaveCount(13);
 
   const tooSmall = [...(await tooSmallIn(glance)), ...(await tooSmallIn(nav))];
   expect(tooSmall, `cibles trop petites : ${tooSmall.join(' ; ')}`).toEqual([]);

@@ -1,3 +1,5 @@
+import { BASELINE_KINDS, BASELINE_VARIABLE, dayPairs, referenceDays } from '../../domain/baselines';
+import type { BaselineData, BaselineModelDays, BaselineReference } from '../../domain/baselines';
 import { verifyModel } from '../../domain/reliability';
 import { localIsoFromUtc } from '../../domain/time';
 import type { ModelVerification, VerificationPair } from '../../domain/reliability';
@@ -80,6 +82,12 @@ export interface VerificationReport {
    * quand date la comparaison ; null si aucune reference n'est observee.
    */
   readonly observedUntil: LocalIsoHour | null;
+  /**
+   * Ce qu'il faut pour se comparer a « demain comme aujourd'hui » et a la normale (K6) : des resumes
+   * par jour de la reference et, par modele, du prevu a un jour d'echeance. La normale s'applique a
+   * l'affichage, avec le climat deja charge : aucune requete de plus.
+   */
+  readonly baselines: BaselineData;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -227,6 +235,27 @@ export function chooseReferences(input: {
   });
 }
 
+/** Les heures de la fenetre : prevu et reel de chacune, null quand l'un des deux manque. */
+function hourlyPairs(
+  forecastTime: readonly string[],
+  predicted: readonly (number | null)[],
+  truth: ReadonlyMap<LocalIsoHour, number>,
+  window: VerificationWindow,
+): VerificationPair[] {
+  const pairs: VerificationPair[] = [];
+  for (const [index, time] of forecastTime.entries()) {
+    if (!isInWindow(time, window)) {
+      continue;
+    }
+    pairs.push({
+      predicted: predicted[index] ?? null,
+      observed: truth.get(time) ?? null,
+      time: time as LocalIsoHour,
+    });
+  }
+  return pairs;
+}
+
 /**
  * Apparie previsions passees et reference, heure par heure, sur l'heure
  * locale (jamais par index : les deux axes n'ont pas la meme longueur).
@@ -260,17 +289,12 @@ export function buildVerifications(input: {
         if (predicted === null || predicted.every((v) => v === null)) {
           continue;
         }
-        const pairs: VerificationPair[] = [];
-        for (const [index, time] of (forecastTime as readonly string[]).entries()) {
-          if (!isInWindow(time, reference.window)) {
-            continue;
-          }
-          pairs.push({
-            predicted: predicted[index] ?? null,
-            observed: truth.get(time) ?? null,
-            time: time as LocalIsoHour,
-          });
-        }
+        const pairs = hourlyPairs(
+          forecastTime as readonly string[],
+          predicted,
+          truth,
+          reference.window,
+        );
         verifications.push(
           verifyModel({
             model,
@@ -284,6 +308,64 @@ export function buildVerifications(input: {
     }
   }
   return { ok: true, value: verifications };
+}
+
+/**
+ * Les resumes par jour de K6, sur les memes references et les memes previsions a un jour d'echeance
+ * que `buildVerifications` : pour chaque grandeur, la reference jour par jour (la veille de la fenetre
+ * comprise, c'est la regle « demain comme aujourd'hui » du premier jour) et, pour chaque modele, son
+ * prevu et le reel sur les heures communes. Rien n'est demande de plus au reseau.
+ */
+export function buildBaselines(input: {
+  readonly models: readonly ModelId[];
+  readonly previousRuns: RawHourlyResponse;
+  readonly references: readonly VerificationReference[];
+  readonly truth: Readonly<Record<Provenance, ObservationSeries | null>>;
+}): BaselineData {
+  const block = input.previousRuns.hourly;
+  const forecastTime = block?.time;
+  if (block === undefined || forecastTime === undefined) {
+    return { references: [], models: [] };
+  }
+  const suffixed = input.models.length > 1;
+  const references: BaselineReference[] = [];
+  const models: BaselineModelDays[] = [];
+  for (const reference of input.references) {
+    const truth = input.truth[reference.provenance]?.[reference.variable];
+    if (truth === undefined) {
+      continue;
+    }
+    const kinds = BASELINE_KINDS.filter((kind) => BASELINE_VARIABLE[kind] === reference.variable);
+    const range = { from: shiftDate(reference.window.startDate, -1), to: reference.window.endDate };
+    for (const kind of kinds) {
+      references.push({
+        kind,
+        provenance: reference.provenance,
+        window: reference.window,
+        days: referenceDays(truth, kind, range),
+      });
+    }
+    const base = `${VARIABLE_KEYS[reference.variable]}_previous_day1`;
+    for (const model of input.models) {
+      const predicted = numericSeries(
+        block,
+        suffixed ? `${base}_${OPEN_METEO_MODEL_IDS[model]}` : base,
+      );
+      if (predicted === null || predicted.every((value) => value === null)) {
+        continue;
+      }
+      const pairs = hourlyPairs(
+        forecastTime as readonly string[],
+        predicted,
+        truth,
+        reference.window,
+      );
+      for (const kind of kinds) {
+        models.push({ model, kind, days: dayPairs(pairs, kind) });
+      }
+    }
+  }
+  return { references, models };
 }
 
 /** Derniere heure mesuree, parmi les variables dont la station est la reference. */
@@ -378,11 +460,12 @@ export async function fetchVerifications(input: {
     reanalysisWindow,
   }).filter((reference) => reference.provenance === 'observed' || truthEstimated !== null);
 
+  const truth = { observed: stationSeries, estimated: truthEstimated, forecast: null };
   const verifications = buildVerifications({
     models: input.models,
     previousRuns: previousRuns.value,
     references,
-    truth: { observed: stationSeries, estimated: truthEstimated, forecast: null },
+    truth,
   });
   if (!verifications.ok) {
     return verifications;
@@ -393,6 +476,12 @@ export async function fetchVerifications(input: {
       verifications: verifications.value,
       references,
       observedUntil: latestObservedHour(stationSeries, references),
+      baselines: buildBaselines({
+        models: input.models,
+        previousRuns: previousRuns.value,
+        references,
+        truth,
+      }),
     },
   };
 }

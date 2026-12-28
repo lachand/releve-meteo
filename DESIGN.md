@@ -339,7 +339,7 @@ Le meilleur modèle de chaque colonne est souligné d'un trait de marge.
 
 #### 6.4.1 La fiabilité en un coup d'œil (I5)
 
-L'onglet Fiabilité ouvre sur un feuillet de cinq lignes, puis un sommaire, puis les douze feuillets de détail, **repliables** (`Collapsible`).
+L'onglet Fiabilité ouvre sur un feuillet de cinq lignes, puis un sommaire, puis les treize feuillets de détail, **repliables** (`Collapsible`).
 
 ```
 ┌──────────────────────────────────────────────────────────┐
@@ -906,6 +906,50 @@ La carte de prévision de l'onglet Cartes passe de trois à **six couches**, dan
 - **Le relais absent ne casse rien** : tant qu'il n'est pas publié (404) ou lu, la carte ne pose rien et **ne dit rien de lui**. Publié mais sans bulletin récent dans la zone : « Aucun bulletin d'aérodrome récent dans la zone de la carte. »
 - **Toujours une liste en mots** (cases les plus ventées, aux rafales les plus fortes, où il tombe le plus de neige, puis les mesures d'aérodromes) : la couleur seule ne se lit pas partout (lecteur d'écran, basse vision, daltonisme). Chaque liste suit l'échéance choisie.
 - **Six boutons à 380 px** : le groupe passe à la ligne (un tracé d'encre de 1 px, fond du groupe, sépare les boutons entre eux comme les rangées), chaque bouton garde 44 px de haut et le groupe ne fait jamais déborder la page.
+
+### 6.20 Fiabilité : le modèle fait-il mieux qu'une règle simple ? (K6)
+
+Feuillet « Règles simples » de l'onglet Fiabilité, **replié d'office**, treizième et dernier feuillet (après « Qui a vu juste à ... »). Il répond à une seule question : 1,2 °C d'erreur, est-ce bien ? La réponse est une **comparaison**, jamais un verdict : l'erreur du modèle pour la prévision de la veille est mise à côté de celle de deux règles sans modèle, sur les mêmes jours.
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ RÈGLES SIMPLES                                           │
+│ Le modèle fait-il mieux que « demain comme aujourd'hui » ?│
+│ ──────────────────────────────────────────────────────── │
+│ Une erreur moyenne ne dit pas, seule, si un modèle est   │
+│ bon : elle se lit à côté de ce que donnerait une règle   │
+│ sans aucun modèle. ...                                   │
+│ Une erreur moyenne sur au plus 30 jours bouge vite : ... │  petit, ton faible
+│                                                          │
+│ Température maximale du jour    erreur moyenne en °C     │
+│ ● Référence : mesures de la station Lyon / Bron (10,2 km,│  provenance observed
+│   +30 m), du 30 août au 28 septembre.                    │
+│ MODÈLE    ERREUR     DEMAIN COMME   NORMALE     JOURS    │  region nommée,
+│           DU MODÈLE  AUJOURD'HUI    1991-2020            │  focalisable, defile
+│ AROME     1,0        2,1            10,1        27       │  la plus basse :
+│ ICON-D2   0,6        2,1            10,1        27       │  gras et soulignee
+│ ARPEGE    en collecte : 7 jours comparables sur 10 au    │  ligne sans chiffre
+│           moins                                          │
+│ ...                                                      │
+│ La normale est la moyenne 1991-2020 des maximales ...    │  petit, ton faible
+│                                                          │
+│ Pluie : jours de pluie ou secs bien annoncés             │
+│ MODÈLE   JOURS BIEN   DEMAIN COMME  TOUJOURS LA SITUATION│
+│          ANNONCÉS     AUJOURD'HUI   LA PLUS FRÉQUENTE JOURS│
+│ AROME    24 sur 28    20 sur 28     « sec » : 19 sur 28  │
+│                                     28 (dont 9 de pluie) │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **Un tableau par grandeur** : température maximale du jour, température minimale, vent moyen du jour (km/h), puis la pluie. Une grandeur sans référence (ni station ni réanalyse) ou qu'aucun modèle ne chiffre n'a pas de tableau ; aucun tableau n'est jamais vide : si rien n'est comparable, une phrase le dit (« Pas encore assez de données appariées pour comparer les modèles à une règle simple »).
+- **Les trois erreurs d'une ligne portent sur les mêmes jours** : modèle (la prévision émise la veille), « demain comme aujourd'hui » (la mesure de la veille prise pour la prévision du jour) et la normale 1991-2020 (la moyenne des maximales ou des minimales autour de ce jour). Le vent n'a pas de normale : la colonne manque et une note dit pourquoi. Température sans climat chargé : la case montre un tiret (la valeur absente) et une note dit que la normale n'est pas chargée pour l'instant ; le modèle et la veille restent comparés.
+- **La plus basse de la ligne est marquée** (gras et trait épais, jamais la couleur seule) et dite aux lecteurs d'écran par un texte masqué (« la meilleure de la ligne »), `data-best` à l'appui. La comparaison se fait **sur les valeurs affichées à une décimale** : deux cases qui montrent 1,1 sont toutes deux marquées. **Le marquage vaut aussi quand une règle simple gagne** : c'est le but de la comparaison. Pour la pluie, la case marquée est celle qui a **le plus de jours bien annoncés**.
+- **La pluie est comptée en jours, pas en millimètres** : un jour « de pluie » est un jour à 1 mm au moins ; chaque ligne dit « 24 sur 28 » jours bien annoncés pour le modèle, pour « demain comme aujourd'hui » et pour « toujours la situation la plus fréquente » (le cas, pluie ou sec, le plus fréquent sur ces jours ; à égalité, sec). Une note sous le tableau dit que cette dernière règle est choisie sur les jours mêmes qu'elle devine : elle est avantagée.
+- **« En collecte », jamais un chiffre sur trop peu de jours** : sous **10 jours** comparables la ligne n'a pas de chiffre, une seule cellule étendue dit « en collecte : 7 jours comparables sur 10 au moins ». Pour la pluie, il faut aussi **3 jours de pluie et 3 jours secs** au moins : « en collecte : 2 jours de pluie et 10 jours secs sur 12, il en faut 3 au moins de chaque ». Le nombre de jours de la ligne reste affiché (une mesure de la fenêtre, sans provenance de prévision).
+- **Provenance** : chaque chiffre (`data-donnee`) porte `data-provenance` = celle de la **référence de la grandeur** : `observed` si la station la mesure, `estimated` si elle vient de la réanalyse ERA5. Une ligne de référence (« Référence : mesures de la station Lyon / Bron (10,2 km, +30 m), du 30 août au 28 septembre » ou « réanalyse ERA5, une estimation et non une mesure ») est posée sous chaque titre avec la même provenance. La normale est elle-même une estimation ERA5 : la note le dit (« une estimation, jamais une mesure »). **Dès qu'une grandeur est comparée à la réanalyse**, l'avertissement du tableau des échéances est repris en tête, mot pour mot (« ERA5 est produite par l'ECMWF sur une maille d'environ 30 km : elle avantage ECMWF et pénalise les modèles fins ... ») ; il est absent quand la station mesure tout.
+- **La limite de l'échantillon est dite une fois, en tête** : au plus 30 jours, quelques jours de plus ou de moins peuvent changer l'ordre ; un jour compte s'il a au moins 22 heures communes au modèle et à la mesure ; seule la prévision de la veille (J+1) est comparée ; ces erreurs portent sur le maximum, le minimum ou la moyenne de chaque journée, **pas heure par heure** comme dans le tableau des échéances (les deux ne se comparent pas).
+- **Aucun verdict, aucune couleur d'alerte, aucune note** : le feuillet n'est pas dans « Fiabilité en un coup d'oeil » et n'entre pas dans le bilan partageable. La page ne dit jamais « ce modèle est meilleur » : elle donne les chiffres et la ligne la plus basse.
+- **380 px** : chaque tableau défile dans sa région (nommée, focalisable au clavier, légende pour les lecteurs d'écran) ; la page ne déborde jamais. Aucune cible interactive nouvelle.
 
 ## 7. Rédaction de l'interface
 

@@ -66,6 +66,7 @@ const VERIFICATION: VerificationReport = {
   verifications: [verified('arome', 1.1), verified('icon_d2', 0.9)],
   references: [],
   observedUntil: null,
+  baselines: { references: [], models: [] },
 };
 
 const YESTERDAY: YesterdayReview = {

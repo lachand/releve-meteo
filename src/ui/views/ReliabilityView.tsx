@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { calibrationSummary } from '../../domain/calibration';
 import { MODEL_ORDER } from '../../domain/models';
 import { auditSelection } from '../../domain/selectionAudit';
+import { BaselinePanel } from '../components/BaselinePanel';
 import { CalibrationPanel } from '../components/CalibrationPanel';
 import { JournalPanel } from '../components/JournalPanel';
 import { LeadScoresPanel } from '../components/LeadScoresPanel';
@@ -152,6 +153,7 @@ export function ReliabilityView({
     'qui-a-vu-juste': (
       <ReliabilityPanel state={vm.verification} activeModel={vm.cascade.activeModel} />
     ),
+    'regle-simple': <BaselinePanel state={vm.verification} climate={vm.climate} />,
   };
 
   return (

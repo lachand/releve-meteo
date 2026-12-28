@@ -31,6 +31,8 @@ describe('NowcastPanel', () => {
     const skeleton = container.querySelector('[aria-busy="true"]');
     expect(skeleton).not.toBeNull();
     expect(skeleton).toHaveAttribute('aria-label', 'Chargement du nowcast');
+    // Un div sans role n'a pas le droit de porter aria-label (axe : aria-prohibited-attr).
+    expect(skeleton).toHaveAttribute('role', 'status');
   });
 
   it('affiche un message d indisponibilite a l etat error', () => {

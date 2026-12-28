@@ -1067,7 +1067,12 @@ describe('App', { timeout: 30000 }, () => {
     await user.click(screen.getByRole('tab', { name: 'Fiabilité' }));
     // Temperature et vent : la station ; precipitations : pas de cumul horaire
     // mesure, repli sur la reanalyse.
-    const observed = await screen.findAllByText(
+    // (Le feuillet des regles simples repete la phrase de reference sous chacun de ses tableaux : on
+    // compte ici dans le feuillet de la verification locale seulement.)
+    const local = (await screen.findByRole('heading', { name: /^Qui a vu juste à/ })).closest(
+      'section',
+    ) as HTMLElement;
+    const observed = await within(local).findAllByText(
       /mesures de la station Lyon \/ Bron/,
       {},
       { timeout: 12000 },
@@ -1091,6 +1096,37 @@ describe('App', { timeout: 30000 }, () => {
     expect(within(gaps).getAllByRole('row').length).toBeGreaterThan(2);
     expect(await screen.findByText(/Relevé de 12h, il y a 3 h 27/)).toBeInTheDocument();
   }, 20000);
+
+  it('met l erreur de chaque modele a cote de « demain comme aujourd hui » et de la normale', async () => {
+    server.use(...liveHandlers());
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await user.click(screen.getByRole('tab', { name: 'Fiabilité' }));
+    const heading = await screen.findByRole('heading', {
+      name: /Le modèle fait-il mieux que/,
+    });
+    const section = heading.closest('section') as HTMLElement;
+    const region = await within(section).findByRole(
+      'region',
+      { name: 'Erreur du modèle et des règles simples, température maximale du jour' },
+      { timeout: 12000 },
+    );
+    const cellsOfArome = (): (string | null)[] =>
+      within(within(region).getByRole('rowheader', { name: 'AROME' }).closest('tr') as HTMLElement)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent?.replace(/\s*\(la meilleure de la ligne\)/, '') ?? null);
+    // Chiffres recalcules a la main depuis les memes fichiers (voir verification.test.ts) : 27 jours
+    // comparables, AROME 0,97 °C d'erreur sur le maximum, « demain comme aujourd'hui » 2,15 °C.
+    // La normale vient du climat deja lu pour l'ecart du jour : elle arrive des qu'il est charge.
+    await waitFor(() => expect(cellsOfArome()[2]).toMatch(/^\d+,\d$/), { timeout: 12000 });
+    const cells = cellsOfArome();
+    expect(cells[0]).toBe('1,0');
+    expect(cells[1]).toBe('2,1');
+    expect(cells[3]).toBe('27');
+    for (const figure of region.querySelectorAll('[data-donnee]')) {
+      expect(figure).toHaveAttribute('data-provenance', 'observed');
+    }
+  }, 30000);
 
   it('ne rend aucun verdict d usage (velo, randonnee, linge, jardinage) : trop subjectif', async () => {
     server.use(...liveHandlers());
@@ -1274,9 +1310,12 @@ describe('App', { timeout: 30000 }, () => {
     await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
 
     await user.click(screen.getByRole('tab', { name: 'Fiabilité' }));
+    // Une seule annonce : le feuillet des regles simples, qui lit la meme verification, reste muet.
     expect(await screen.findByRole('alert', {}, { timeout: 12000 })).toHaveTextContent(
       'Vérification indisponible',
     );
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(screen.getByText(/Comparaison indisponible/)).toBeInTheDocument();
   }, 20000);
 
   it("dit la mesure de l'aerodrome voisin sous Maintenant, avec sa provenance et son age", async () => {

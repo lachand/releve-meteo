@@ -147,6 +147,20 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   10 annoncés entre 10 et 90 %, 8 jours par tranche) : rien n'est conclu avant,
   un jour que rien ne tranche est abandonné, jamais compté sec. Gardé sur
   l'appareil seulement, 365 jours au plus, repris par la sauvegarde.
+- **Le modèle fait-il mieux que « demain comme aujourd'hui » ?** Le feuillet
+  « Règles simples » de l'onglet Fiabilité met, pour la prévision émise la
+  veille, l'erreur de chaque modèle sur le maximum du jour, le minimum du jour
+  et le vent moyen du jour à côté de celle de deux règles sans modèle : la
+  mesure de la veille prise pour la prévision du jour, et la normale 1991-2020.
+  La pluie se compte en jours bien annoncés (un jour de pluie : 1 mm au moins),
+  face à « toujours la situation la plus fréquente ». Tout se compare sur les
+  mêmes jours, avec la provenance de la référence (station : observé,
+  réanalyse ERA5 : estimé). « En collecte » sous 10 jours comparables (pour la
+  pluie, 3 jours de pluie et 3 jours secs au moins) : aucun chiffre avant. La
+  plus basse de la ligne est marquée, même quand c'est une règle simple qui
+  gagne, mais aucun verdict n'est rendu : la limite de l'échantillon (au plus
+  30 jours) est dite en tête, ainsi que le fait que la règle la plus fréquente
+  est avantagée.
 - **Pratique** : meilleur créneau sans pluie, production solaire estimée
   si vous saisissez la puissance crête (une estimation, sans orientation ni
   masques), feuille de registre imprimable. Pas de verdicts d'usage (vélo,

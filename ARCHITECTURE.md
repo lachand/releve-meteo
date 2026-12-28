@@ -45,6 +45,7 @@ src/
 │   ├── marine.ts          # mer : vagues, houle, clapot, eau, niveau de la mer et marees
 │   ├── soil.ts            # sol, neige au sol et ET0 d'ICON : profil du sol, hauteur de neige, bilan pluie moins ET0 sur 7 jours
 │   ├── rainCalibration.ts # probabilites de pluie annoncees, puis jour pluvieux ou sec : table de fiabilite
+│   ├── baselines.ts       # fiabilite : l'erreur du modele a cote de « demain comme aujourd'hui » et de la normale, jour par jour (K6)
 │   ├── apkUpdate.ts       # mises a jour de l'application Android : notes de la publication, version installee, offre
 │   ├── geometry.ts        # point dans un anneau (lancer de rayon)
 │   ├── massif.ts          # massif d'un lieu par ses coordonnees (contours officiels), boites des massifs
@@ -802,6 +803,33 @@ export function gridObservations(input: { grid: ForecastGrid; origin: { latitude
 
 La présentation (pur, `src/ui/`) : `forecastPaint.ts` (couleur et texte de chaque case selon la couche, flèche de vent), `gridLayerPresentation.ts` (résumés, légendes, textes sous la carte, portée du curseur), `gridObservationPresentation.ts` (étiquettes et liste des mesures d'aérodromes), `mapLabels.ts` (écriture des étiquettes dans le DOM de Leaflet, sans `innerHTML`), `mapScales.ts` (échelles de couleur : vent 20 à 80 km/h, rafales 40 à 100 km/h, neige 0,5 à 20 cm).
 
+### 3.24 `baselines.ts`
+
+Se comparer à une règle simple (K6) : l'erreur de chaque modèle pour la prévision de la veille, à côté de celle de deux règles sans modèle, sur les **mêmes jours**. Pur : le temps courant n'y entre jamais.
+
+```ts
+export type BaselineKind = 'tempMax' | 'tempMin' | 'wind' | 'rain';
+export const BASELINES: { minHours: 22; minDays: 10; minEachRainCase: 3; rainDayMm: 1 };
+export interface DaySummary { date: string; value: number }                    // la grandeur résumée sur un jour
+export interface DayPair { date: string; forecast: number; observed: number }  // le modèle et la mesure, sur les mêmes heures
+export function referenceDays(series: ReadonlyMap<LocalIsoHour, number>, kind: BaselineKind, range?: DateRange): DaySummary[];
+export function dayPairs(pairs: readonly VerificationPair[], kind: BaselineKind): DayPair[];
+export function compareErrors(input: { kind: ErrorKind; pairs: readonly DayPair[]; reference: readonly DaySummary[]; normalOf: ((date: string) => number | null) | null }): ErrorLine;
+export function compareRain(input: { pairs: readonly DayPair[]; reference: readonly DaySummary[] }): RainLine;
+export function normalLookup(climate: ClimateDaily | null, kind: 'tempMax' | 'tempMin'): ((date: string) => number | null) | null;
+export function baselineTables(data: BaselineData, climate: ClimateDaily | null): BaselineTable[];
+```
+
+- **Une seule échéance : la veille (`previous_day1`).** « Demain comme aujourd'hui » n'a de sens qu'à un jour : plus loin, la comparaison serait fausse. Les autres échéances restent dans le tableau « Erreur absolue par modèle et par échéance ».
+- **Un résumé par jour**, jamais heure par heure : maximum du jour (`tempMax`), minimum (`tempMin`), moyenne (`wind`, en km/h), cumul (`rain`, mm, **sommé au centième** pour que dix fois 0,1 mm fassent 1 mm et non 0,9999999999999999). Un jour compte s'il a au moins **22 heures** communes au modèle et à la mesure (`BASELINES.minHours`) ; la mesure de la veille, qui sert de règle, doit avoir ses 22 heures aussi.
+- **Les trois erreurs d'une température ou du vent** (`compareErrors`) : l'erreur absolue moyenne du modèle (son résumé prévu la veille contre le résumé mesuré), celle de « demain comme aujourd'hui » (le résumé mesuré de la veille du jour contre celui du jour) et celle de la normale (la moyenne 1991-2020 des maximales ou des minimales autour du jour, `dayNormal`). **Les trois portent sur le même jeu de jours** : un jour sans veille mesurée, ou sans normale quand elle est demandée, ne compte pour aucune des trois. `ready` à partir de **10 jours** (`BASELINES.minDays`) ; sinon `collecting`, avec le nombre de jours comparables et la raison (`few-days`). Aucune erreur n'est donnée à la place d'un nombre insuffisant de jours.
+- **La pluie se compte en jours** (`compareRain`) : un jour « de pluie » est un jour à **1 mm** au moins (`BASELINES.rainDayMm`). Trois lignes de jours bien annoncés : le modèle, « demain comme aujourd'hui » (la veille du jour était-elle de pluie ?) et « toujours la situation la plus fréquente » (le cas, pluie ou sec, le plus fréquent sur ces jours ; à égalité, sec). **Cette dernière est choisie sur les jours mêmes qu'elle devine** : elle les connaît d'avance, elle est donc avantagée, et l'écran le dit. `ready` à partir de 10 jours dont **3 de pluie et 3 secs au moins** (`BASELINES.minEachRainCase`) ; sinon `collecting` avec la raison `few-days` ou `few-cases`. Les jours de pluie ne sont jamais ramenés à une moyenne de millimètres : une erreur moyenne sur la pluie est dominée par quelques orages.
+- **La normale** : `normalLookup(climate, kind)` rend la fonction qui donne la normale d'un jour (`null` sans climat chargé). Le vent n'a pas de normale (`normal: 'none'`). Température sans climat chargé : `normal: 'unavailable'`, le modèle et la veille restent comparés et la colonne de la normale reste absente de chiffres (jamais zéro).
+- **`baselineTables`** met les lignes en tableaux, dans l'ordre des grandeurs (`tempMax`, `tempMin`, `wind`, `rain`) et des modèles (`MODEL_ORDER`) ; une grandeur sans référence, ou qu'aucun modèle ne chiffre, n'a pas de tableau. La provenance d'un tableau est celle de la référence de la grandeur : `observed` (station) ou `estimated` (réanalyse ERA5).
+- Tests : `baselines.test.ts`, **100 % de couverture** (dont une somme de pluie écrite d'abord rouge : sans l'arrondi au centième, dix heures à 0,1 mm ne font pas un jour de pluie).
+
+La présentation (pur, `src/ui/`) : `baselinePresentation.ts` (titres, unités, phrases « en collecte », cases soulignées, notes sous un tableau, limite de l'échantillon) et `referenceSentence.ts` (la phrase « mesures de la station ... » ou « réanalyse ERA5 », partagée avec le tableau des erreurs par échéance).
+
 ## 4. Couche données
 
 ### 4.1 Correspondance des identifiants de modèle
@@ -1368,6 +1396,16 @@ export function loadEntryForecastOutcome(entry, now, options: { force: boolean }
 - **Unités attendues** (contrôle hebdomadaire, `tests/contract/openMeteoSecondary.contract.ts`) : `wind_gusts_10m` en `km/h`, `snowfall` en `cm`, **lues seulement quand le modèle les annonce** : un modèle qui omet une variable n'est pas un contrat rompu, la carte dit la case vide. Une autre unité annoncée (m/s, mm) fausserait chaque case : le contrôle l'attrape.
 - **FORME DE LA RÉPONSE NON VÉRIFIÉE PAR UN APPEL RÉEL** pour ces deux variables : la capture `tests/fixtures/live/grid-lyon-arome.json` date d'avant (quatre variables) et le quota quotidien d'Open-Meteo était épuisé le 28 décembre 2026. Les essais de bout en bout ajoutent donc des rafales et une neige **construites à la main** (`tests/fixtures/gridExtras.ts`, dit dans le fichier) ; consigné dans « Écarts constatés ».
 - **Rien de nouveau n'est écrit** : ni IndexedDB (la grille garde son genre `grid`, version de forme 3), ni les préférences, ni la sauvegarde.
+
+### 4.19 Fiabilité : se comparer à une règle simple (K6)
+
+**Aucun hôte nouveau, aucune requête de plus.** `VerificationReport` (§ 4.8, `verification.ts`) gagne `baselines: BaselineData` : pour chaque grandeur de référence, les résumés journaliers de la mesure (`references`) et, pour chaque modèle, les paires journalières de la prévision de la veille (`models`). `buildBaselines` les construit des **mêmes séries** que `buildVerifications` (même appariement heure par heure, `hourlyPairs` en est la partie commune) : rien n'est relu.
+
+- **Plage de la mesure** : de la veille du premier jour de la fenêtre à sa fin, pour que le premier jour ait sa veille. La station lit un fichier annuel : la veille y est trouvée. La réanalyse ne couvre que la fenêtre : son premier jour n'a pas de veille et n'est pas compté.
+- **Version de forme du cache : `DATASET_SCHEMA.verification = 6`** : un rapport de la version 5 n'a pas ces résumés ; le relire laisserait le feuillet vide au lieu de le recalculer. La première ouverture après la montée de version relit donc les prévisions passées une fois.
+- **La normale n'est pas dans le rapport.** Elle vient du climat 1991-2020 déjà lu pour l'écart du jour (`getClimate`, `src/data/repository.ts`, genre `normals`, 30 jours de garde), passé au feuillet par `ForecastViewModel.climate`, et s'applique à l'affichage (`baselineTables(data, climate)`) : pas de second téléchargement, et le rapport de vérification ne dépend pas du climat.
+- **Rien de nouveau n'est écrit** : ni préférences, ni sauvegarde. Le coup d'œil de Fiabilité et le bilan partageable ne disent rien de cette comparaison.
+- **Valeurs vérifiées à la main** : `verification.test.ts` pose les fichiers réels de Bron (prévisions passées de sept modèles, station, réanalyse) et compare 27 jours à des valeurs recalculées **dans un autre langage, sans ce code** (voir « Écarts constatés » du BACKLOG).
 
 ## 5. Contrat d'états de l'interface
 
