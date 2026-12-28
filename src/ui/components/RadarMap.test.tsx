@@ -72,6 +72,16 @@ describe('RadarMap', () => {
     );
   });
 
+  it('dit que la teinte neige du radar donne le type de precipitation, jamais une quantite', () => {
+    vi.mocked(rainviewer.fetchRadarFrames).mockResolvedValue({ ok: true, value: [] });
+    render(<RadarMap place={place} />);
+    expect(
+      screen.getByText(/dit le type de précipitation, jamais une quantité de neige/),
+    ).toBeInTheDocument();
+    // Pour une quantite, la phrase renvoie a la couche Neige, qui est une prevision.
+    expect(screen.getByText(/couche « Neige » de la carte de prévision/)).toBeInTheDocument();
+  });
+
   it("affiche un message d'indisponibilite si RainViewer echoue", async () => {
     vi.mocked(rainviewer.fetchRadarFrames).mockResolvedValue({
       ok: false,

@@ -213,6 +213,11 @@ export function RadarMap({ place, onOpenPoint }: RadarMapProps) {
           </p>
         </div>
       )}
+      <p className={styles.caption}>
+        La teinte propre à la neige que le radar ajoute dit le type de précipitation, jamais une
+        quantité de neige : pour une quantité prévue, voir la couche « Neige » de la carte de
+        prévision plus bas.
+      </p>
     </div>
   );
 }

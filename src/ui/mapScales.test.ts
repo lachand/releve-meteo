@@ -1,16 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import {
+  GUST_COLORS,
+  GUST_THRESHOLDS,
   RAIN_COLORS,
+  SNOW_COLORS,
+  SNOW_THRESHOLDS_CM,
   SPREAD_COLORS,
   SPREAD_THRESHOLDS,
   TEMPERATURE_GRADIENT,
   THUNDER_COLORS,
+  WIND_COLORS,
+  WIND_THRESHOLDS,
+  gustColor,
   rainClass,
   rainColor,
+  snowColor,
   spreadColor,
   temperatureColor,
   thunderColor,
+  windColor,
 } from './mapScales';
+import { PHENOMENON_THRESHOLDS } from '../domain/phenomena';
+import { WIND_STRENGTH_KMH } from './symbols/windStrength';
 
 describe('rainClass', () => {
   it('laisse sans couleur une case seche ou sans valeur, jamais comme zero', () => {
@@ -82,5 +93,51 @@ describe('thunderColor', () => {
     expect(thunderColor(null)).toBeNull();
     expect(thunderColor('low')).toBe(THUNDER_COLORS.low);
     expect(thunderColor('high')).toBe(THUNDER_COLORS.high);
+  });
+});
+
+describe('echelles du vent, des rafales et de la neige', () => {
+  it('laissent sans couleur une case sans valeur ou sous le premier seuil, jamais comme zero', () => {
+    expect(windColor(null)).toBeNull();
+    expect(windColor(0)).toBeNull();
+    expect(windColor(19.9)).toBeNull();
+    expect(gustColor(null)).toBeNull();
+    expect(gustColor(39.9)).toBeNull();
+    expect(snowColor(null)).toBeNull();
+    expect(snowColor(0)).toBeNull();
+    expect(snowColor(0.4)).toBeNull();
+  });
+
+  it('classent par seuils croissants, le dernier ouvert vers le haut', () => {
+    expect(windColor(20)).toBe(WIND_COLORS[0]);
+    expect(windColor(39.9)).toBe(WIND_COLORS[0]);
+    expect(windColor(40)).toBe(WIND_COLORS[1]);
+    expect(windColor(79)).toBe(WIND_COLORS[2]);
+    expect(windColor(80)).toBe(WIND_COLORS[3]);
+    expect(windColor(200)).toBe(WIND_COLORS[3]);
+    expect(gustColor(40)).toBe(GUST_COLORS[0]);
+    expect(gustColor(100)).toBe(GUST_COLORS[3]);
+    expect(snowColor(0.5)).toBe(SNOW_COLORS[0]);
+    expect(snowColor(4.9)).toBe(SNOW_COLORS[1]);
+    expect(snowColor(20)).toBe(SNOW_COLORS[4]);
+    expect(snowColor(80)).toBe(SNOW_COLORS[4]);
+  });
+
+  it('ont autant de couleurs que de seuils, des seuils croissants', () => {
+    for (const [thresholds, colors] of [
+      [WIND_THRESHOLDS, WIND_COLORS],
+      [GUST_THRESHOLDS, GUST_COLORS],
+      [SNOW_THRESHOLDS_CM, SNOW_COLORS],
+    ] as const) {
+      expect(colors).toHaveLength(thresholds.length);
+      expect([...thresholds]).toEqual([...thresholds].sort((a, b) => a - b));
+    }
+  });
+
+  it('reprennent les seuils deja publies : force du vent de la fleche, vent fort des alertes', () => {
+    // Un seul vocabulaire : la carte ne dit pas « fort » ailleurs qu'a l'ecran de l'alerte.
+    expect([...WIND_THRESHOLDS].slice(0, 3)).toEqual([...WIND_STRENGTH_KMH]);
+    const { lowGustKmh, moderateGustKmh, highGustKmh } = PHENOMENON_THRESHOLDS.strongWind;
+    expect([...GUST_THRESHOLDS].slice(1)).toEqual([lowGustKmh, moderateGustKmh, highGustKmh]);
   });
 });

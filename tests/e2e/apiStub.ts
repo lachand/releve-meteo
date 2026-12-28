@@ -6,6 +6,8 @@ import type { Page } from '@playwright/test';
 import { NO_BULLETIN_BODY, shiftedAvalancheXml } from '../fixtures/avalanche';
 import { shiftedMarine } from '../fixtures/marine';
 import type { MarineCapture } from '../fixtures/marine';
+import { withGustsAndSnow } from '../fixtures/gridExtras';
+import type { RawGridPoint } from '../fixtures/gridExtras';
 import { shiftedRelay } from '../fixtures/relay';
 import { soilResponse } from '../fixtures/soil';
 import type { RelayFile } from '../fixtures/relay';
@@ -89,6 +91,13 @@ export interface StubOptions {
    * une semaine de neige ; `status` : repond ce code a la place (429 pour un quota epuise).
    */
   readonly soil?: { readonly snow?: boolean; readonly status?: number };
+  /**
+   * Grille de la carte de prevision : la capture reelle ne porte que quatre variables (sans rafales ni
+   * neige). `extras` y ajoute les rafales et la neige CONSTRUITES A LA MAIN de tests/fixtures/gridExtras.ts
+   * (pas une capture, voir ce fichier) ; sans elle, ces deux series manquent, comme chez un modele qui ne
+   * les fournit pas.
+   */
+  readonly grid?: { readonly extras?: boolean };
 }
 
 export async function stubApis(page: Page, options: StubOptions = {}): Promise<void> {
@@ -107,6 +116,12 @@ export async function stubApis(page: Page, options: StubOptions = {}): Promise<v
     }
     // Carte de prevision : une grille de points en listes paralleles.
     if (url.searchParams.get('latitude')?.includes(',') === true) {
+      if (options.grid?.extras === true) {
+        const captured = JSON.parse(
+          fixture('grid-lyon-arome.json').toString('utf8'),
+        ) as RawGridPoint[];
+        return route.fulfill(json(Buffer.from(JSON.stringify(withGustsAndSnow(captured)))));
+      }
       return route.fulfill(json(fixture('grid-lyon-arome.json')));
     }
     // Sol, neige et ET0 : la seule requete qui demande les profondeurs du sol.

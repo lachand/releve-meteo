@@ -51,7 +51,8 @@ const DATASET_SCHEMA: Readonly<Record<DatasetKind, number>> = {
   // v4 : instantanes horaires enregistres (echeances courtes).
   station: 4,
   // v2 : CAPE et code meteo (carte du potentiel d'orage).
-  grid: 2,
+  // v3 : rafales et neige tombee (cartes du vent, des rafales et de la neige).
+  grid: 3,
   vigilance: 1,
   watch: 1,
   // Instantanes horaires de prevision au point d'une station (echeances courtes).

@@ -860,6 +860,53 @@ Section « Actualisation automatique » des Réglages, **avant** « Veille en ar
 - **Écran ouvert, rien ne bouge à l'écran** : la prévision se relit sans retour à un écran de chargement, sans perdre le défilement ni le feuillet ouvert. Une relecture qui échoue **laisse l'écran tel qu'il est** et ne montre pas de bandeau : l'heure de la lecture affichée dit ce qui est vrai. Aucune minuterie ne tourne quand la page est cachée ou le réseau absent.
 - **Aucun accent de couleur, aucune animation** : la section est faite des mêmes éléments que « Veille en arrière-plan ». Contrôlée par axe en thème clair et sombre (les Réglages sont ouverts par `a11y.spec.ts`).
 
+### 6.19 Cartes : vent, rafales, neige et mesures d'aérodromes (K5)
+
+La carte de prévision de l'onglet Cartes passe de trois à **six couches**, dans cet ordre : Pluie, Neige, Température, Vent, Rafales, Orage. La carte du désaccord entre modèles garde ses deux couches d'écart (pluie, température) : ni le vent, ni les rafales, ni la neige n'y ont de grille d'écarts.
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ PRÉVISION                                                │
+│ Pluie, neige, température, vent et orage selon AROME,    │
+│ 48 heures                                                │
+│ ┌────────┬────────┬─────────────┬────────┐               │  six boutons de 44 px,
+│ │ PLUIE  │ NEIGE  │ TEMPÉRATURE │  VENT  │               │  qui passent à la ligne
+│ ├────────┴─┬──────┴─────────────┴────────┤               │  à 380 px (un trait d'encre
+│ │ RAFALES  │            ORAGE            │               │  de 1 px les sépare)
+│ └──────────┴─────────────────────────────┘               │
+│ lundi 17h (dans 2 h) prévu                               │
+│ ┌────────────────────────────────────────┐               │
+│ │  ↖ 9   ↑18   ↑19   ↗ 9                 │               │  la flèche pointe là où va le vent
+│ │      ┌────────┐                        │               │
+│ │      │ 4 °C   │  étiquette à bord plein│               │  une mesure d'aérodrome, observée,
+│ │      │LFLL·20 │  = mesure, datée       │               │  datée, à sa place exacte
+│ │      └────────┘                        │               │
+│ └────────────────────────────────────────┘               │
+│ Vent de 20 km/h ou plus sur 11 cases sur 81, jusqu'à     │  phrase de résumé, police de titre
+│ 24 km/h.                                                 │
+│ CASES LES PLUS VENTÉES (PRÉVU)                           │
+│ • À 38 km au sud : 24 km/h du S                          │
+│ MESURES D'AÉRODROMES (OBSERVÉ)                           │
+│ • Lyon/St-Exupéry (LFLL), à 19 km à l'est, altitude      │
+│   234 m : 9 km/h du SE, bulletin d'il y a 20 min.        │
+│   Prévu dans la case : 17 km/h du S.                     │
+│ dès 20 ▇ 40 ▇ 60 ▇ 80 km/h et plus                       │  légende de la couche
+│ Vent moyen à 10 m prévu par AROME (maille 1,3 km), une   │
+│ case tous les 12,5 km : ... ne résout ni les vallées     │  la limite de la maille
+│ étroites ni les crêtes ...                               │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **Vent** : vitesse moyenne à 10 m, en km/h ou en nœuds selon les réglages, avec une **flèche qui pointe là où va le vent** (la direction d'où il vient est dite dans la liste : « 24 km/h du S »). Pas de flèche sous 5 km/h ni quand la direction manque. La couleur commence à 20 km/h (échelle 20, 40, 60, 80 km/h, quatre lavis de vert) ; dessous la valeur reste écrite. En nœuds, **les seuils de couleur restent définis en km/h** et la légende les arrondit : la phrase sous la carte le dit.
+- **Rafales** : le maximum de l'heure écoulée à 10 m, échelle 40, 60, 80, 100 km/h (quatre lavis d'ocre et de rouille) dont **les trois derniers seuils sont ceux de l'alerte « vent fort »** (`PHENOMENON_THRESHOLDS.strongWind`), une seule définition. **Une case sans rafale fournie est pointillée et dite sans valeur : ce n'est pas une rafale nulle, et le vent moyen ne la remplace pas** (la phrase le dit).
+- **Neige** : la hauteur de neige fraîche que le modèle compte faire tomber (`snowfall`, en cm), **cumulée sur les 24 heures qui suivent l'échéance affichée** (échelle 0,5, 2, 5, 10, 20 cm, cinq lavis de turquoise, distincts du bleu de la pluie). Ce n'est pas l'épaisseur qui restera au sol : elle se tasse et fond. **Le curseur s'arrête 24 heures avant la fin du modèle** : plus loin, le cumul serait incomplet ; une grille qui ne couvre pas 24 heures dit « Cumul de neige non calculable ». **Une case à laquelle il manque au moins une heure est pointillée et non classée : jamais un zéro.** Le libellé de l'échéance ajoute « cumul des 24 h suivantes ». La pluie, elle, dit qu'elle compte la neige en équivalent eau.
+- **Aucune quantité de neige observée** : il n'existe pas de grille de neige mesurée gratuite et sans clé. La carte le dit en toutes lettres, et **jamais un modèle n'est présenté comme une mesure**. Sous le radar, une phrase dit que la teinte propre à la neige des tuiles RainViewer donne le type de précipitation, jamais une quantité.
+- **Mesures d'aérodromes** (relais d'observations, J5) : une **étiquette à bord plein** par bulletin, sur fond de papier, à la place exacte de l'aérodrome (une case prévue, elle, est un texte sans cadre : les deux ne se confondent pas). Elle porte la valeur mesurée et, en petit, « OACI · âge » (« LFLL · 20 min »). **Un bulletin de plus de 1 h 30 est posé mais dit « ancien »** (trait en pointillés) ; **au-delà de 3 heures, il n'est pas posé**. Seulement **à l'heure en cours** (le bulletin dit le temps de maintenant : en avançant le curseur, les étiquettes disparaissent et la carte le dit) ; seulement sur les couches **température, vent, rafales** (le relais ne mesure ni la pluie, ni la neige, ni l'orage). **Pas de rafale au bulletin : pas d'étiquette**, et la liste dit « aucune rafale signalée dans le bulletin (ce n'est pas une rafale nulle) ».
+- **Deux valeurs, deux provenances, jamais fondues** : la liste « Mesures d'aérodromes (observé) » donne, pour chaque aérodrome, la mesure (`data-provenance="observed"`) **et à côté ce que prévoit la case qui le contient** (`data-provenance="forecast"`), avec sa distance et sa direction depuis le lieu, son altitude et l'âge du bulletin. Elle dit que la case est la valeur calculée au centre de sa maille de 12,5 km, **pas à l'aérodrome** : le relief et l'altitude peuvent expliquer un écart.
+- **Le relais absent ne casse rien** : tant qu'il n'est pas publié (404) ou lu, la carte ne pose rien et **ne dit rien de lui**. Publié mais sans bulletin récent dans la zone : « Aucun bulletin d'aérodrome récent dans la zone de la carte. »
+- **Toujours une liste en mots** (cases les plus ventées, aux rafales les plus fortes, où il tombe le plus de neige, puis les mesures d'aérodromes) : la couleur seule ne se lit pas partout (lecteur d'écran, basse vision, daltonisme). Chaque liste suit l'échéance choisie.
+- **Six boutons à 380 px** : le groupe passe à la ligne (un tracé d'encre de 1 px, fond du groupe, sépare les boutons entre eux comme les rangées), chaque bouton garde 44 px de haut et le groupe ne fait jamais déborder la page.
+
 ## 7. Rédaction de l'interface
 
 - Nommer les choses par ce que l'utilisateur reconnaît. « Relevé du 17/08 à 14h », pas « cache hit, TTL expired ».

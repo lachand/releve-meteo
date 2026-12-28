@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import type { AerodromeReport } from '../../domain/aerodromes';
 import { gridPoints } from '../../domain/grid';
 import type { ForecastGrid, GridSeries } from '../../domain/grid';
 import type { Place } from '../../domain/types';
@@ -42,6 +43,8 @@ function ready(grid: Partial<ForecastGrid> = {}): DatasetState<ForecastGrid> {
       precipitation: series((t, p) => (t === 3 ? null : t === 2 && p < 3 ? 1.5 + p : 0)),
       windSpeed: series(() => 10),
       windDirection: series(() => 200),
+      windGusts: series(() => 28),
+      snowfall: series(() => 0),
       cape: series((t, p) => (t === 3 ? null : t === 2 && p < 3 ? 600 + p * 800 : 100)),
       weatherCode: series((t, p) => (t === 3 ? null : t === 2 && p === 2 ? 95 : 3)),
       ...grid,
@@ -298,5 +301,432 @@ describe('ForecastMap', () => {
       expect(onOpenPoint).toHaveBeenCalledTimes(1);
       expect(onOpenPoint.mock.calls[0]?.[0]).toMatchObject({ id: '45.7500:4.8500' });
     });
+  });
+});
+
+/** Les espaces insecables (avant une unite) ne comptent pas pour la lecture du test. */
+const plain = (text: string | null | undefined): string =>
+  (text ?? '').replace(/[\u00a0\u202f]/g, ' ');
+
+// Trente heures de grille a partir de 14 h : de quoi cumuler la neige sur 24 heures.
+const LONG_TIMES = Array.from({ length: 30 }, (_, hour) => {
+  const day = hour + 14 >= 24 ? '29' : '28';
+  return `2026-09-${day}T${String((hour + 14) % 24).padStart(2, '0')}:00`;
+});
+
+function longSeries(fn: (time: number, point: number) => number | null): GridSeries {
+  return LONG_TIMES.map((_, t) => POINTS.map((__, p) => fn(t, p)));
+}
+
+function readyLong(grid: Partial<ForecastGrid> = {}): DatasetState<ForecastGrid> {
+  return {
+    status: 'ready',
+    fetchedAt: 0,
+    stale: false,
+    value: {
+      model: 'arome',
+      provenance: 'forecast',
+      points: POINTS,
+      stepKm: 12.5,
+      times: LONG_TIMES,
+      temperature: longSeries(() => 15),
+      precipitation: longSeries(() => 0),
+      windSpeed: longSeries(() => 10),
+      windDirection: longSeries(() => 200),
+      windGusts: longSeries(() => 20),
+      snowfall: longSeries(() => 0),
+      cape: longSeries(() => null),
+      weatherCode: longSeries(() => null),
+      ...grid,
+    },
+  };
+}
+
+describe('ForecastMap, couches du vent, des rafales et de la neige (K5)', () => {
+  it('propose six couches, la neige juste après la pluie', () => {
+    render(<ForecastMap place={place} model="arome" state={ready()} now={NOW} />);
+    const group = screen.getByRole('group', { name: 'Grandeur affichée' });
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Pluie', 'Neige', 'Température', 'Vent', 'Rafales', 'Orage']);
+  });
+
+  it('ne propose à la carte du désaccord que les deux écarts, sans vent, rafales ni neige', () => {
+    render(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={ready()}
+        now={NOW}
+        spread={{ models: ['arome_france', 'arpege', 'gfs'] }}
+      />,
+    );
+    const group = screen.getByRole('group', { name: 'Grandeur affichée' });
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Écart de pluie', 'Écart de température']);
+  });
+
+  it('montre le vent : résumé, légende, flèches dans les cases et liste avec la direction', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={ready({
+          windSpeed: series((_, p) => (p === 2 ? 45 : p === 6 ? 25 : 10)),
+          windDirection: series(() => 270),
+        })}
+        now={NOW}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Vent' }));
+    expect(screen.getByRole('button', { name: 'Vent' })).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      screen.getByText('Vent de 20 km/h ou plus sur 2 cases sur 9, jusqu’à 45 km/h.'),
+    ).toBeInTheDocument();
+    expect(
+      plain(screen.getByRole('list', { name: 'Légende du vent moyen, km/h' }).textContent),
+    ).toBe('dès 20406080 km/h et plus');
+    const region = screen.getByRole('region', { name: 'Cases les plus marquées de la carte' });
+    expect(
+      within(region).getByRole('heading', { name: 'Cases les plus ventées (prévu)' }),
+    ).toBeInTheDocument();
+    expect(
+      within(region)
+        .getAllByRole('listitem')
+        .map((item) => plain(item.textContent)),
+    ).toEqual(['À 18 km au nord-est : 45 km/h du O', 'À 18 km au sud-ouest : 25 km/h du O']);
+    // Huit cases ecrivent leur vitesse avec une fleche ; la neuvieme, au centre, est sous le marqueur du lieu.
+    expect(container.querySelectorAll('.leaflet-marker-icon svg')).toHaveLength(8);
+    expect(screen.getByText(/La flèche pointe là où va le vent/)).toBeInTheDocument();
+  });
+
+  it('parle en nœuds quand les réglages les demandent', async () => {
+    const user = userEvent.setup();
+    render(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={ready({ windSpeed: series((_, p) => (p === 2 ? 45 : 10)) })}
+        now={NOW}
+        windUnit="kt"
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Vent' }));
+    expect(
+      screen.getByText('Vent de 11 kt ou plus sur 1 case sur 9, jusqu’à 24 kt.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Légende du vent moyen, kt' })).toBeInTheDocument();
+    expect(screen.getByText(/seuils de couleur définis en km\/h/)).toBeInTheDocument();
+  });
+
+  it('dit le vent faible partout, et un vent que le modèle ne fournit pas', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <ForecastMap place={place} model="arome" state={ready()} now={NOW} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Vent' }));
+    expect(screen.getByText('Vent faible partout : au plus 10 km/h.')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: 'Cases les plus marquées de la carte' }),
+    ).toBeNull();
+    rerender(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={ready({ windSpeed: series(() => null) })}
+        now={NOW}
+      />,
+    );
+    expect(screen.getByText('Vent non fourni par le modèle à cette heure.')).toBeInTheDocument();
+  });
+
+  it('montre les rafales, et dit sans la remplacer par le vent moyen une case sans rafale', async () => {
+    const user = userEvent.setup();
+    render(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={ready({ windGusts: series((_, p) => (p === 0 ? null : p === 3 ? 70 : 20)) })}
+        now={NOW}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Rafales' }));
+    expect(
+      screen.getByText('Rafales de 40 km/h ou plus sur 1 case sur 9, jusqu’à 70 km/h.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Légende des rafales, km/h' })).toBeInTheDocument();
+    const region = screen.getByRole('region', { name: 'Cases les plus marquées de la carte' });
+    expect(
+      within(region)
+        .getAllByRole('listitem')
+        .map((item) => plain(item.textContent)),
+    ).toEqual(['À 13 km à l’ouest : rafales de 70 km/h']);
+    expect(within(region).getByText('1 case sans valeur n’est pas classée.')).toBeInTheDocument();
+    expect(screen.getByText(/le vent moyen ne la remplace pas/)).toBeInTheDocument();
+  });
+
+  it('cumule la neige sur les 24 heures suivantes et borne le curseur 24 heures avant la fin', async () => {
+    const user = userEvent.setup();
+    render(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={readyLong({ snowfall: longSeries((_, p) => (p === 2 ? 0.5 : 0)) })}
+        now={NOW}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Neige' }));
+    expect(screen.getByRole('button', { name: 'Neige' })).toHaveAttribute('aria-pressed', 'true');
+    // 15 h est l'heure en cours (index 1) ; 29 est la derniere heure couverte, soit 5 pour la neige.
+    const slider = screen.getByRole('slider', { name: 'Échéance de la carte' });
+    expect(slider).toHaveAttribute('min', '1');
+    expect(slider).toHaveAttribute('max', '5');
+    expect(
+      screen.getByText('Neige prévue sur 1 case sur 9, de lundi 15h à mardi 15h, jusqu’à 12 cm.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/cumul des 24 h suivantes/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('list', { name: 'Légende de la neige, cm cumulés en 24 heures' }),
+    ).toBeInTheDocument();
+    const region = screen.getByRole('region', { name: 'Cases les plus marquées de la carte' });
+    expect(
+      within(region)
+        .getAllByRole('listitem')
+        .map((item) => plain(item.textContent)),
+    ).toEqual(['À 18 km au nord-est : 12 cm en 24 h']);
+    expect(screen.getByText(/Aucune quantité de neige observée/)).toBeInTheDocument();
+    // La pluie, elle, garde toute la portee.
+    await user.click(screen.getByRole('button', { name: 'Pluie' }));
+    expect(screen.getByRole('slider', { name: 'Échéance de la carte' })).toHaveAttribute(
+      'max',
+      '29',
+    );
+    expect(screen.getByText(/neige comprise en équivalent eau/)).toBeInTheDocument();
+  });
+
+  it('dit le cumul de neige incalculable quand la grille ne couvre pas 24 heures, sans zéro', async () => {
+    const user = userEvent.setup();
+    render(<ForecastMap place={place} model="arome" state={ready()} now={NOW} />);
+    await user.click(screen.getByRole('button', { name: 'Neige' }));
+    expect(
+      screen.getByText(
+        'Cumul de neige non calculable : la grille ne couvre pas les 24 heures qui suivent cette heure.',
+      ),
+    ).toBeInTheDocument();
+    const slider = screen.getByRole('slider', { name: 'Échéance de la carte' });
+    expect(slider).toHaveAttribute('min', '1');
+    expect(slider).toHaveAttribute('max', '1');
+    expect(screen.getByText(/Une case pointillée n’a pas de cumul calculable/)).toBeInTheDocument();
+  });
+
+  it('ramène le curseur dans la portée de la neige quand on y arrive depuis une échéance lointaine', async () => {
+    const user = userEvent.setup();
+    render(<ForecastMap place={place} model="arome" state={readyLong()} now={NOW} />);
+    fireEvent.change(screen.getByRole('slider', { name: 'Échéance de la carte' }), {
+      target: { value: '20' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Neige' }));
+    const slider = screen.getByRole('slider', { name: 'Échéance de la carte' });
+    expect(slider).toHaveValue('5');
+    expect(slider).toHaveAttribute('aria-valuetext', 'lundi 19h, dans 4 h');
+  });
+});
+
+describe('ForecastMap, mesures d’aérodromes du relais (K5)', () => {
+  const MINUTE = 60_000;
+  /** Un aerodrome a l'endroit du lieu : la case du centre le contient. */
+  function report(over: Partial<AerodromeReport> = {}): AerodromeReport {
+    return {
+      id: 'LFLL',
+      name: 'Lyon-Saint-Exupéry',
+      latitude: 45.7485,
+      longitude: 4.8467,
+      elevation: 250,
+      observedAtMs: NOW.getTime() - 20 * MINUTE,
+      temperature: 21.4,
+      dewPoint: 10,
+      windDirection: 140,
+      windVariable: false,
+      windSpeed: 18,
+      windGust: null,
+      pressure: 1015,
+      visibility: 10000,
+      weather: null,
+      sky: null,
+      bulletin: null,
+      ...over,
+    };
+  }
+
+  const tagsOf = (container: HTMLElement) =>
+    container.querySelectorAll<HTMLElement>('.leaflet-marker-icon[data-provenance="observed"]');
+
+  it('pose la mesure datée sur la carte et la dit dessous, avec la case prévue à côté', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={ready()}
+        now={NOW}
+        observations={[report()]}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Température' }));
+    const tags = tagsOf(container);
+    expect(tags).toHaveLength(1);
+    expect(plain(tags[0]?.textContent)).toBe('21 °CLFLL · 20 min');
+    expect(tags[0]?.hasAttribute('data-old')).toBe(false);
+    const region = screen.getByRole('region', { name: 'Mesures d’aérodromes de la carte' });
+    expect(
+      within(region).getByRole('heading', { name: 'Mesures d’aérodromes (observé)' }),
+    ).toBeInTheDocument();
+    const item = within(region).getByRole('listitem');
+    expect(plain(item.textContent)).toBe(
+      'Lyon-Saint-Exupéry (LFLL), sur le lieu, altitude 250 m : 21 °C, bulletin d’il y a 20 min. Prévu dans la case : 21 °C.',
+    );
+    // La mesure est observee, la case prevue : deux valeurs, deux provenances.
+    expect(item.querySelector('[data-provenance="observed"]')?.textContent).toBeTruthy();
+    expect(item.querySelector('[data-provenance="forecast"]')?.textContent).toBeTruthy();
+    expect(within(region).getByText(/pas à l’aérodrome/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Les étiquettes à bord plein sont des mesures d’aérodromes/),
+    ).toBeInTheDocument();
+  });
+
+  it('pose le vent mesuré avec sa flèche, et les rafales seulement quand le bulletin en signale', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={ready()}
+        now={NOW}
+        observations={[report()]}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Vent' }));
+    expect(plain(tagsOf(container)[0]?.textContent)).toBe('18 km/hLFLL · 20 min');
+    expect(tagsOf(container)[0]?.querySelector('svg')).not.toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Rafales' }));
+    // Pas de rafale au bulletin : aucune etiquette, et la liste dit pourquoi.
+    expect(tagsOf(container)).toHaveLength(0);
+    const region = screen.getByRole('region', { name: 'Mesures d’aérodromes de la carte' });
+    expect(plain(within(region).getByRole('listitem').textContent)).toContain(
+      'aucune rafale signalée dans le bulletin (ce n’est pas une rafale nulle)',
+    );
+  });
+
+  it('ne pose rien sur la pluie, la neige ni l’orage, que le relais ne mesure pas', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={readyLong()}
+        now={NOW}
+        observations={[report()]}
+      />,
+    );
+    for (const name of ['Pluie', 'Neige', 'Orage']) {
+      await user.click(screen.getByRole('button', { name }));
+      expect(tagsOf(container)).toHaveLength(0);
+      expect(screen.queryByRole('region', { name: 'Mesures d’aérodromes de la carte' })).toBeNull();
+      expect(screen.queryByText(/mesures d’aérodromes/i)).toBeNull();
+    }
+  });
+
+  it('dit ancien un bulletin de plus d’une heure et demie, sans l’écarter', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={ready()}
+        now={NOW}
+        observations={[report({ observedAtMs: NOW.getTime() - 100 * MINUTE })]}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Température' }));
+    expect(tagsOf(container)[0]?.hasAttribute('data-old')).toBe(true);
+    expect(plain(tagsOf(container)[0]?.textContent)).toBe('21 °CLFLL · 1 h 40, ancien');
+    const region = screen.getByRole('region', { name: 'Mesures d’aérodromes de la carte' });
+    expect(within(region).getByRole('listitem').textContent).toContain('(ancien)');
+  });
+
+  it('dit qu’aucun bulletin récent ne tombe dans la zone, sans rien poser', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={ready()}
+        now={NOW}
+        observations={[
+          report({ id: 'LFFAR', latitude: 47.5 }),
+          report({ id: 'LFOLD', observedAtMs: NOW.getTime() - 200 * MINUTE }),
+        ]}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Température' }));
+    expect(tagsOf(container)).toHaveLength(0);
+    expect(
+      screen.getByText('Aucun bulletin d’aérodrome récent dans la zone de la carte.'),
+    ).toBeInTheDocument();
+  });
+
+  it('ne dit rien, ne casse rien, tant que le relais n’est pas lu ou s’il est injoignable', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <ForecastMap place={place} model="arome" state={ready()} now={NOW} observations={null} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Température' }));
+    expect(tagsOf(container)).toHaveLength(0);
+    expect(screen.queryByRole('region', { name: 'Mesures d’aérodromes de la carte' })).toBeNull();
+    expect(screen.queryByText(/mesures d’aérodromes/i)).toBeNull();
+  });
+
+  it('ne pose les mesures qu’à l’heure en cours, et le dit quand on avance le curseur', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={ready()}
+        now={NOW}
+        observations={[report()]}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Température' }));
+    expect(tagsOf(container)).toHaveLength(1);
+    fireEvent.change(screen.getByRole('slider', { name: 'Échéance de la carte' }), {
+      target: { value: '2' },
+    });
+    expect(tagsOf(container)).toHaveLength(0);
+    expect(screen.queryByRole('region', { name: 'Mesures d’aérodromes de la carte' })).toBeNull();
+    expect(
+      screen.getByText(/Les mesures d’aérodromes ne se posent qu’à l’heure en cours/),
+    ).toBeInTheDocument();
+  });
+
+  it('ne pose rien sur la carte du désaccord entre modèles', async () => {
+    const { container } = render(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={ready()}
+        now={NOW}
+        spread={{ models: ['arome_france', 'arpege', 'gfs'] }}
+        observations={[report()]}
+      />,
+    );
+    expect(tagsOf(container)).toHaveLength(0);
+    expect(screen.queryByRole('region', { name: 'Mesures d’aérodromes de la carte' })).toBeNull();
   });
 });

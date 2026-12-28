@@ -22,6 +22,8 @@ function gridOf(
     precipitation: empty,
     windSpeed: empty,
     windDirection: empty,
+    windGusts: empty,
+    snowfall: empty,
     cape: empty,
     weatherCode: empty,
     ...over,
@@ -179,5 +181,115 @@ describe('mapCellsLists, désaccord entre modèles', () => {
       `À 10 km au nord : 2,5 °C d’écart`,
       `À 14 km au nord-est : 0,8 °C d’écart`,
     ]);
+  });
+});
+
+describe('mapCellsLists, vent, rafales et neige', () => {
+  const HOURS = 26;
+  const rows = (values: readonly (number | null)[]): GridSeries =>
+    Array.from({ length: HOURS }, () => [...values]);
+  const calm = rows([0, 0, 0, 0, 0, 0, 0, 0, 0]);
+
+  function windGrid(
+    over: Partial<Record<'windSpeed' | 'windDirection' | 'windGusts' | 'snowfall', GridSeries>>,
+  ) {
+    return {
+      ...gridOf({}),
+      times: Array.from(
+        { length: HOURS },
+        (_, h) => `2026-09-${28 + Math.floor(h / 24)}T${String(h % 24).padStart(2, '0')}:00`,
+      ),
+      windSpeed: calm,
+      windDirection: rows([200, 200, 200, 200, 200, 200, 200, 200, 200]),
+      windGusts: calm,
+      snowfall: calm,
+      ...over,
+    } satisfies ForecastGrid;
+  }
+
+  it('liste les cases les plus ventees avec la direction d’ou vient le vent, dans l’unite choisie', () => {
+    const grid = windGrid({
+      windSpeed: rows([10, 45, 25, null, 5, 30, 0, 80, 22]),
+      windDirection: rows([null, 270, 200, 90, 90, 45, 90, 315, 0]),
+    });
+    const kmh = mapCellsLists({ ...BASE, grid, layer: 'vent', isSpread: false });
+    expect(kmh.lists[0]?.title).toBe('Cases les plus ventées (prévu)');
+    expect(plainAll(kmh.lists[0]?.items)).toEqual([
+      'À 10 km au sud : 80 km/h du NO',
+      'À 10 km au nord : 45 km/h du O',
+      'À 10 km à l’est : 30 km/h du NE',
+      'À 14 km au nord-est : 25 km/h du S',
+      'À 14 km au sud-est : 22 km/h du N',
+    ]);
+    expect(kmh.note).toBe('1 case sans valeur n’est pas classée.');
+
+    const knots = mapCellsLists({ ...BASE, grid, layer: 'vent', isSpread: false, windUnit: 'kt' });
+    expect(plainAll(knots.lists[0]?.items)[0]).toBe('À 10 km au sud : 43 kt du NO');
+  });
+
+  it('n’ajoute pas de direction quand le modèle n’en donne pas', () => {
+    const grid = windGrid({
+      windSpeed: rows([40, 0, 0, 0, 0, 0, 0, 0, 0]),
+      windDirection: rows([null, null, null, null, null, null, null, null, null]),
+    });
+    const result = mapCellsLists({ ...BASE, grid, layer: 'vent', isSpread: false });
+    expect(plainAll(result.lists[0]?.items)).toEqual(['À 14 km au nord-ouest : 40 km/h']);
+  });
+
+  it('ne liste rien par vent faible : la carte non plus ne colore pas', () => {
+    const grid = windGrid({ windSpeed: rows([19, 10, 5, 0, 3, 12, 15, 8, 1]) });
+    const result = mapCellsLists({ ...BASE, grid, layer: 'vent', isSpread: false });
+    expect(plainAll(result.lists[0]?.items)).toEqual([]);
+    expect(result.note).toBeNull();
+  });
+
+  it('liste les rafales les plus fortes, sans les confondre avec le vent moyen', () => {
+    const grid = windGrid({
+      windSpeed: rows([90, 90, 90, 90, 90, 90, 90, 90, 90]),
+      windGusts: rows([null, 55, 130, 39, 60, 0, 0, 0, 0]),
+    });
+    const result = mapCellsLists({ ...BASE, grid, layer: 'rafales', isSpread: false });
+    expect(result.lists[0]?.title).toBe('Cases aux rafales les plus fortes (prévu)');
+    expect(plainAll(result.lists[0]?.items)).toEqual([
+      'À 14 km au nord-est : rafales de 130 km/h',
+      'Sur le lieu : rafales de 60 km/h',
+      'À 10 km au nord : rafales de 55 km/h',
+    ]);
+    expect(result.note).toBe('1 case sans valeur n’est pas classée.');
+  });
+
+  it('liste les cases ou il tombe le plus de neige en 24 heures, une heure manquante rendant le cumul incalculable', () => {
+    const grid = windGrid({
+      snowfall: Array.from({ length: HOURS }, (_, hour) => [
+        hour === 12 ? null : 0.1,
+        0.5,
+        1,
+        0,
+        0.02,
+        0.25,
+        0,
+        0,
+        0.02,
+      ]),
+    });
+    const result = mapCellsLists({ ...BASE, grid, layer: 'neige', isSpread: false });
+    expect(result.lists[0]?.title).toBe('Cases où il tombe le plus de neige (prévu)');
+    expect(plainAll(result.lists[0]?.items)).toEqual([
+      'À 14 km au nord-est : 24 cm en 24 h',
+      'À 10 km au nord : 12 cm en 24 h',
+      'À 10 km à l’est : 6 cm en 24 h',
+    ]);
+    expect(result.note).toBe(
+      '1 case sans cumul calculable (il manque au moins une heure) n’est pas classée.',
+    );
+  });
+
+  it('dit quand la grille ne couvre pas 24 heures après l’échéance, sans cumul inventé', () => {
+    const grid = windGrid({ snowfall: rows([1, 1, 1, 1, 1, 1, 1, 1, 1]) });
+    const result = mapCellsLists({ ...BASE, grid, layer: 'neige', isSpread: false, index: 5 });
+    expect(plainAll(result.lists[0]?.items)).toEqual([]);
+    expect(result.note).toBe(
+      '9 cases sans cumul calculable (il manque au moins une heure) ne sont pas classées.',
+    );
   });
 });

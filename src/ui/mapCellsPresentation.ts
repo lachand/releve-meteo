@@ -1,8 +1,14 @@
 import type { ForecastGrid } from '../domain/grid';
+import { snowTotals } from '../domain/gridLayers';
 import { markedCells, markedStorms } from '../domain/markedCells';
 import type { Compass, MarkedCell } from '../domain/markedCells';
 import type { RiskLevel } from '../domain/phenomena';
-import { formatCompact, formatTemperature } from './format';
+import type { Preferences } from '../domain/types';
+import { compassPoint, formatCompact, formatInteger, formatTemperature } from './format';
+import type { ForecastLayer } from './forecastPaint';
+import { SNOW_MIN_CM } from './forecastPaint';
+import { GUST_THRESHOLDS, WIND_THRESHOLDS } from './mapScales';
+import { convertWindSpeed, windUnitLabel } from './windUnit';
 
 /*
  * Sous une carte de prevision, ce que la couleur dit : les cases les plus marquees, situees par
@@ -33,7 +39,7 @@ export function cellWhere(cell: {
     : `À ${Math.round(cell.distanceKm)}${NBSP}km ${WHERE[cell.direction]}`;
 }
 
-export type MapCellsLayer = 'pluie' | 'temperature' | 'orage';
+export type MapCellsLayer = ForecastLayer;
 
 export interface CellsList {
   readonly title: string;
@@ -53,9 +59,23 @@ const STORM_WORDS: Readonly<Record<RiskLevel, string>> = {
   high: 'orage fort',
 };
 
-/** Nombre de cases listées par couche : cinq pour la pluie, l'orage et l'écart, trois par sens pour la température. */
+/**
+ * Nombre de cases listées par couche : cinq pour la pluie, la neige, le vent, les rafales, l'orage et
+ * l'écart, trois par sens pour la température.
+ */
 const LIST_SIZE = 5;
 const TEMPERATURE_LIST_SIZE = 3;
+
+type WindUnit = Preferences['units']['wind'];
+
+/** « 34 km/h » ou « 18 kt », espace insécable avant l'unité. */
+function windSpeedText(kmh: number, unit: WindUnit): string {
+  return `${formatInteger(convertWindSpeed(kmh, unit))}${NBSP}${windUnitLabel(unit)}`;
+}
+
+/** Fin de phrase d'une case qui n'est pas classée. */
+const notRanked = (many: boolean): string =>
+  many ? 'ne sont pas classées.' : 'n’est pas classée.';
 
 function sentences(cells: readonly MarkedCell[], say: (value: number) => string): string[] {
   return cells.map((cell) => `${cellWhere(cell)} : ${say(cell.value)}`);
@@ -84,8 +104,11 @@ export function mapCellsLists(input: {
   readonly isSpread: boolean;
   readonly rainMinMm: number;
   readonly spreadMin: number;
+  /** Unité du vent de l'utilisateur ; km/h par défaut. */
+  readonly windUnit?: WindUnit;
 }): CellsLists {
   const { grid, index, layer, isSpread } = input;
+  const windUnit = input.windUnit ?? 'kmh';
   if (layer === 'orage' && !isSpread) {
     const storms = markedStorms({ grid, index, count: LIST_SIZE });
     return {
@@ -106,11 +129,74 @@ export function mapCellsLists(input: {
       ),
     };
   }
+  if (!isSpread && layer === 'vent') {
+    const found = markedCells({
+      grid,
+      values: grid.windSpeed[index] ?? [],
+      order: 'highest',
+      count: LIST_SIZE,
+      qualifies: (value) => value >= WIND_THRESHOLDS[0],
+    });
+    const directions = grid.windDirection[index] ?? [];
+    return {
+      lists: [
+        {
+          title: 'Cases les plus ventées (prévu)',
+          items: found.cells.map((cell) => {
+            const direction = directions[cell.index] ?? null;
+            const from = direction === null ? '' : ` du ${compassPoint(direction)}`;
+            return `${cellWhere(cell)} : ${windSpeedText(cell.value, windUnit)}${from}`;
+          }),
+        },
+      ],
+      note: missingNote(found.missing, 'sans valeur', notRanked),
+    };
+  }
+  if (!isSpread && layer === 'rafales') {
+    const found = markedCells({
+      grid,
+      values: grid.windGusts[index] ?? [],
+      order: 'highest',
+      count: LIST_SIZE,
+      qualifies: (value) => value >= GUST_THRESHOLDS[0],
+    });
+    return {
+      lists: [
+        {
+          title: 'Cases aux rafales les plus fortes (prévu)',
+          items: sentences(found.cells, (value) => `rafales de ${windSpeedText(value, windUnit)}`),
+        },
+      ],
+      note: missingNote(found.missing, 'sans valeur', notRanked),
+    };
+  }
+  if (!isSpread && layer === 'neige') {
+    const found = markedCells({
+      grid,
+      values: snowTotals(grid, index),
+      order: 'highest',
+      count: LIST_SIZE,
+      qualifies: (value) => value >= SNOW_MIN_CM,
+    });
+    return {
+      lists: [
+        {
+          title: 'Cases où il tombe le plus de neige (prévu)',
+          items: sentences(
+            found.cells,
+            (value) => `${formatCompact(value)}${NBSP}cm en 24${NBSP}h`,
+          ),
+        },
+      ],
+      note: missingNote(
+        found.missing,
+        'sans cumul calculable (il manque au moins une heure)',
+        notRanked,
+      ),
+    };
+  }
   const series = (layer === 'pluie' ? grid.precipitation : grid.temperature)[index] ?? [];
-  const note = (missing: number) =>
-    missingNote(missing, 'sans valeur', (many) =>
-      many ? 'ne sont pas classées.' : 'n’est pas classée.',
-    );
+  const note = (missing: number) => missingNote(missing, 'sans valeur', notRanked);
   if (isSpread) {
     const found = markedCells({
       grid,

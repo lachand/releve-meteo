@@ -52,6 +52,10 @@ export interface ForecastGrid {
   readonly windSpeed: GridSeries;
   /** Degres, direction d'ou vient le vent. */
   readonly windDirection: GridSeries;
+  /** km/h : rafale maximale de l'heure ecoulee. */
+  readonly windGusts: GridSeries;
+  /** cm de neige tombee pendant l'heure ecoulee (pas l'epaisseur de la neige au sol). */
+  readonly snowfall: GridSeries;
   /** J/kg : energie d'instabilite disponible, base de la carte d'orage. */
   readonly cape: GridSeries;
   /** Code meteo WMO du modele (95, 96, 99 : orage), null si absent. */
@@ -231,6 +235,8 @@ export function spreadGrid(grids: readonly ForecastGrid[]): SpreadGrid | null {
       precipitation: spreadSeries(grids, (g) => g.precipitation, times, points),
       windSpeed: empty,
       windDirection: empty,
+      windGusts: empty,
+      snowfall: empty,
       cape: empty,
       weatherCode: empty,
     },

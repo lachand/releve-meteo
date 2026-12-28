@@ -25,6 +25,8 @@ function grid(temperature: readonly (readonly (number | null)[])[]): ForecastGri
     precipitation: temperature.map((row) => row.map(() => 0)),
     windSpeed: temperature.map((row) => row.map(() => 10)),
     windDirection: temperature.map((row) => row.map(() => 180)),
+    windGusts: temperature.map((row) => row.map(() => 25)),
+    snowfall: temperature.map((row) => row.map(() => 0)),
     cape: temperature.map((row) => row.map(() => 0)),
     weatherCode: temperature.map((row) => row.map(() => 0)),
   };
@@ -164,6 +166,8 @@ describe('spreadGrid', () => {
       precipitation,
       windSpeed: temperature,
       windDirection: temperature,
+      windGusts: temperature,
+      snowfall: temperature,
       cape: temperature,
       weatherCode: temperature,
     } as ForecastGrid;
@@ -183,6 +187,10 @@ describe('spreadGrid', () => {
     expect(result?.grid.points).toBe(points);
     // Un ecart de CAPE n'a pas de sens ici : rien n'est affiche pour l'orage.
     expect(result?.grid.cape[0]?.every((value) => value === null)).toBe(true);
+    // Ni le vent, ni les rafales, ni la neige n'ont de grille d'ecarts : jamais lus comme des zeros.
+    for (const series of [result?.grid.windSpeed, result?.grid.windGusts, result?.grid.snowfall]) {
+      expect(series?.every((row) => row.every((value) => value === null))).toBe(true);
+    }
   });
 
   it('calcule l ecart de pluie sur ses propres valeurs', () => {

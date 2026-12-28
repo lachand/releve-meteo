@@ -37,6 +37,7 @@ src/
 │   ├── stationCheck.ts    # dernier releve de station face a chaque modele
 │   ├── aerodromes.ts      # bulletin METAR de l'aerodrome voisin, son age
 │   ├── grid.ts            # grille de la carte de prevision
+│   ├── gridLayers.ts      # vent, rafales, neige cumulee sur 24 h, aerodromes du relais dans les cases (K5)
 │   ├── imageArea.ts       # images WMS : instants, Mercator, zone carree
 │   ├── lightning.ts       # eclairs observes : instants et zone des images
 │   ├── sun.ts             # hauteur du soleil (formule NOAA)
@@ -779,6 +780,28 @@ export function watchIntervalMs(hours: RefreshHours): number;   // le rythme dem
 - **Un enregistrement illisible vaut « rien »** (`null`), jamais des zéros : `ok` ne dépasse pas `tried`, les comptes sont des entiers positifs.
 - Tests : `refresh.test.ts` (31, **100 % de couverture**).
 
+### 3.23 `gridLayers.ts`
+
+Ce que la carte de prévision lit de la grille, en plus de la pluie et de la température (K5). Pur : le temps courant est un paramètre.
+
+```ts
+export interface WindCell { speed: number | null; gust: number | null; direction: number | null }   // km/h, km/h, degres d'ou vient le vent
+export function windCells(grid: ForecastGrid, index: number): WindCell[];                       // une case par point, null = absent
+export const SNOW_WINDOW_HOURS = 24;
+export function lastSnowStart(covered: number): number;                                         // dernier depart dont la fenetre de 24 h tient dans la portee
+export function snowTotals(grid: ForecastGrid, start: number): (number | null)[];               // cm cumules sur les 24 h qui suivent `start`, arrondis au 0,01
+export interface GridObservation { report: AerodromeReport; ageMinutes: number; old: boolean; pointIndex: number; distanceKm: number; direction: Compass | null }
+export function gridObservations(input: { grid: ForecastGrid; origin: { latitude: number; longitude: number }; reports: readonly AerodromeReport[]; now: Date }): GridObservation[];
+```
+
+- **La grille porte désormais huit variables** : `ForecastGrid` gagne `windGusts` (km/h, le maximum de l'heure écoulée) et `snowfall` (cm de neige fraîche tombée pendant l'heure écoulée, **pas** l'épaisseur au sol). La requête (`buildForecastGridUrl`) demande `temperature_2m, precipitation, wind_speed_10m, wind_direction_10m, cape, weather_code, wind_gusts_10m, snowfall` : huit variables, donc **pas plus de poids d'appel** pour Open-Meteo (le seuil est à dix). `precipitation` compte la neige en équivalent eau. **Version de forme du cache : `DATASET_SCHEMA.grid = 3`** (une grille de la version 2 n'a ni rafales ni neige : la relire montrerait des cases vides au lieu de redemander).
+- **Une série absente (un modèle qui ne fournit pas la variable) vaut une grille de `null`**, jamais de zéros : la carte dit la case vide.
+- **`snowTotals`** : le cumul des 24 heures qui suivent l'échéance de départ (lignes `start + 1` à `start + 24`). **`null` pour une case à laquelle manque au moins une heure**, ou quand la fenêtre dépasse la grille ; un cumul n'est jamais complété par un zéro. `lastSnowStart(covered) = covered - 24` : le curseur de la carte s'arrête là.
+- **`gridObservations`** : les bulletins du relais d'au plus **180 minutes** (`AERODROME_AGE.usableUntilMinutes`) dont la position tombe dans une case ; `old` au-delà de **90 minutes** ; la distance (haversine) et la direction (rose à huit points, `null` sur le lieu) se comptent depuis le lieu. Tri par code OACI, stable. L'altitude n'est pas filtrée : elle est dite à côté.
+- Tests : `gridLayers.test.ts`, **100 % de couverture**.
+
+La présentation (pur, `src/ui/`) : `forecastPaint.ts` (couleur et texte de chaque case selon la couche, flèche de vent), `gridLayerPresentation.ts` (résumés, légendes, textes sous la carte, portée du curseur), `gridObservationPresentation.ts` (étiquettes et liste des mesures d'aérodromes), `mapLabels.ts` (écriture des étiquettes dans le DOM de Leaflet, sans `innerHTML`), `mapScales.ts` (échelles de couleur : vent 20 à 80 km/h, rafales 40 à 100 km/h, neige 0,5 à 20 cm).
+
 ## 4. Couche données
 
 ### 4.1 Correspondance des identifiants de modèle
@@ -1337,6 +1360,14 @@ export function loadEntryForecastOutcome(entry, now, options: { force: boolean }
 - **Une copie périmée n'est jamais passée pour une lecture** : `loadEntryForecastOutcome` rend `forecast: null` et la raison quand `getForecast` a servi une copie périmée ; ni les widgets (« lieu injoignable »), ni l'actualisation ne la comptent comme réussie.
 - **Réglage** : `Preferences.refresh.hours` (`localStorage`, dans la sauvegarde ; une valeur illisible vaut le défaut, 1 heure). Recopié dans IndexedDB par `useRefreshMirror` (écrit seulement un changement), dit à l'application Android par `ReleveAndroid.setRefreshHours`, et passé à la veille du navigateur par `rescheduleWatch` (seulement quand il change).
 - **Ce qui est dit à l'écran** : `RefreshSettings` (Réglages) : les trois choix, ce que fait chaque plateforme, la dernière actualisation en arrière-plan (« lundi 15h27 (widgets Android), 3 lieux relus »), et le quota gratuit d'Open-Meteo. Les phrases sont pures (`ui/refreshPresentation.ts`).
+
+### 4.18 Carte de prévision : rafales, neige et mesures d'aérodromes (K5)
+
+**Aucun hôte nouveau, aucune requête de plus.** La requête de grille (`api.open-meteo.com/v1/forecast`, 81 points) gagne deux variables (`wind_gusts_10m`, `snowfall`), ce qui en fait huit : sous le seuil de dix qui ferait compter chaque point plusieurs fois dans le quota gratuit. Les mesures d'aérodromes sont celles du relais déjà lu par la page (`getAerodromeReports`, § 4.9), sans lecture de plus : `ForecastViewModel.aerodromeReports` les passe telles quelles à la carte (`null` tant que le relais n'est pas lu ou s'il est injoignable : la carte ne pose rien et ne dit rien de lui).
+
+- **Unités attendues** (contrôle hebdomadaire, `tests/contract/openMeteoSecondary.contract.ts`) : `wind_gusts_10m` en `km/h`, `snowfall` en `cm`, **lues seulement quand le modèle les annonce** : un modèle qui omet une variable n'est pas un contrat rompu, la carte dit la case vide. Une autre unité annoncée (m/s, mm) fausserait chaque case : le contrôle l'attrape.
+- **FORME DE LA RÉPONSE NON VÉRIFIÉE PAR UN APPEL RÉEL** pour ces deux variables : la capture `tests/fixtures/live/grid-lyon-arome.json` date d'avant (quatre variables) et le quota quotidien d'Open-Meteo était épuisé le 28 décembre 2026. Les essais de bout en bout ajoutent donc des rafales et une neige **construites à la main** (`tests/fixtures/gridExtras.ts`, dit dans le fichier) ; consigné dans « Écarts constatés ».
+- **Rien de nouveau n'est écrit** : ni IndexedDB (la grille garde son genre `grid`, version de forme 3), ni les préférences, ni la sauvegarde.
 
 ## 5. Contrat d'états de l'interface
 

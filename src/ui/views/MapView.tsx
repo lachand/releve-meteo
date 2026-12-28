@@ -82,13 +82,15 @@ export function MapView({ vm }: { readonly vm: ForecastViewModel }) {
       {model !== null && (
         <Section
           eyebrow="Prévision"
-          title={`Pluie, température et orage selon ${MODEL_LABELS[model]}, 48 heures`}
+          title={`Pluie, neige, température, vent et orage selon ${MODEL_LABELS[model]}, 48 heures`}
         >
           <p className={styles.lede}>
             La suite du radar : ce que calcule le modèle retenu, heure par heure, sur cent
             kilomètres autour du lieu. Utile pour voir d’où vient une averse, où s’arrête une pluie,
-            ce que change le relief. La couche « Orage » montre où le modèle prévoit de
-            l’instabilité, pas où la foudre frappe.
+            où le vent se lève, ce que change le relief. La couche « Orage » montre où le modèle
+            prévoit de l’instabilité, pas où la foudre frappe. Quand le relais des observations en
+            publie, les mesures des aérodromes voisins (observé) se posent, sur les couches
+            température, vent et rafales, à l’heure en cours, à comparer à la case prévue.
           </p>
           <ForecastMap
             key={vm.place.id}
@@ -97,6 +99,8 @@ export function MapView({ vm }: { readonly vm: ForecastViewModel }) {
             state={grid}
             now={vm.now}
             onOpenPoint={vm.openPoint}
+            windUnit={vm.windUnit}
+            observations={vm.aerodromeReports}
           />
         </Section>
       )}

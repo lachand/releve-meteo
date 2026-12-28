@@ -25,6 +25,8 @@ function gridOf(
     precipitation: empty,
     windSpeed: empty,
     windDirection: empty,
+    windGusts: empty,
+    snowfall: empty,
     cape: empty,
     weatherCode: empty,
     ...over,

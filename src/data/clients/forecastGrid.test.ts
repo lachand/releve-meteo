@@ -27,6 +27,8 @@ function pointPayload(
       wind_direction_10m: temperature.map(() => 200),
       cape: temperature.map((_, i) => (i === 0 ? 850 : null)),
       weather_code: temperature.map(() => 95),
+      wind_gusts_10m: temperature.map((_, i) => (i === 0 ? 31 : null)),
+      snowfall: temperature.map((_, i) => (i === 0 ? 0.4 : 0)),
     },
   };
 }
@@ -42,8 +44,9 @@ describe('buildForecastGridUrl', () => {
     expect(Number(longitudes[4])).toBe(POINTS[4]?.longitude);
     expect(url.searchParams.get('models')).toBe('meteofrance_arome_france_hd');
     expect(url.searchParams.get('forecast_hours')).toBe(String(GRID_HOURS));
+    // Huit variables : sous les dix qui font compter une requete double dans le quota gratuit.
     expect(url.searchParams.get('hourly')).toBe(
-      'temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,cape,weather_code',
+      'temperature_2m,precipitation,wind_speed_10m,wind_direction_10m,cape,weather_code,wind_gusts_10m,snowfall',
     );
     expect(url.searchParams.get('timezone')).toBe('Europe/Paris');
   });
@@ -70,6 +73,32 @@ describe('mapForecastGrid', () => {
     expect(grid.cape[0]?.[3]).toBe(850);
     expect(grid.cape[1]?.[3]).toBeNull();
     expect(grid.weatherCode[1]?.[8]).toBe(95);
+  });
+
+  it('range les rafales et la neige tombee comme le reste, une valeur absente restant null', () => {
+    const raw = POINTS.map(() => pointPayload(TIMES, [20, 10], [0, 0]));
+    const result = mapForecastGrid({ raw, points: POINTS, model: 'arome', stepKm: 12.5 });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.windGusts[0]?.[5]).toBe(31);
+    // Rafale absente a la seconde heure : null, pas le vent moyen ni zero.
+    expect(result.value.windGusts[1]?.[5]).toBeNull();
+    expect(result.value.snowfall[0]?.[2]).toBe(0.4);
+    // Zero centimetre est une valeur : « pas de neige cette heure-la ».
+    expect(result.value.snowfall[1]?.[2]).toBe(0);
+  });
+
+  it("garde null toute la serie d'un modele qui ne donne ni rafales ni neige", () => {
+    const raw = POINTS.map(() => {
+      const { hourly, ...rest } = pointPayload(TIMES, [20, 10], [0, 0]);
+      const { wind_gusts_10m: _gusts, snowfall: _snow, ...kept } = hourly;
+      return { ...rest, hourly: kept };
+    });
+    const result = mapForecastGrid({ raw, points: POINTS, model: 'arome', stepKm: 12.5 });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.windGusts.every((row) => row.every((value) => value === null))).toBe(true);
+    expect(result.value.snowfall.every((row) => row.every((value) => value === null))).toBe(true);
   });
 
   it("aligne chaque point sur l'heure, et garde null pour une valeur ou une variable absente", () => {

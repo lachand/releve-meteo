@@ -2,7 +2,7 @@ import type { AirQualitySeries } from '../../data/clients/airQuality';
 import type { VerificationReport } from '../../data/clients/verification';
 import type { Nowcast } from '../../data/mappers/nowcastMapper';
 import type { StationReport, VigilanceReport } from '../../data/repository';
-import type { AerodromeObservation } from '../../domain/aerodromes';
+import type { AerodromeObservation, AerodromeReport } from '../../domain/aerodromes';
 import type { AlertHit } from '../../domain/alerts';
 import type { AirHit } from '../../domain/airAlerts';
 import type { ProbabilityHit } from '../../domain/probabilityAlerts';
@@ -77,6 +77,11 @@ export interface ForecastViewModel {
    * null tant que le relais n'est pas lu ou s'il est injoignable : la page se tait alors.
    */
   readonly aerodrome: AerodromeObservation | null;
+  /**
+   * Tous les bulletins du relais, pour poser les mesures d'aérodromes sur la carte de prévision ; null
+   * tant que le relais n'est pas lu ou s'il est injoignable : la carte n'en pose alors aucun.
+   */
+  readonly aerodromeReports: readonly AerodromeReport[] | null;
   /** Releves recents de la station representative du lieu. */
   readonly station: DatasetState<StationReport>;
   /** Dernier releve face aux modeles, null tant qu'il n'existe pas. */

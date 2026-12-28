@@ -464,7 +464,7 @@ describe('App', { timeout: 30000 }, () => {
     await user.click(screen.getByRole('tab', { name: 'Cartes' }));
     expect(
       await screen.findByRole('heading', {
-        name: 'Pluie, température et orage selon AROME, 48 heures',
+        name: 'Pluie, neige, température, vent et orage selon AROME, 48 heures',
       }),
     ).toBeInTheDocument();
     const slider = await screen.findByRole('slider', { name: 'Échéance de la carte' });
@@ -1297,6 +1297,73 @@ describe('App', { timeout: 30000 }, () => {
       { timeout: 12000 },
     );
   }, 20000);
+
+  it('pose les mesures des aerodromes du relais sur la carte de prevision, observees a cote de la case prevue', async () => {
+    server.use(
+      ...liveHandlers({
+        failVerification: true,
+        relay: shiftedRelay(relayFrance, FIXTURE_NOW, 20),
+      }),
+    );
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await user.click(screen.getByRole('tab', { name: 'Cartes' }));
+    await screen.findByRole('slider', { name: 'Échéance de la carte' }, { timeout: 12000 });
+    await user.click(screen.getByRole('button', { name: 'Température' }));
+
+    const region = await screen.findByRole(
+      'region',
+      { name: 'Mesures d’aérodromes de la carte' },
+      { timeout: 12000 },
+    );
+    const lyon = within(region)
+      .getAllByRole('listitem')
+      .find((item) => /\(LFLL\)/.test(item.textContent ?? ''));
+    expect(lyon).toBeDefined();
+    expect(lyon?.textContent).toContain('Lyon/St-Exupéry (LFLL)');
+    // La mesure est observee, la case prevue : deux valeurs, deux provenances.
+    expect(lyon?.querySelector('[data-provenance="observed"]')?.textContent).toMatch(/^4\s°C$/);
+    expect(lyon?.querySelector('[data-provenance="forecast"]')?.textContent).toMatch(/°C$/);
+  }, 30000);
+
+  it('dit le vent de la carte de prevision en noeuds quand les reglages le demandent', async () => {
+    server.use(...liveHandlers({ failVerification: true }));
+    localStorage.setItem(
+      'meteo-fr:prefs',
+      JSON.stringify({
+        version: 1,
+        favourites: [],
+        units: { temperature: 'C', wind: 'kt' },
+        theme: 'auto',
+        solar: { peakKwp: null },
+        apiKeys: { meteofrance: null, infoclimat: null },
+        alerts: [],
+      }),
+    );
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await user.click(screen.getByRole('tab', { name: 'Cartes' }));
+    await screen.findByRole('slider', { name: 'Échéance de la carte' }, { timeout: 12000 });
+    await user.click(screen.getByRole('button', { name: 'Vent' }));
+
+    expect(screen.getByRole('list', { name: 'Légende du vent moyen, kt' })).toBeInTheDocument();
+    expect(screen.getByText(/seuils de couleur définis en km\/h/)).toBeInTheDocument();
+  }, 30000);
+
+  it("ne pose rien sur la carte de prevision tant que le relais n'est pas publie", async () => {
+    server.use(...liveHandlers({ failVerification: true }));
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await user.click(screen.getByRole('tab', { name: 'Cartes' }));
+    await screen.findByRole('slider', { name: 'Échéance de la carte' }, { timeout: 12000 });
+    await user.click(screen.getByRole('button', { name: 'Température' }));
+    await waitFor(() => expect(readDiagnostics().observations.lastFailure).not.toBeNull(), {
+      timeout: 12000,
+    });
+
+    expect(screen.queryByRole('region', { name: 'Mesures d’aérodromes de la carte' })).toBeNull();
+    expect(screen.queryByText(/mesures d’aérodromes/i)).toBeNull();
+  }, 30000);
 
   it("se tait tant que le relais n'est pas publie, et le dit au journal des sources", async () => {
     server.use(...liveHandlers());

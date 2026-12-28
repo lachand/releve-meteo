@@ -74,9 +74,14 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   minutes : l'infrarouge, de jour comme de nuit, et le type de nuage, de jour
   seulement ; le type de nuage dit pourquoi il ne montre rien quand le soleil
   est trop bas, au lieu d'une image noire), éclairs observés, carte de
-  prévision sur 48 h (pluie et température du modèle retenu, une case tous
-  les 12,5 km sur 100 km autour du lieu, valeurs écrites dans les cases) et
-  carte des favoris en étiquettes de station, sur un fond de carte sépia.
+  prévision sur 48 h (six couches du modèle retenu : pluie, neige cumulée sur
+  24 h, température, vent avec sa flèche, rafales et orage ; une case tous
+  les 12,5 km sur 100 km autour du lieu, valeurs écrites dans les cases, une
+  case sans valeur dite vide et jamais zéro) et carte des favoris en
+  étiquettes de station, sur un fond de carte sépia. **Les mesures des
+  aérodromes voisins** (relais d'observations) se posent sur la carte de
+  prévision à l'heure en cours, en étiquettes datées marquées observées, à
+  côté de la case prévue ; aucune quantité de neige observée n'est affichée.
 - **Mer et houle** pour les lieux du littoral seulement : hauteur, période et
   origine des vagues, **houle** (vagues venues de loin) et **clapot** (levé par
   le vent sur place) séparés, température de l'eau en surface, et niveau de la

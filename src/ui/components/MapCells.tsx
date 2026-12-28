@@ -1,4 +1,5 @@
 import type { ForecastGrid } from '../../domain/grid';
+import type { Preferences } from '../../domain/types';
 import { mapCellsLists } from '../mapCellsPresentation';
 import type { MapCellsLayer } from '../mapCellsPresentation';
 import styles from './MapCells.module.css';
@@ -13,6 +14,8 @@ interface MapCellsProps {
   readonly rainMinMm: number;
   /** Premier niveau de l'échelle d'écart : en dessous, la carte ne colore pas la case. */
   readonly spreadMin: number;
+  /** Unité du vent des réglages ; km/h par défaut. */
+  readonly windUnit?: Preferences['units']['wind'];
 }
 
 /**
@@ -21,8 +24,24 @@ interface MapCellsProps {
  * daltonisme) : cette liste dit la même chose, case pour case, et suit l'échéance choisie.
  * Une case sans valeur n'est pas classée et le dit, jamais un zéro.
  */
-export function MapCells({ grid, index, layer, isSpread, rainMinMm, spreadMin }: MapCellsProps) {
-  const { lists, note } = mapCellsLists({ grid, index, layer, isSpread, rainMinMm, spreadMin });
+export function MapCells({
+  grid,
+  index,
+  layer,
+  isSpread,
+  rainMinMm,
+  spreadMin,
+  windUnit,
+}: MapCellsProps) {
+  const { lists, note } = mapCellsLists({
+    grid,
+    index,
+    layer,
+    isSpread,
+    rainMinMm,
+    spreadMin,
+    windUnit,
+  });
   const shown = lists.filter((list) => list.items.length > 0);
   if (shown.length === 0 && note === null) {
     return null;

@@ -267,11 +267,30 @@
             zone sans couleur veut dire qu’aucun éclair n’a été détecté, ou qu’aucune image n’a été
             publiée.
           </dd>
-          <dt>Pluie, température et orage prévus</dt>
+          <dt>Pluie, neige, température, vent et orage prévus</dt>
           <dd>
             Ce que calcule le modèle retenu, une case tous les quelques kilomètres, sans lissage. La
-            couche « Orage » montre où le modèle prévoit de l’instabilité (code orage, ou énergie
-            convective élevée avec de la pluie) : une prévision, pas une position de la foudre.
+            couche « Neige » donne la hauteur de neige fraîche que le modèle compte faire tomber sur
+            les 24 heures qui suivent l’heure choisie, pas l’épaisseur qui restera au sol ; Relevé
+            n’affiche aucune quantité de neige observée, faute de mesure gratuite sous forme de
+            carte, et la teinte « neige » du radar dit seulement où il neige, jamais combien. La
+            couche « Vent » montre la vitesse moyenne à 10 m avec une flèche qui pointe là où va le
+            vent, la couche « Rafales » le maximum de l’heure écoulée : une case sans rafale fournie
+            est dite sans valeur, jamais lue comme une rafale nulle. Une case de 12,5 km ne voit ni
+            les vallées étroites ni les crêtes. La couche « Orage » montre où le modèle prévoit de
+            l’instabilité (code orage, ou énergie convective élevée avec de la pluie) : une
+            prévision, pas une position de la foudre.
+          </dd>
+          <dt>Mesures des aérodromes sur la carte de prévision</dt>
+          <dd>
+            Quand le relais des observations en publie, les bulletins des aérodromes voisins se
+            posent, à l’heure en cours seulement, sur les couches température, vent et rafales : une
+            étiquette à bord plein, datée (« LFLL · 20 min »), marquée observée. Elle se compare à
+            la case prévue, dite à côté dans la liste sous la carte, sans s’y fondre : la case est
+            la valeur calculée au centre de sa maille de 12,5 km, pas à l’aérodrome, et le relief ou
+            l’altitude peuvent expliquer un écart. Un bulletin de plus d’une heure et demie est dit
+            ancien ; au-delà de trois heures, il n’est pas posé. Un bulletin sans rafale ne pose pas
+            d’étiquette de rafale : ce n’est pas une rafale nulle.
           </dd>
           <dt>Où les modèles se contredisent</dt>
           <dd>

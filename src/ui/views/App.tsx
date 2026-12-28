@@ -424,6 +424,7 @@ export function App() {
       airQuality,
       nowcast,
       soil,
+      aerodromeReports: aerodromes.status === 'ready' ? aerodromes.value : null,
       aerodrome:
         aerodromes.status === 'ready'
           ? aerodromeObservation({

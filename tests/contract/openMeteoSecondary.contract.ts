@@ -197,6 +197,16 @@ describe('Open-Meteo : géocodage (geocoding-api.open-meteo.com)', () => {
   });
 });
 
+/** Les unites annoncees par la reponse pour le premier point d'une grille (liste d'objets, un par point). */
+function firstPointUnits(raw: unknown): Readonly<Record<string, unknown>> {
+  const first: unknown = Array.isArray(raw) ? (raw as unknown[])[0] : raw;
+  if (typeof first !== 'object' || first === null) {
+    return {};
+  }
+  const units = (first as { hourly_units?: unknown }).hourly_units;
+  return typeof units === 'object' && units !== null ? (units as Record<string, unknown>) : {};
+}
+
 describe('Open-Meteo : grille de la carte (plusieurs points en une requête)', () => {
   it('donne un objet par point, alignés sur la même chronologie', async () => {
     // Trois points sur trois : la carte en demande 81, qui comptent chacun dans le quota gratuit.
@@ -218,6 +228,31 @@ describe('Open-Meteo : grille de la carte (plusieurs points en une requête)', (
       'grille',
       grid.temperature.some((hour) => hasValue(hour)),
       'aucune température lue',
+    );
+  });
+
+  it('annonce les rafales en km/h et la neige tombée en cm, quand le modèle les fournit', async () => {
+    // Les deux variables ajoutees par la carte du vent, des rafales et de la neige (K5). La carte lit
+    // des km/h et des cm : une autre unite annoncee (m/s, mm) fausserait chaque case sans qu'aucun
+    // test ne le voie. Un modele qui n'en fournit pas une (cle absente) n'est pas un contrat rompu : la
+    // carte dit alors la case vide, jamais zero.
+    const points = gridPoints(LYON, 3, 12.5);
+    const raw = expectOk(
+      'grille',
+      await request<unknown>(buildForecastGridUrl({ points, model: 'arome', hours: 6 }), {
+        timeoutMs: 25000,
+      }),
+    );
+    const units = firstPointUnits(raw);
+    check(
+      'grille',
+      units.wind_gusts_10m === undefined || units.wind_gusts_10m === 'km/h',
+      `unité des rafales annoncée : ${String(units.wind_gusts_10m)}`,
+    );
+    check(
+      'grille',
+      units.snowfall === undefined || units.snowfall === 'cm',
+      `unité de la neige tombée annoncée : ${String(units.snowfall)}`,
     );
   });
 });

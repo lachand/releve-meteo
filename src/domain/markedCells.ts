@@ -12,7 +12,24 @@ import type { RiskLevel } from './phenomena';
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'] as const;
 export type Compass = (typeof COMPASS)[number];
 
+/**
+ * Direction, au huitieme de tour, d'un decalage vers le nord et vers l'est (km) ; null quand il est
+ * nul : on est sur place, il n'y a pas de direction a dire.
+ */
+export function compassOfOffset(northKm: number, eastKm: number): Compass | null {
+  if (northKm === 0 && eastKm === 0) {
+    return null;
+  }
+  // Cap depuis le nord, dans le sens des aiguilles d'une montre, au huitieme de tour.
+  const bearing = (Math.atan2(eastKm, northKm) * 180) / Math.PI;
+  const eighth = Math.round((bearing + 360) / 45) % 8;
+  // `eighth` est entre 0 et 7 : la case existe toujours.
+  return COMPASS[eighth] as Compass;
+}
+
 interface Located {
+  /** Index du point dans `grid.points` : de quoi retrouver les autres grandeurs de la case. */
+  readonly index: number;
   readonly row: number;
   readonly col: number;
   /** Distance du lieu (centre de la grille), km ; 0 pour la case du lieu. */
@@ -22,7 +39,7 @@ interface Located {
 }
 
 export interface MarkedCell extends Located {
-  /** Valeur de la case dans la couche affichee (mm, °C ou ecart). */
+  /** Valeur de la case dans la couche affichee (mm, °C, km/h, cm ou ecart). */
   readonly value: number;
 }
 
@@ -38,20 +55,19 @@ export interface MarkedCells {
 function locate(
   grid: ForecastGrid,
   point: { readonly row: number; readonly col: number },
+  index: number,
 ): Located {
   const centerRow = Math.max(...grid.points.map((p) => p.row)) / 2;
   const centerCol = Math.max(...grid.points.map((p) => p.col)) / 2;
   const north = (centerRow - point.row) * grid.stepKm;
   const east = (point.col - centerCol) * grid.stepKm;
-  const distanceKm = Math.hypot(east, north);
-  if (distanceKm === 0) {
-    return { row: point.row, col: point.col, distanceKm: 0, direction: null };
-  }
-  // Cap depuis le nord, dans le sens des aiguilles d'une montre, au huitieme de tour.
-  const bearing = (Math.atan2(east, north) * 180) / Math.PI;
-  const eighth = Math.round((bearing + 360) / 45) % 8;
-  // `eighth` est entre 0 et 7 : la case existe toujours.
-  return { row: point.row, col: point.col, distanceKm, direction: COMPASS[eighth] as Compass };
+  return {
+    index,
+    row: point.row,
+    col: point.col,
+    distanceKm: Math.hypot(east, north),
+    direction: compassOfOffset(north, east),
+  };
 }
 
 /** Deux cases egales en valeur : la plus proche du lieu d'abord, puis la plus au nord-ouest. */
@@ -82,7 +98,7 @@ export function markedCells(input: {
     }
     known += 1;
     if (qualifies(value)) {
-      cells.push({ ...locate(grid, point), value });
+      cells.push({ ...locate(grid, point, index), value });
     }
   });
   const sign = order === 'highest' ? -1 : 1;
@@ -131,7 +147,7 @@ export function markedStorms(input: {
     if (cell.risk !== null) {
       // Une CAPE absente se classe apres toute CAPE connue (la CAPE n'est jamais negative).
       storms.push({
-        ...locate(grid, point),
+        ...locate(grid, point, pointIndex),
         level: cell.risk.level,
         cape: cell.cape,
         capeKey: cell.cape === null ? -1 : cell.cape,
