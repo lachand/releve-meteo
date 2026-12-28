@@ -19,10 +19,34 @@ object WidgetScheduler {
     private const val NOW = "widget-now"
     private val NETWORK = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-    /** Un calcul toutes les heures, au mieux (le minimum d'Android est de 15 minutes). */
+    /**
+     * Un calcul periodique, au rythme choisi dans les reglages de la page (toutes les heures par defaut, toutes
+     * les 2 heures, ou jamais : le travail est alors annule). Le minimum d'Android est de 15 minutes, et le
+     * moment exact lui appartient. Un rythme inchange laisse le travail inscrit tel quel : le reinscrire a
+     * chaque ouverture repousserait son prochain passage.
+     */
     fun schedule(context: Context) {
-        val request = PeriodicWorkRequestBuilder<WidgetWorker>(1, TimeUnit.HOURS).setConstraints(NETWORK).build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, request)
+        val manager = WorkManager.getInstance(context)
+        val wanted = RefreshPolicy.wanted(context)
+        when (RefreshPolicy.plan(wanted, RefreshPolicy.scheduled(context))) {
+            RefreshPolicy.Plan.CANCEL -> {
+                manager.cancelUniqueWork(PERIODIC)
+                RefreshPolicy.setScheduled(context, null)
+            }
+            RefreshPolicy.Plan.KEEP -> enqueuePeriodic(manager, wanted, ExistingPeriodicWorkPolicy.KEEP)
+            RefreshPolicy.Plan.UPDATE -> {
+                enqueuePeriodic(manager, wanted, ExistingPeriodicWorkPolicy.UPDATE)
+                RefreshPolicy.setScheduled(context, wanted)
+            }
+        }
+    }
+
+    private fun enqueuePeriodic(manager: WorkManager, hours: Int, policy: ExistingPeriodicWorkPolicy) {
+        val request =
+            PeriodicWorkRequestBuilder<WidgetWorker>(RefreshPolicy.periodHours(hours), TimeUnit.HOURS)
+                .setConstraints(NETWORK)
+                .build()
+        manager.enqueueUniquePeriodicWork(PERIODIC, policy, request)
     }
 
     /** Un calcul tout de suite : un widget vient d'etre pose, ou les lieux ont change. */

@@ -211,6 +211,16 @@ class MainActivity : Activity() {
             WidgetScheduler.refreshNow(applicationContext)
         }
 
+        /**
+         * Le rythme de l'actualisation automatique, choisi dans les reglages : 1, 2 heures, ou 0 (jamais).
+         * L'application inscrit le calcul periodique des widgets (et des alertes) sur ce rythme, ou l'annule.
+         */
+        @JavascriptInterface
+        fun setRefreshHours(hours: Int) {
+            RefreshPolicy.setWanted(applicationContext, hours)
+            WidgetScheduler.schedule(applicationContext)
+        }
+
         /** « on », « off » ou « denied » (voulu mais refuse par Android). */
         @JavascriptInterface
         fun notificationsState(): String = Notifier.state(applicationContext)
