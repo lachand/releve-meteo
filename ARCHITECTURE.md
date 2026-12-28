@@ -42,6 +42,7 @@ src/
 │   ├── sun.ts             # hauteur du soleil (formule NOAA)
 │   ├── satellite.ts       # satellite observe : produits, zone, images a montrer
 │   ├── marine.ts          # mer : vagues, houle, clapot, eau, niveau de la mer et marees
+│   ├── rainCalibration.ts # probabilites de pluie annoncees, puis jour pluvieux ou sec : table de fiabilite
 │   ├── derived.ts
 │   └── time.ts
 ├── data/
@@ -59,6 +60,7 @@ src/
 │   │   ├── lightning.ts       # eclairs observes (imageur d'eclairs de MTG)
 │   │   ├── satellite.ts       # satellite observe : infrarouge, type de nuage
 │   │   ├── marine.ts          # mer et houle (Open-Meteo Marine)
+│   │   ├── rainReanalysis.ts  # pluie horaire ERA5 (archive Open-Meteo) pour trancher les jours de la veille
 │   │   └── http.ts
 │   ├── mappers/
 │   │   ├── openMeteoMapper.ts
@@ -68,6 +70,7 @@ src/
 │   │   ├── forecastStore.ts
 │   │   ├── geocodingStore.ts
 │   │   ├── datasetStore.ts    # cache generique a expiration (v2)
+│   │   ├── rainCalibrationStore.ts # probabilites de pluie annoncees, par lieu (genre 'rainCalibration')
 │   │   ├── modelChoice.ts     # choix manuel du modele, par lieu
 │   │   └── preferences.ts
 │   ├── queue.ts
@@ -613,6 +616,37 @@ export function seaLevelOutlook(input: { series: MarineHourly; now: Date; hours?
 - Les heures de pleine et de basse mer sont celles de **valeurs horaires** : à une heure près, ce que dit l'interface.
 - Tests : `marine.test.ts` (19, **100 % de couverture**), dont les deux captures réelles (Marseille, Dunkerque : 8 extrêmes alternés sur 48 h, écart de 4,87 m).
 
+### 3.18 `rainCalibration.ts`
+
+Les probabilités de pluie annoncées sont-elles justes ? (J8, N9). Pur : le jour courant est un paramètre, aucune lecture du réseau ni de l'appareil.
+
+```ts
+export const RAIN_CALIBRATION = {
+  maxDays: 365, wetDayMm: 1 /* ENSEMBLE_RAIN_DAY_MM */, minMembers: 10,
+  stationMinHours: 20, reanalysisMinHours: 23, targetLeadHours: 24, leadToleranceHours: 12,
+  reanalysisDelayDays: 6, expiryDays: 40, binEdges: [0.1, 0.3, 0.5, 0.7, 0.9], minDaysPerBin: 8,
+  minDays: 30, minUncertainDays: 10, intervalZ: 1.96, verdictZ: 2,
+} as const;
+
+export interface RainRecord { date; probability; issuedAt; outcome?: { wet: boolean; mm: number; source: 'station' | 'reanalysis' } }
+export function rainAnnouncements(input: { days: readonly AnnouncedDay[]; issuedAt: number }): readonly RainRecord[];
+export function outcomeFromStation(records: readonly StationRecord[], date: string): RainOutcome | null;
+export function outcomeFromReanalysis(hourly: ReadonlyMap<LocalIsoHour, number>, date: string): RainOutcome | null;
+export function settleRecords(records, today: string, outcomeOf: (date: string) => RainOutcome | null): readonly RainRecord[];
+export function reanalysisWindow(records, today: string): { startDate: string; endDate: string } | null;
+export function mergeRainRecords(local: unknown, incoming: unknown): readonly RainRecord[];
+export function pruneRainRecords(records, today: string): readonly RainRecord[];
+export function rainReliability(records): RainReliability | null;   // 6 tranches, verdict
+```
+
+- **La probabilité comparée est celle que l'application annonce** : `EnsembleDay.rainProbability`, la part des membres d'ECMWF ENS (`ecmwf_ifs025`, 51 membres) dont le cumul de la journée atteint 1 mm. Elle est gardée **telle qu'elle était lue** à 24 h avant midi du jour, à 12 h près (même convention que la confiance sur la température) : jamais recalculée après coup, un zéro est une probabilité (donc gardé), une journée avec moins de 10 membres est écartée.
+- **Un jour est pluvieux à partir de 1 mm**, le seuil de la probabilité annoncée. **Station** (provenance `observed`) : un cumul connu d'au moins 1 mm tranche toujours (les heures manquantes ne peuvent que l'augmenter) ; un jour sec demande 20 heures mesurées (une heure sans mesure n'est pas un zéro). **Réanalyse ERA5** (provenance `estimated`) : mêmes règles avec 23 heures (24 heures un jour normal, 23 ou 25 un jour de changement d'heure). Les cumuls sont arrondis au millième de millimètre : dix heures à 0,1 mm font 1 mm, pas 0,9999999999999999.
+- **Un jour que rien ne tranche n'est jamais compté sec** : il attend ; `reanalysisWindow` n'ouvre que les jours d'au moins **6 jours** (la réanalyse a environ cinq jours de retard : voir §4.12), et `pruneRainRecords` abandonne un jour toujours en attente au bout de **40 jours**. Un jour tranché ne se retranche pas (`settleRecords` rend la liste reçue quand rien ne change).
+- **`mergeRainRecords`** (écriture, lecture et restauration passent par elle) : un jour une seule fois ; un jour tranché l'emporte sur un jour en attente ; entre deux annonces, la plus proche de 24 h avant midi ; entre deux jours tranchés, celui de l'appareil ; les enregistrements illisibles (dont un `outcome` incohérent : `wet` doit valoir `mm >= 1`) sont écartés ; du plus récent au plus ancien, 365 jours au plus.
+- **`rainReliability`** : six tranches (moins de 10 %, 10 à 30 %, 30 à 50 %, 50 à 70 %, 70 à 90 %, 90 % et plus), toujours présentes, vides comprises. Par tranche : jours, jours pluvieux, probabilité annoncée en moyenne, part observée, et un état : `empty`, `collecting` (moins de 8 jours : aucune lecture), puis `consistent`, `wetter` ou `drier` selon que la probabilité annoncée moyenne tombe dans l'**intervalle de Wilson à 95 %** de la part observée, au-dessus ou au-dessous. Verdict sur l'ensemble : `collecting` tant qu'il y a moins de **30 jours tranchés dont 10 annoncés entre 10 et 90 %** (les jours à 3 % ou à 97 % ne disent presque rien), puis un test sur le total des jours pluvieux contre la somme des probabilités annoncées (variance Σp(1-p), écart d'au moins 2 écarts types : `wetter` ou `drier`, sinon `consistent`). Les écarts des tranches peuvent se compenser dans le total : l'interface montre les deux.
+- **Tous ces seuils sont des choix de prudence**, chiffrés ici et nulle part ailleurs, qu'aucune donnée n'a encore éprouvés (BACKLOG, « Écarts constatés »).
+- Tests : `rainCalibration.test.ts` (54, **100 % de couverture**), dont dix heures à 0,1 mm, les jours de changement d'heure, un jour à une seule heure connue, des enregistrements abîmés, la fusion dans les deux sens et chaque tranche.
+
 ## 4. Couche données
 
 ### 4.1 Correspondance des identifiants de modèle
@@ -860,6 +894,7 @@ export async function archiveForScoring(bundle: ForecastBundle): Promise<void>;
 | `meteostat.ts` | `data.meteostat.net` | CSV gzip annuel par station, UTC, sources filtrées (`metar`, `dwd_poi`...) | `observed` |
 | `airQuality.ts` | `air-quality-api.open-meteo.com` | CAMS : indice européen, PM2,5, PM10, O3, NO2, UV, pollens | `forecast` |
 | `marine.ts` | `marine-api.open-meteo.com` | Mer : vagues, houle, clapot, température de l'eau, niveau de la mer, 3 jours horaires, lieux du littoral seulement (§4.11) | `forecast` |
+| `rainReanalysis.ts` | `archive-api.open-meteo.com` | Pluie horaire de la **réanalyse ERA5** (`models=era5`), pour trancher les jours annoncés que la station n'a pas tranchés ; publiée avec environ cinq jours de retard (§4.12) | `estimated` |
 | `observations.ts` | `raw.githubusercontent.com` | Bulletins METAR des aérodromes français (63 vus), un fichier statique renouvelé par une tâche planifiée du dépôt (§4.9) | `observed` |
 
 La vérification compare la prévision **au point de la station** de référence quand il y en a une (sinon au point du lieu), variable par variable : station si elle a mesuré au moins la moitié de la fenêtre, sinon réanalyse. La liste des stations (`public/data/stations-fr.json`) est générée par `scripts/generate-stations.py` : seules les stations qui publient réellement des observations récentes sont retenues.
@@ -970,6 +1005,34 @@ export function fetchMarine(latitude: number, longitude: number, signal?: AbortS
 - **Journal des sources** : ligne « Mer et houle (Open-Meteo Marine) », source `marine`.
 - **Captures** : `tests/fixtures/live/marine-marseille.json` et `marine-dunkerque.json` (13 décembre 2026, l'adresse exacte que construit le client, 72 heures). Les essais de bout en bout les servent avec l'axe du temps décalé sur le jour figé de l'horloge (`tests/fixtures/marine.ts`) : seules les heures changent.
 - **Contrat** : `tests/contract/openMeteoSecondary.contract.ts` appelle le vrai service : forme de la capture de Marseille (clés et types), les onze séries ont des valeurs, unités `m`, `s` et `°C`, eau entre -2 et 35 °C ; à Dunkerque, un niveau de la mer qui varie assez pour dire une marée et au moins deux pleines ou basses mers sur 48 h.
+
+### 4.12 Probabilités de pluie annoncées (J8)
+
+Un jeu du cache générique par lieu, `rainCalibration` (version de forme 1, pas de montée de la base : le magasin `datasets` accepte tout genre), un client pour la réanalyse et trois points d'entrée dans le dépôt.
+
+```ts
+// data/cache/rainCalibrationStore.ts
+export function loadRainRecords(placeId): Promise<readonly RainRecord[]>;                  // validée par mergeRainRecords
+export function recordRainAnnouncements(placeId, days, issuedAt, now): Promise<readonly RainRecord[]>;
+export function settleRainFromStation(placeId, records, now): Promise<readonly RainRecord[]>;
+export function pendingRainWindow(placeId, now): Promise<ReanalysisWindow | null>;
+export function settleRainFromReanalysis(placeId, hourly, now): Promise<readonly RainRecord[]>;
+export function loadAllRainRecords(): Promise<RainRecordsByPlace>;                         // la sauvegarde
+export function restoreRainRecords(histories, now): Promise<void>;                        // fusion, jamais un écrasement
+// data/clients/rainReanalysis.ts
+export function buildRainReanalysisUrl(input: { latitude; longitude; window }): string;
+export function mapRainReanalysis(raw): HttpResult<ReadonlyMap<LocalIsoHour, number>>;     // une heure nulle est absente
+// repository.ts
+export function settleRainWithReanalysis(place): Promise<HttpResult<DatasetResult<{ settled: number }>>>;
+```
+
+- **Quand on garde** : à chaque lecture de l'ensemble (`useRainCalibration`, branché dans `App.tsx` sur l'ensemble prêt), une écriture par lieu et par lecture, **seulement si le contenu change**. Les jours annoncés viennent de la même agrégation que la vue (`dailyEnsemble`), jamais d'un second calcul.
+- **Quand on tranche** : (1) à chaque relevé de station lu (`getStationReport`, juste après le journal et la confiance) : `settleRainFromStation` avec les mêmes heures mesurées ; (2) une fois par lieu et par ouverture (`settleRainWithReanalysis`), **après la lecture de la station du même lieu**, réussie ou non (`stationReadFor` dans `useRainCalibration`, tiré de l'état du jeu `station` dans `App.tsx`) : la station tranche d'abord, un jour qu'elle a mesuré reste `observed` et la réanalyse, petite et rapide, ne gagne pas la course ; une seule requête pour tous les jours en attente d'au moins 6 jours, **aucune requête quand rien n'attend**. Un échec de la réanalyse laisse les jours en attente ; une réponse qui ne couvre pas encore un jour le laisse en attente.
+- **`models=era5` est demandé en toutes lettres** (écart du 28 décembre, BACKLOG) : sans lui l'archive d'Open-Meteo choisit `best_match`, **un autre produit pour les jours récents** (autre maille : 45,729 °N 4,826 °E contre 45,75 °N 4,75 °E ; autres cumuls : 7,0 mm contre 12,1 mm le 19 décembre à Lyon) et rend des valeurs jusqu'au jour même. Avec ERA5, la dernière heure connue le 28 décembre était celle du 23 à minuit : un retard d'environ cinq jours, d'où les **6 jours** de `reanalysisDelayDays`. Un test de contrat (`tests/contract/openMeteoSecondary.contract.ts`) échoue si des heures d'aujourd'hui reviennent ou si le jour d'il y a 6 jours n'est pas complet.
+- **Vie privée** : la requête de la réanalyse ne porte que les coordonnées du lieu et deux dates, comme la prévision. Rien ne la distingue d'une lecture de prévision.
+- **Sauvegarde** (`data/cache/backup.ts`) : champ `rain`, un historique par lieu, relu avec `mergeRainRecords` ; un fichier plus ancien n'a pas ce champ (version du fichier inchangée). Restaurer fusionne avec l'appareil : une probabilité dite la veille ne se refait pas, elle ne se perd donc jamais.
+- **Hors du journal** (`JournalEntry`), délibérément : le journal est écrit à la lecture de la station avec un bilan d'hier, alors qu'ici l'annonce doit être gardée **la veille**, quand aucun relevé n'existe encore, et l'issue peut venir six jours plus tard de la réanalyse. Pas de ligne dans le journal des sources non plus : la réanalyse ne se lit qu'en cas de besoin.
+- **Capture** : `tests/fixtures/live/archive-rain-lyon.json` (28 décembre 2026, ERA5, 336 heures demandées dont 193 connues).
 
 ## 5. Contrat d'états de l'interface
 

@@ -20,6 +20,14 @@ function plural(count: number, one: string, many: string): string {
   return `${count}\u00a0${count > 1 ? many : one}`;
 }
 
+/** « a », « a et b », « a, b et c » : une liste qui se lit. */
+function listed(items: readonly string[]): string {
+  const last = items.at(-1);
+  return items.length < 2 || last === undefined
+    ? items.join('')
+    : `${items.slice(0, -1).join(', ')} et ${last}`;
+}
+
 interface BackupPanelProps {
   /** Appelé une fois la sauvegarde appliquée : la page se recharge pour tout relire. */
   readonly onRestored: () => void;
@@ -96,6 +104,9 @@ export function BackupPanel({ onRestored }: BackupPanelProps) {
                 'jours de confiance vérifiée',
               )
             : null,
+          summary.rainDays > 0
+            ? plural(summary.rainDays, 'jour de pluie annoncée', 'jours de pluie annoncée')
+            : null,
         ].filter((part): part is string => part !== null);
   const extras =
     summary === null || summary.quickObservations === 0
@@ -112,9 +123,9 @@ export function BackupPanel({ onRestored }: BackupPanelProps) {
       <p className={styles.explanation}>
         Exporte vos favoris, alertes, réglages, choix de modèle, notifications, mesures de Mon
         relevé et observations rapides dans un fichier que vous gardez, pour les retrouver sur un
-        autre appareil. L’historique de fiabilité (journal des prévisions, confiance vérifiée) en
-        fait partie : au-delà de 30 jours, rien ne peut le recalculer. Rien n’est envoyé ailleurs,
-        et les clés d’API saisies ici ne sont pas exportées.
+        autre appareil. L’historique de fiabilité (journal des prévisions, confiance vérifiée,
+        probabilités de pluie annoncées) en fait partie : au-delà de 30 jours, rien ne peut le
+        recalculer. Rien n’est envoyé ailleurs, et les clés d’API saisies ici ne sont pas exportées.
       </p>
       <div className={styles.actions}>
         <button type="button" className={styles.purgeButton} onClick={() => void exportBackup()}>
@@ -138,7 +149,7 @@ export function BackupPanel({ onRestored }: BackupPanelProps) {
             {plural(summary.modelChoices, 'choix de modèle', 'choix de modèle')}
             {summary.ownReadings > 0 &&
               `, plus ${plural(summary.ownReadings, 'saisie de Mon relevé', 'saisies de Mon relevé')}`}
-            .{extras.length > 0 && ` Elle porte aussi ${extras.join(' et ')}.`}
+            .{extras.length > 0 && ` Elle porte aussi ${listed(extras)}.`}
             {pending.dropped > 0 &&
               ` ${plural(pending.dropped, 'élément invalide a été ignoré', 'éléments invalides ont été ignorés')}.`}{' '}
             La restaurer remplace vos favoris, alertes, réglages et choix actuels.

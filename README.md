@@ -95,6 +95,18 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   elle-même (« en collecte » tant qu'il manque des heures comparables, donc
   seulement quand elle est ouverte) ; et le biais de chaque modèle la nuit,
   le matin, l'après-midi et le soir, dit sans jamais corriger les valeurs.
+- **Les probabilités de pluie annoncées sont-elles justes ?** Chaque lecture de
+  l'ensemble ECMWF garde, sur l'appareil, la probabilité de pluie annoncée pour
+  demain (la part des 51 membres qui prévoient au moins 1 mm), lue vers 24 h
+  avant midi. Le jour fini, la station dit s'il a plu (observé) ; quand elle
+  n'a pas assez mesuré, la réanalyse ERA5 le dit, avec six jours de recul et
+  l'étiquette « estimé » (jamais une mesure). Le feuillet « Probabilités
+  vérifiées » de l'onglet Fiabilité compare, par tranche (moins de 10 %, 10 à
+  30 %... 90 % et plus), la probabilité annoncée à la part de jours réellement
+  pluvieux. « En collecte » tant qu'il manque des jours (30 jours vérifiés, dont
+  10 annoncés entre 10 et 90 %, 8 jours par tranche) : rien n'est conclu avant,
+  un jour que rien ne tranche est abandonné, jamais compté sec. Gardé sur
+  l'appareil seulement, 365 jours au plus, repris par la sauvegarde.
 - **Pratique** : meilleur créneau sans pluie, production solaire estimée
   si vous saisissez la puissance crête (une estimation, sans orientation ni
   masques), feuille de registre imprimable. Pas de verdicts d'usage (vélo,

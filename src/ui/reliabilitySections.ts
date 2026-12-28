@@ -67,6 +67,12 @@ export function reliabilitySections(
       defaultOpen: false,
     },
     {
+      id: 'probabilites',
+      eyebrow: 'Probabilités vérifiées',
+      title: 'Les probabilités de pluie annoncées sont-elles justes ?',
+      defaultOpen: false,
+    },
+    {
       id: 'choix',
       eyebrow: 'Choix du modèle',
       title: 'Le choix automatique était-il le bon ?',

@@ -163,6 +163,52 @@ describe('BackupPanel', () => {
     expect(await screen.findByRole('group')).not.toHaveTextContent('réuni');
   });
 
+  it('annonce les jours de pluie annoncee contenus, dans une phrase qui se lit', async () => {
+    const rain = (date: string) => ({ date, probability: 0.4, issuedAt: 1 });
+    const entry = (date: string) => ({
+      date,
+      stationName: 'Lyon / Bron',
+      hours: 24,
+      observedMin: 11,
+      observedMax: 22,
+      models: [{ model: 'icon_d2' as const, mae: 0.9, bias: -0.2 }],
+    });
+    const base = {
+      preferences: addFavourite(defaultPreferences(), LYON).preferences,
+      modelChoices: {},
+      watch: { digest: false, notify: DEFAULT_NOTIFY },
+      now: new Date('2026-09-28T13:27:00Z'),
+    };
+    const user = userEvent.setup();
+    render(<BackupPanel onRestored={vi.fn()} />);
+
+    // Seuls : une liste d'un element, et l'historique est bien reuni avec celui de l'appareil.
+    const onlyRain = JSON.stringify(
+      buildBackup({ ...base, rain: { [LYON.id]: [rain('2026-09-27')] } }),
+    );
+    await user.upload(screen.getByLabelText('Restaurer une sauvegarde'), file(onlyRain));
+    const first = await screen.findByRole('group', { name: 'Sauvegarde à restaurer' });
+    expect(first).toHaveTextContent('Elle porte aussi 1 jour de pluie annoncée.');
+    expect(first).toHaveTextContent('réuni à celui de cet appareil, qui l’emporte jour par jour');
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+
+    // Avec le reste de l'historique : trois elements, separes par des virgules puis « et ».
+    const all = JSON.stringify(
+      buildBackup({
+        ...base,
+        journal: { [LYON.id]: [entry('2026-09-27'), entry('2026-09-26')] },
+        calibration: {
+          [LYON.id]: [{ date: '2026-09-27', level: 'high', error: 1, model: 'arome', issuedAt: 1 }],
+        },
+        rain: { [LYON.id]: [rain('2026-09-27'), rain('2026-09-26'), rain('2026-09-25')] },
+      }),
+    );
+    await user.upload(screen.getByLabelText('Restaurer une sauvegarde'), file(all));
+    expect(await screen.findByRole('group')).toHaveTextContent(
+      'Elle porte aussi 2 jours de journal, 1 jour de confiance vérifiée et 3 jours de pluie annoncée.',
+    );
+  });
+
   it('annonce les observations rapides contenues, et qu elles sont reunies a celles de l appareil', async () => {
     const withObservations = JSON.stringify({
       ...JSON.parse(VALID),

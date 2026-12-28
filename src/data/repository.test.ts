@@ -5,6 +5,7 @@ import { deleteDbForTests } from './cache/db';
 import { resetMemoryDatasetStore, setDataset } from './cache/datasetStore';
 import { loadCalibration } from './cache/calibrationStore';
 import { loadJournal } from './cache/journalStore';
+import { loadRainRecords } from './cache/rainCalibrationStore';
 import { recordOutlook } from './cache/outlookStore';
 import { readDiagnostics, resetDiagnosticsForTests } from './cache/diagnostics';
 import { resetMemoryForecastStore, setCachedForecast } from './cache/forecastStore';
@@ -30,6 +31,7 @@ import {
   resetDepartmentsForTests,
   resetStationsForTests,
   searchPlaces,
+  settleRainWithReanalysis,
 } from './repository';
 import type { ForecastBundle, Place } from '../domain/types';
 import departments from '../../public/data/departements-fr.json';
@@ -783,6 +785,77 @@ describe('getStationReport', () => {
     expect(result.value.value.records.map((record) => record.time)).toEqual(['2026-12-31T23:00']);
   });
 
+  describe('probabilites de pluie annoncees', () => {
+    const RAIN_HEADER = 'year,month,day,hour,temp,temp_source,prcp,prcp_source';
+
+    /** Hier 27 septembre, heures UTC 0 a 21 (locales 2 h a 23 h) : `rainAt` donne le cumul de chaque heure. */
+    async function stationWithRain(hours: number, rainAt: (hour: number) => string) {
+      const rows = Array.from(
+        { length: hours },
+        (_, hour) => `2026,9,27,${hour},15.0,metar,${rainAt(hour)},metar`,
+      );
+      server.use(
+        http.get(STATIONS_URL, () => HttpResponse.json([nearby])),
+        http.get('https://api.open-meteo.com/v1/forecast', () =>
+          HttpResponse.json({ hourly: { time: ['2026-09-28T11:00'], temperature_2m: [24] } }),
+        ),
+        http.get(
+          'https://data.meteostat.net/hourly/2026/07480.csv.gz',
+          async () => new HttpResponse(await gzip([RAIN_HEADER, ...rows].join('\n'))),
+        ),
+      );
+    }
+
+    async function announcedYesterday(): Promise<void> {
+      const issuedAt = new Date('2026-09-27T10:00:00Z').getTime() - 24 * 60 * 60 * 1000;
+      await setDataset(
+        'rainCalibration',
+        place.id,
+        [{ date: '2026-09-27', probability: 0.6, issuedAt }],
+        issuedAt,
+        issuedAt + 1e9,
+      );
+    }
+
+    it('tranche le jour annonce pluvieux d apres la pluie mesuree par la station', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-09-28T13:27:00Z'));
+      await announcedYesterday();
+      await stationWithRain(22, (hour) => (hour === 9 ? '2.4' : '0.0'));
+      expect((await getStationReport(place, ['arome'])).ok).toBe(true);
+      expect((await loadRainRecords(place.id))[0]?.outcome).toEqual({
+        wet: true,
+        mm: 2.4,
+        source: 'station',
+      });
+    });
+
+    it('tranche le jour sec quand la station a mesure assez d heures', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-09-28T13:27:00Z'));
+      await announcedYesterday();
+      await stationWithRain(22, () => '0.0');
+      expect((await getStationReport(place, ['arome'])).ok).toBe(true);
+      expect((await loadRainRecords(place.id))[0]?.outcome).toEqual({
+        wet: false,
+        mm: 0,
+        source: 'station',
+      });
+    });
+
+    it('laisse le jour en attente quand la station n a pas mesure la pluie : jamais un jour sec devine', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-09-28T13:27:00Z'));
+      await announcedYesterday();
+      // Dix heures de pluie mesuree seulement : de quoi dire « pas plus de 1 mm connu », pas « sec ».
+      await stationWithRain(22, (hour) => (hour < 10 ? '0.0' : ''));
+      expect((await getStationReport(place, ['arome'])).ok).toBe(true);
+      const records = await loadRainRecords(place.id);
+      expect(records).toHaveLength(1);
+      expect(records[0]?.outcome).toBeUndefined();
+    });
+  });
+
   it('propage l echec quand aucun fichier ne repond', async () => {
     server.use(
       http.get(STATIONS_URL, () => HttpResponse.json([nearby])),
@@ -796,6 +869,100 @@ describe('getStationReport', () => {
     );
     const result = await getStationReport(place, ['arome']);
     expect(result.ok).toBe(false);
+  });
+});
+
+describe('settleRainWithReanalysis', () => {
+  const ARCHIVE_URL = 'https://archive-api.open-meteo.com/v1/archive';
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function hoursOf(date: string, rainAt: (hour: number) => number) {
+    const hours = Array.from({ length: 24 }, (_, hour) => hour);
+    return {
+      time: hours.map((hour) => `${date}T${String(hour).padStart(2, '0')}:00`),
+      precipitation: hours.map(rainAt),
+    };
+  }
+
+  async function announced(date: string): Promise<void> {
+    await setDataset(
+      'rainCalibration',
+      place.id,
+      [{ date, probability: 0.3, issuedAt: 1 }],
+      1,
+      Date.now() + 1e9,
+    );
+  }
+
+  it('ne demande rien quand aucun jour annonce n attend sa reanalyse', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-28T13:27:00Z'));
+    let calls = 0;
+    server.use(
+      http.get(ARCHIVE_URL, () => {
+        calls += 1;
+        return HttpResponse.json({});
+      }),
+    );
+    // Hier : la reanalyse n'a pas encore ce jour-la.
+    await announced('2026-09-27');
+    const result = await settleRainWithReanalysis(place);
+    expect(result).toMatchObject({ ok: true, value: { value: { settled: 0 } } });
+    expect(calls).toBe(0);
+  });
+
+  it('tranche les jours anciens d apres la reanalyse, une requete pour tous, au point du lieu', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-28T13:27:00Z'));
+    const urls: URL[] = [];
+    server.use(
+      http.get(ARCHIVE_URL, ({ request }) => {
+        urls.push(new URL(request.url));
+        return HttpResponse.json({
+          hourly: hoursOf('2026-09-18', (hour) => (hour === 14 ? 3.2 : 0)),
+        });
+      }),
+    );
+    await announced('2026-09-18');
+    const result = await settleRainWithReanalysis(place);
+    expect(result).toMatchObject({ ok: true, value: { value: { settled: 1 } } });
+    expect(urls).toHaveLength(1);
+    expect(urls[0]?.searchParams.get('latitude')).toBe('45.49');
+    expect(urls[0]?.searchParams.get('longitude')).toBe('5.47');
+    expect(urls[0]?.searchParams.get('start_date')).toBe('2026-09-18');
+    expect(urls[0]?.searchParams.get('end_date')).toBe('2026-09-18');
+    expect((await loadRainRecords(place.id))[0]?.outcome).toEqual({
+      wet: true,
+      mm: 3.2,
+      source: 'reanalysis',
+    });
+  });
+
+  it('laisse le jour en attente quand la reanalyse ne repond pas, et rend l echec', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-28T13:27:00Z'));
+    server.use(http.get(ARCHIVE_URL, () => new HttpResponse(null, { status: 400 })));
+    await announced('2026-09-18');
+    const result = await settleRainWithReanalysis(place);
+    expect(result.ok).toBe(false);
+    expect((await loadRainRecords(place.id))[0]?.outcome).toBeUndefined();
+  });
+
+  it('ne compte aucun jour tranche quand la reanalyse ne couvre pas encore le jour', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-28T13:27:00Z'));
+    server.use(
+      http.get(ARCHIVE_URL, () =>
+        HttpResponse.json({ hourly: { time: ['2026-09-18T00:00'], precipitation: [null] } }),
+      ),
+    );
+    await announced('2026-09-18');
+    const result = await settleRainWithReanalysis(place);
+    expect(result).toMatchObject({ ok: true, value: { value: { settled: 0 } } });
+    expect((await loadRainRecords(place.id))[0]?.outcome).toBeUndefined();
   });
 });
 

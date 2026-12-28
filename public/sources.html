@@ -219,6 +219,16 @@
           </li>
         </ul>
         <p>
+          Pour les <strong>probabilités de pluie annoncées</strong> (section « Les probabilités de
+          pluie annoncées sont-elles justes ? » de l’onglet « Fiabilité »), la même station dit si
+          un jour a plu, c’est-à-dire au moins 1 mm. À défaut, la réanalyse ERA5 d’Open-Meteo
+          (demandée en toutes lettres avec <code>models=era5</code> : sans cela, l’archive peut
+          répondre avec un autre produit pour les jours récents) tranche, au plus tôt six jours
+          après, ERA5 étant publiée avec environ cinq jours de retard. Le jour est alors étiqueté «
+          estimé ». Cette requête ne porte que les coordonnées du lieu et deux dates, comme une
+          prévision.
+        </p>
+        <p>
           Le calcul se fait sur votre appareil ; aucune donnée personnelle n’est envoyée nulle part.
         </p>
       </section>

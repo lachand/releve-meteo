@@ -58,6 +58,7 @@ import { DaysIcon, HoursIcon, MapIcon, ModelsIcon, ReliabilityIcon, TodayIcon } 
 import { useDataset } from '../hooks/useDataset';
 import { useForecast } from '../hooks/useForecast';
 import { useForecastDrift } from '../hooks/useForecastDrift';
+import { useRainCalibration } from '../hooks/useRainCalibration';
 import { useGeolocation } from '../hooks/useGeolocation';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { useModelChoice } from '../hooks/useModelChoice';
@@ -526,6 +527,20 @@ export function App() {
     [vm],
   );
   const drift = useForecastDrift(vm?.place.id ?? null, vm?.bundle.fetchedAt ?? null, daySummaries);
+  // Les probabilites de pluie que l'ensemble annonce sont gardees a chaque lecture, puis tranchees
+  // d'apres la station ou la reanalyse : la revision dit au bilan de se relire. La reanalyse attend la
+  // lecture de la station (reussie ou non) du meme lieu : un jour mesure ne doit pas etre estime.
+  const rainRevision = useRainCalibration({
+    place,
+    ensemble:
+      ensemble.status === 'ready' && ensembleDays !== null
+        ? { fetchedAt: ensemble.fetchedAt, days: ensembleDays }
+        : null,
+    stationReadFor:
+      bundle !== null && (station.status === 'ready' || station.status === 'error')
+        ? bundle.place.id
+        : null,
+  });
 
   const watch = useBackgroundWatch({
     place: bundle?.place ?? null,
@@ -796,7 +811,7 @@ export function App() {
                   {view === 'jours' && <DaysView vm={vm} drift={drift} />}
                   {view === 'carte' && <MapView vm={vm} />}
                   {view === 'modeles' && <ModelsView vm={vm} />}
-                  {view === 'fiabilite' && <ReliabilityView vm={vm} />}
+                  {view === 'fiabilite' && <ReliabilityView vm={vm} rainRevision={rainRevision} />}
                 </Suspense>
               </div>
             </>

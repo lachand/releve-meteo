@@ -22,6 +22,7 @@ export type DatasetKind =
   | 'journal'
   | 'outlooks'
   | 'calibration'
+  | 'rainCalibration'
   | 'previousDay'
   | 'observations';
 
@@ -63,6 +64,8 @@ const DATASET_SCHEMA: Readonly<Record<DatasetKind, number>> = {
   outlooks: 1,
   // Confiance dite contre erreur mesuree, un enregistrement par jour verifie (domain/calibration.ts).
   calibration: 1,
+  // Probabilite de pluie annoncee chaque jour, puis le jour pluvieux ou sec qui l'a suivie (domain/rainCalibration.ts).
+  rainCalibration: 1,
   // Previsions horaires de la veille de chaque modele au point du lieu, 30 jours (Mon relevé).
   previousDay: 1,
   // Bulletins METAR des aerodromes francais, un seul jeu national (domain/aerodromes.ts).

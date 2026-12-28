@@ -22,6 +22,7 @@ import {
   writePreferences,
 } from '../../data/cache/preferences';
 import { recordOutlook } from '../../data/cache/outlookStore';
+import { loadRainRecords, recordRainAnnouncements } from '../../data/cache/rainCalibrationStore';
 import { recordSnapshot } from '../../data/cache/snapshotStore';
 import type { ForecastSnapshot } from '../../domain/leadScores';
 import type { LocalIsoHour } from '../../domain/types';
@@ -918,6 +919,79 @@ describe('App', { timeout: 30000 }, () => {
     expect(journal).toHaveAttribute('open');
     expect(nav.querySelector('details')).not.toHaveAttribute('open');
     await waitFor(() => expect(scroll).toHaveBeenCalled());
+  }, 30000);
+
+  it('garde la probabilité de pluie annoncée pour demain, et la montre en attente dans Fiabilité', async () => {
+    server.use(...liveHandlers());
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    // La lecture de l'ensemble garde, sur l'appareil, ce qu'elle annonce pour demain : seul le jour
+    // lu vers 24 h avant midi (a douze heures pres) est gardé, ni aujourd'hui ni après-demain.
+    await waitFor(
+      async () => {
+        const kept = await loadRainRecords('45.7485:4.8467');
+        expect(kept.map((record) => record.date)).toEqual(['2026-09-29']);
+        expect(kept[0]?.outcome).toBeUndefined();
+      },
+      { timeout: 8000 },
+    );
+    await user.click(screen.getByRole('tab', { name: 'Fiabilité' }));
+    const heading = await screen.findByRole('heading', {
+      name: 'Les probabilités de pluie annoncées sont-elles justes ?',
+    });
+    const section = heading.closest('section') as HTMLElement;
+    // Rien n'est encore tranché : le bilan le dit, sans tableau ni conclusion.
+    expect(
+      await within(section).findByText('Aucun jour annoncé n’est encore vérifié sur cet appareil.'),
+    ).toBeInTheDocument();
+    expect(
+      within(section).getByText(/1 jour annoncé attend encore sa vérification/),
+    ).toBeInTheDocument();
+    expect(within(section).queryByRole('table')).not.toBeInTheDocument();
+  }, 30000);
+
+  it('attend la lecture de la station avant de demander la réanalyse de la pluie', async () => {
+    // Un jour annoncé le 19 septembre attend sa vérification depuis huit jours. La station mesure : si
+    // elle peut le trancher, il est observé ; la réanalyse (estimé) ne vient qu'ensuite, et ne part pas
+    // avant que la station soit lue, sinon, petite et rapide, elle gagnerait la course.
+    await recordRainAnnouncements(
+      '45.7485:4.8467',
+      [{ date: '2026-09-20', rainProbability: 0.6, memberCount: 51 }],
+      Date.parse('2026-09-19T10:00:00Z'),
+      new Date('2026-09-19T10:00:00Z'),
+    );
+    let releaseStation: () => void = () => undefined;
+    const stationGate = new Promise<void>((resolve) => {
+      releaseStation = resolve;
+    });
+    let reanalysisRequests = 0;
+    server.use(...liveHandlers());
+    server.use(
+      http.get('https://data.meteostat.net/hourly/:year/:station', async () => {
+        await stationGate;
+        return HttpResponse.arrayBuffer(meteostatBytes(), {
+          headers: { 'Content-Type': 'application/gzip' },
+        });
+      }),
+      http.get('https://archive-api.open-meteo.com/v1/archive', ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        if (params.get('models') === 'era5') {
+          reanalysisRequests += 1;
+          return HttpResponse.json({ hourly: { time: [], precipitation: [] } });
+        }
+        return params.has('daily')
+          ? HttpResponse.json(climateBody())
+          : HttpResponse.json(live(archiveRaw));
+      }),
+    );
+    await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    expect(reanalysisRequests).toBe(0);
+    releaseStation();
+    await waitFor(() => expect(reanalysisRequests).toBe(1), { timeout: 8000 });
   }, 30000);
 
   it('verifie les modeles contre la station la plus proche', async () => {

@@ -5,7 +5,7 @@ import { reliabilitySections } from './reliabilitySections';
 const IDLE = { status: 'idle' } as const;
 
 describe('reliabilitySections', () => {
-  it('liste les onze feuillets dans l’ordre de la page quand la courbe heure par heure existe', () => {
+  it('liste les douze feuillets dans l’ordre de la page quand la courbe heure par heure existe', () => {
     expect(reliabilitySections('Lyon', true).map((section) => section.id)).toEqual([
       'controle',
       'trace',
@@ -15,6 +15,7 @@ describe('reliabilitySections', () => {
       'observations',
       'journal',
       'confiance',
+      'probabilites',
       'choix',
       'echeances',
       'qui-a-vu-juste',
@@ -24,7 +25,7 @@ describe('reliabilitySections', () => {
   it('n’annonce pas la courbe heure par heure quand la station n’a rien rendu', () => {
     const ids = reliabilitySections('Lyon', false).map((section) => section.id);
     expect(ids).not.toContain('trace');
-    expect(ids).toHaveLength(10);
+    expect(ids).toHaveLength(11);
   });
 
   it('nomme le lieu dans le titre de la vérification locale', () => {

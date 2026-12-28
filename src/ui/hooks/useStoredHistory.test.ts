@@ -4,9 +4,10 @@ import { setDataset } from '../../data/cache/datasetStore';
 import { deleteDbForTests } from '../../data/cache/db';
 import { resetMemoryDatasetStore } from '../../data/cache/datasetStore';
 import { recordJournal } from '../../data/cache/journalStore';
+import { recordRainAnnouncements } from '../../data/cache/rainCalibrationStore';
 import type { CalibrationRecord } from '../../domain/calibration';
 import type { JournalEntry } from '../../domain/journal';
-import { useCalibration, useJournal } from './useStoredHistory';
+import { useCalibration, useJournal, useRainRecords } from './useStoredHistory';
 
 const NOW = new Date('2026-09-29T08:00:00Z');
 
@@ -81,5 +82,31 @@ describe('useCalibration', () => {
     await waitFor(() => expect(result.current?.map((r) => r.date)).toEqual(['2026-09-28']));
     const empty = renderHook(() => useCalibration('brest', 'a'));
     await waitFor(() => expect(empty.result.current).toEqual([]));
+  });
+});
+
+describe('useRainRecords', () => {
+  it('rend les jours annonces du lieu, ou une liste vide, sans jamais montrer ceux d un autre lieu', async () => {
+    // Le 30 septembre a midi (heure de Paris) est a 24 h de cette lecture.
+    const issuedAt = Date.parse('2026-09-29T10:00:00Z');
+    await recordRainAnnouncements(
+      'lyon',
+      [{ date: '2026-09-30', rainProbability: 0.6, memberCount: 51 }],
+      issuedAt,
+      NOW,
+    );
+    const { result, rerender } = renderHook(({ id }) => useRainRecords(id, 'a'), {
+      initialProps: { id: 'lyon' },
+    });
+    expect(result.current).toBeNull();
+    await waitFor(() =>
+      expect(result.current).toEqual([{ date: '2026-09-30', probability: 0.6, issuedAt }]),
+    );
+    const loaded = result.current;
+    rerender({ id: 'lyon' });
+    expect(result.current).toBe(loaded);
+    rerender({ id: 'brest' });
+    expect(result.current).toBeNull();
+    await waitFor(() => expect(result.current).toEqual([]));
   });
 });

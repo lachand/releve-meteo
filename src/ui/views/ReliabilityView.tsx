@@ -8,6 +8,7 @@ import { JournalPanel } from '../components/JournalPanel';
 import { LeadScoresPanel } from '../components/LeadScoresPanel';
 import { OwnReadingsPanel } from '../components/OwnReadingsPanel';
 import { QuickObservationsPanel } from '../components/QuickObservationsPanel';
+import { RainCalibrationPanel } from '../components/RainCalibrationPanel';
 import { RainCheckPanel } from '../components/RainCheckPanel';
 import { ReliabilityGlance } from '../components/ReliabilityGlance';
 import type { GlanceShare } from '../components/ReliabilityGlance';
@@ -30,7 +31,14 @@ import { Section } from './Section';
 import styles from './Views.module.css';
 import type { ForecastViewModel } from './viewModel';
 
-export function ReliabilityView({ vm }: { readonly vm: ForecastViewModel }) {
+export function ReliabilityView({
+  vm,
+  rainRevision,
+}: {
+  readonly vm: ForecastViewModel;
+  /** Change quand une probabilite de pluie a ete gardee ou tranchee : le bilan des probabilites se relit. */
+  readonly rainRevision: string;
+}) {
   const ownReadings = useOwnReadings();
   const quickObservations = useQuickObservations();
   // Les modeles dont on dispose ici : ceux dont on compare la prevision de la veille a vos mesures.
@@ -130,6 +138,9 @@ export function ReliabilityView({ vm }: { readonly vm: ForecastViewModel }) {
     observations: <QuickObservationsPanel place={vm.place} store={quickObservations} />,
     journal: <JournalPanel placeId={vm.place.id} refreshKey={refreshKey} />,
     confiance: <CalibrationPanel placeId={vm.place.id} refreshKey={refreshKey} />,
+    probabilites: (
+      <RainCalibrationPanel placeId={vm.place.id} refreshKey={`${refreshKey}|${rainRevision}`} />
+    ),
     choix: <SelectionAuditPanel audit={audit} loading={loading} />,
     echeances: (
       <LeadScoresPanel

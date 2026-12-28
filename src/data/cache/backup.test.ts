@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { CalibrationRecord } from '../../domain/calibration';
 import type { JournalEntry } from '../../domain/journal';
+import type { RainRecord } from '../../domain/rainCalibration';
 import type { AlertRule, Place } from '../../domain/types';
 import { DEFAULT_NOTIFY } from '../../domain/weatherNotices';
 import {
@@ -17,6 +18,7 @@ import { deleteDbForTests } from './db';
 import { resetMemoryDatasetStore, setDataset } from './datasetStore';
 import { loadAllJournals, loadJournal, recordJournal } from './journalStore';
 import { clearModelChoices, readAllModelChoices, writeModelChoice } from './modelChoice';
+import { loadAllRainRecords, loadRainRecords } from './rainCalibrationStore';
 import { readOwnReadings, writeOwnReadings } from './ownReadingsStore';
 import { readQuickObservations, writeQuickObservations } from './quickObservationsStore';
 import type { QuickObservation } from '../../domain/quickObservation';
@@ -114,6 +116,7 @@ describe('parseBackup', () => {
       quickObservations: 0,
       journalDays: 0,
       calibrationDays: 0,
+      rainDays: 0,
     });
   });
 
@@ -359,6 +362,12 @@ function calibrationRecord(date: string, error = 1): CalibrationRecord {
   return { date, level: 'high', error, model: 'arome', issuedAt: 1 };
 }
 
+function rainRecord(date: string, probability = 0.4, wet?: boolean): RainRecord {
+  return wet === undefined
+    ? { date, probability, issuedAt: 1 }
+    : { date, probability, issuedAt: 1, outcome: { wet, mm: wet ? 3 : 0, source: 'station' } };
+}
+
 describe('sauvegarde de l historique de fiabilite', () => {
   it('emporte le journal et les jours verifies de chaque lieu, dans le fichier', async () => {
     await recordJournal(LYON.id, journalEntry('2026-09-27'), NOW);
@@ -370,9 +379,17 @@ describe('sauvegarde de l historique de fiabilite', () => {
       NOW.getTime(),
       NOW.getTime() + 1000,
     );
+    await setDataset(
+      'rainCalibration',
+      LYON.id,
+      [rainRecord('2026-09-27', 0.4, true)],
+      NOW.getTime(),
+      NOW.getTime() + 1000,
+    );
     const backup = await collectBackup(NOW);
     expect(Object.keys(backup.journal).sort()).toEqual(['43.2965:5.3698', LYON.id]);
     expect(backup.calibration).toEqual({ [LYON.id]: [calibrationRecord('2026-09-27')] });
+    expect(backup.rain).toEqual({ [LYON.id]: [rainRecord('2026-09-27', 0.4, true)] });
     expect(backup).toMatchObject({ app: BACKUP_APP, version: BACKUP_VERSION });
   });
 
@@ -381,20 +398,24 @@ describe('sauvegarde de l historique de fiabilite', () => {
       ...JSON.parse(fullBackupText()),
       journal: { [LYON.id]: [journalEntry('2026-09-27'), journalEntry('2026-09-26')] },
       calibration: { [LYON.id]: [calibrationRecord('2026-09-27')] },
+      rain: { [LYON.id]: [rainRecord('2026-09-27', 0.4, true), rainRecord('2026-09-28')] },
     });
     const parsed = parseBackup(text);
     expect(parsed.ok && parsed.backup.journal[LYON.id]).toHaveLength(2);
     expect(parsed.ok && parsed.backup.calibration[LYON.id]).toHaveLength(1);
+    expect(parsed.ok && parsed.backup.rain[LYON.id]).toHaveLength(2);
     expect(parsed.ok && parsed.backup.dropped).toBe(0);
     expect(parsed.ok && summarizeBackup(parsed.backup)).toMatchObject({
       journalDays: 2,
       calibrationDays: 1,
+      rainDays: 2,
     });
 
     // Un fichier d'avant l'historique n'a pas ces champs : rien n'est ecarte.
     const old = parseBackup(fullBackupText());
     expect(old.ok && old.backup.journal).toEqual({});
     expect(old.ok && old.backup.calibration).toEqual({});
+    expect(old.ok && old.backup.rain).toEqual({});
     expect(old.ok && old.backup.dropped).toBe(0);
   });
 
@@ -410,6 +431,16 @@ describe('sauvegarde de l historique de fiabilite', () => {
         [LYON.id]: 'texte',
         '45.0:5.0': [calibrationRecord('2026-09-27'), { level: 'high' }],
       },
+      rain: {
+        [LYON.id]: [
+          rainRecord('2026-09-27', 0.4),
+          rainRecord('2026-09-27', 0.9),
+          { ...rainRecord('2026-09-26'), probability: 4 },
+          // Un jour « pluvieux » avec 0,2 mm : le fichier a ete modifie.
+          { ...rainRecord('2026-09-25'), outcome: { wet: true, mm: 0.2, source: 'station' } },
+        ],
+        'pas un lieu': [rainRecord('2026-09-24')],
+      },
     });
     const parsed = parseBackup(text);
     if (!parsed.ok) {
@@ -418,9 +449,12 @@ describe('sauvegarde de l historique de fiabilite', () => {
     expect(Object.keys(parsed.backup.journal)).toEqual([LYON.id]);
     expect(parsed.backup.journal[LYON.id]).toHaveLength(1);
     expect(Object.keys(parsed.backup.calibration)).toEqual(['45.0:5.0']);
+    expect(parsed.backup.rain[LYON.id]?.map((r) => r.date)).toEqual(['2026-09-27']);
     // Journal : un doublon et deux illisibles, deux entrees d'une cle qui n'est pas un lieu, une valeur
     // qui n'est pas une liste. Confiance : une valeur qui n'est pas une liste, une entree illisible.
-    expect(parsed.backup.dropped).toBe(3 + 2 + 1 + 1 + 1);
+    // Pluie annoncee : un doublon, une probabilite hors de 0 a 1, une issue incoherente, un jour d'une cle
+    // qui n'est pas un lieu.
+    expect(parsed.backup.dropped).toBe(3 + 2 + 1 + 1 + 1 + 4);
   });
 
   it('refuse les cles dangereuses et plafonne le nombre de lieux', () => {
@@ -451,6 +485,13 @@ describe('sauvegarde de l historique de fiabilite', () => {
       NOW.getTime(),
       NOW.getTime() + 1000,
     );
+    await setDataset(
+      'rainCalibration',
+      LYON.id,
+      [rainRecord('2026-09-27', 0.2, true), rainRecord('2026-09-26', 0.7, false)],
+      NOW.getTime(),
+      NOW.getTime() + 1000,
+    );
     const text = JSON.stringify(await collectBackup(NOW));
 
     // Autre appareil : il a garde un jour de plus, et son propre bilan du 27.
@@ -464,6 +505,13 @@ describe('sauvegarde de l historique de fiabilite', () => {
       'calibration',
       LYON.id,
       [calibrationRecord('2026-09-27', 2)],
+      NOW.getTime(),
+      NOW.getTime() + 1000,
+    );
+    await setDataset(
+      'rainCalibration',
+      LYON.id,
+      [rainRecord('2026-09-27', 0.9, false)],
       NOW.getTime(),
       NOW.getTime() + 1000,
     );
@@ -482,5 +530,13 @@ describe('sauvegarde de l historique de fiabilite', () => {
     ]);
     expect(Object.keys(await loadAllJournals())).toEqual([LYON.id]);
     expect(Object.keys(await loadAllCalibrations())).toEqual([LYON.id]);
+    // Pluie annoncee : le jour de cet appareil l'emporte, celui que seule la sauvegarde a est ajoute.
+    expect(
+      (await loadRainRecords(LYON.id)).map((r) => [r.date, r.probability, r.outcome?.wet]),
+    ).toEqual([
+      ['2026-09-27', 0.9, false],
+      ['2026-09-26', 0.7, false],
+    ]);
+    expect(Object.keys(await loadAllRainRecords())).toEqual([LYON.id]);
   });
 });

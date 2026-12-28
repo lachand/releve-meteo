@@ -4,6 +4,7 @@ import { isOwnReading } from '../../domain/ownReadings';
 import type { OwnReading } from '../../domain/ownReadings';
 import { isQuickObservation, mergeObservations } from '../../domain/quickObservation';
 import type { QuickObservation } from '../../domain/quickObservation';
+import { mergeRainRecords } from '../../domain/rainCalibration';
 import { isWithinMetropolitanFrance } from '../../domain/terrain';
 import type { AlertRule, ModelId, Place, Preferences } from '../../domain/types';
 import { normalizeNotify } from '../../domain/weatherNotices';
@@ -21,13 +22,15 @@ import {
   writePreferences,
 } from './preferences';
 import { readOwnReadings, writeOwnReadings } from './ownReadingsStore';
+import { loadAllRainRecords, restoreRainRecords } from './rainCalibrationStore';
+import type { RainRecordsByPlace } from './rainCalibrationStore';
 import { readQuickObservations, writeQuickObservations } from './quickObservationsStore';
 import { readWatchState, saveWatchDigest, saveWatchNotify } from './watchStore';
 
 /*
  * Sauvegarde des donnees locales : favoris, alertes, reglages, choix de
  * modele, notifications voulues, vos mesures et l'historique de fiabilite
- * (journal et jours verifies), dans un fichier JSON que l'utilisateur garde
+ * (journal, jours verifies, probabilites de pluie annoncees), dans un fichier JSON que l'utilisateur garde
  * ou transfere lui-meme (aucun serveur). Les cles d'API saisies ne sont
  * jamais exportees : ce sont des secrets de cet appareil. Le fichier lu est
  * traite comme une donnee non fiable, valide champ par champ.
@@ -54,6 +57,8 @@ export interface BackupFile {
    */
   readonly journal: JournalsByPlace;
   readonly calibration: CalibrationsByPlace;
+  /** La pluie annoncee chaque jour et le jour pluvieux ou sec qui a suivi : rien ne peut le recalculer. */
+  readonly rain: RainRecordsByPlace;
 }
 
 export function buildBackup(input: {
@@ -64,6 +69,7 @@ export function buildBackup(input: {
   readonly quickObservations?: readonly QuickObservation[];
   readonly journal?: JournalsByPlace;
   readonly calibration?: CalibrationsByPlace;
+  readonly rain?: RainRecordsByPlace;
   readonly now: Date;
 }): BackupFile {
   const { apiKeys: _secrets, ...preferences } = input.preferences;
@@ -78,6 +84,7 @@ export function buildBackup(input: {
     quickObservations: input.quickObservations ?? [],
     journal: input.journal ?? {},
     calibration: input.calibration ?? {},
+    rain: input.rain ?? {},
   };
 }
 
@@ -91,6 +98,7 @@ export interface ParsedBackup {
   readonly quickObservations: readonly QuickObservation[];
   readonly journal: JournalsByPlace;
   readonly calibration: CalibrationsByPlace;
+  readonly rain: RainRecordsByPlace;
   /** Elements du fichier ecartes parce qu'invalides (lieux, alertes, choix, jours d'historique). */
   readonly dropped: number;
 }
@@ -236,7 +244,8 @@ export function parseBackup(
   // Un fichier d'avant l'historique n'a pas ces champs : rien n'est ecarte.
   const journal = readHistory(file.journal, (list) => mergeJournals([], list));
   const calibration = readHistory(file.calibration, (list) => mergeCalibrations([], list));
-  dropped += journal.dropped + calibration.dropped;
+  const rain = readHistory(file.rain, (list) => mergeRainRecords([], list));
+  dropped += journal.dropped + calibration.dropped + rain.dropped;
 
   const watch = record(file.watch);
   return {
@@ -249,6 +258,7 @@ export function parseBackup(
       quickObservations,
       journal: journal.histories,
       calibration: calibration.histories,
+      rain: rain.histories,
       dropped,
     },
   };
@@ -263,6 +273,8 @@ export interface BackupSummary {
   /** Jours de journal et jours verifies, tous lieux confondus. */
   readonly journalDays: number;
   readonly calibrationDays: number;
+  /** Jours de pluie annoncee, tous lieux confondus. */
+  readonly rainDays: number;
 }
 
 function countDays(histories: Readonly<Record<string, readonly unknown[]>>): number {
@@ -278,6 +290,7 @@ export function summarizeBackup(backup: ParsedBackup): BackupSummary {
     quickObservations: backup.quickObservations.length,
     journalDays: countDays(backup.journal),
     calibrationDays: countDays(backup.calibration),
+    rainDays: countDays(backup.rain),
   };
 }
 
@@ -292,6 +305,7 @@ export async function collectBackup(now: Date): Promise<BackupFile> {
     quickObservations: readQuickObservations(),
     journal: await loadAllJournals(),
     calibration: await loadAllCalibrations(),
+    rain: await loadAllRainRecords(),
     now,
   });
 }
@@ -313,6 +327,7 @@ export async function restoreBackup(backup: ParsedBackup, now: Date): Promise<vo
   writeQuickObservations(mergeObservations(backup.quickObservations, readQuickObservations()));
   await restoreJournals(backup.journal, now);
   await restoreCalibrations(backup.calibration, now);
+  await restoreRainRecords(backup.rain, now);
   await saveWatchDigest(backup.watch.digest, now);
   await saveWatchNotify(backup.watch.notify, now);
 }

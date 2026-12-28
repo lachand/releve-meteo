@@ -338,7 +338,7 @@ Le meilleur modèle de chaque colonne est souligné d'un trait de marge.
 
 #### 6.4.1 La fiabilité en un coup d'œil (I5)
 
-L'onglet Fiabilité ouvre sur un feuillet de cinq lignes, puis un sommaire, puis les onze feuillets de détail, **repliables** (`Collapsible`).
+L'onglet Fiabilité ouvre sur un feuillet de cinq lignes, puis un sommaire, puis les douze feuillets de détail, **repliables** (`Collapsible`).
 
 ```
 ┌──────────────────────────────────────────────────────────┐
@@ -366,7 +366,7 @@ L'onglet Fiabilité ouvre sur un feuillet de cinq lignes, puis un sommaire, puis
 - **Pas de note globale**, pas de score, pas de pastille verte ou rouge : additionner une erreur de température, une confiance et un audit de choix n'a pas de sens. Aucune ligne n'est une alerte ni une région vivante (`role="alert"` est réservé à la vérification en panne).
 - **« Voir le détail »** (44 px) ouvre le feuillet de la ligne, y défile (sans animation si le système demande de réduire les animations) et donne le focus à son titre. L'ouverture n'est pas un choix : elle n'est pas retenue sur l'appareil, contrairement à un clic sur le titre. Le lien « Voir l'audit du choix » de l'onglet Modèles passe par le même chemin et tombe sur le feuillet ouvert, même quand l'onglet se charge à la demande.
 - **Sommaire** : une déclaration fermée d'office (« Aller à une section »), dans une navigation nommée ; un bouton de 44 px par feuillet, qui ferme la liste après le clic. Masqué à l'impression, comme les boutons.
-- **Feuillets repliables** : le contrôle au réel et la vérification locale sont ouverts d'office, les neuf autres repliés ; chaque choix est retenu par appareil. Replié, le contenu reste dans le document (il compte pour le sommaire de titres et se charge quand même) ; à l'impression, tout s'ouvre.
+- **Feuillets repliables** : le contrôle au réel et la vérification locale sont ouverts d'office, les dix autres repliés ; chaque choix est retenu par appareil. Replié, le contenu reste dans le document (il compte pour le sommaire de titres et se charge quand même) ; à l'impression, tout s'ouvre.
 - **Bilan partagé** : le texte reprend les lignes qui disent quelque chose (jamais une ligne en attente) et finit par l'adresse du lieu sur cet onglet, avec le modèle choisi s'il y en a un : le destinataire voit alors « Choix manuel ».
 - **Bilan en image** : « Enregistrer l'image » dessine les mêmes lignes et la même légende en PNG de 1 080 px de large, sur le papier et à l'encre du **thème clair**, quel que soit le thème de l'écran (l'image part dans une messagerie : elle ne suit pas l'appareil qui la fabrique), avec les polices du carnet et le filet de marge rouge. Les lignes en attente n'y figurent pas, la provenance est dans les mots, l'adresse du lieu est écrite en pied (elle ne se clique pas : le texte partagé, lui, la porte). Le navigateur la partage comme fichier quand il le sait, sinon elle se télécharge ; une confirmation est dite (« Image enregistrée. », « Image partagée. »), et un échec aussi. Le texte reste proposé à côté : une image ne se copie pas et ne se lit pas à voix haute. Dans l'application Android, qui ne télécharge rien, le bouton ouvre la feuille de partage d'Android (Drive, fichiers, messagerie) et dit « Choisissez où envoyer l'image. » : la page ignore ce que l'utilisateur en fera, elle ne dit donc ni « enregistrée » ni « partagée ».
 
@@ -649,6 +649,50 @@ Feuillet « Mer et houle » de la rubrique « Littoral », ouvert d'office, **po
 - **Ce que le service ne donne pas** est dit en une ligne (« Non fourni par le service pour ce point : la houle, le clapot... »), avec sa colonne et sa réserve retirées. Jamais un zéro, jamais une colonne de tirets entière.
 - **Réserves** : une par grandeur effectivement montrée (vagues, houle et clapot, eau, niveau), en ton faible et petite taille. Ni avis de navigation, ni mesure.
 - **380 px** : le tableau défile dans sa région (« Mer, toutes les trois heures », focalisable au clavier) ; la page ne déborde jamais.
+
+### 6.14 Fiabilité : les probabilités de pluie annoncées sont-elles justes ? (J8)
+
+Feuillet « Probabilités vérifiées » de l'onglet Fiabilité, **replié d'office** (douzième feuillet, après « Confiance annoncée »). Il répond à une seule question : quand Relevé annonce « 60 % de pluie », pleut-il environ six fois sur dix ?
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ PROBABILITÉS VÉRIFIÉES                                   │
+│ Les probabilités de pluie annoncées sont-elles justes ?  │
+│ ──────────────────────────────────────────────────────── │
+│ Depuis le 12 septembre, 36 jours vérifiés sur cet        │
+│ appareil : la probabilité de pluie annoncée la veille    │
+│ (la part des membres de l'ensemble qui prévoient au      │
+│ moins 1 mm), face au jour réellement pluvieux ou sec.    │
+│ Sur 36 jours, 16 ont été pluvieux, pour 15,1 attendus    │  provenance du verdict
+│ d'après les probabilités annoncées : le total colle à    │
+│ ce qui était annoncé.                                    │
+│ Probabilité de pluie annoncée la veille, face aux        │
+│ jours pluvieux                                           │
+│ ANNONCÉ    JOURS  ANNONCÉ    PLUIE           LECTURE     │  region nommée,
+│ LA VEILLE         EN MOYENNE OBSERVÉE                    │  focalisable, defile
+│ Moins de    6       4 %     0 jour sur 6 (0 %)  en       │  a 380 px
+│ 10 %                                            collecte │
+│ 10 à 30 %  11      21 %     2 jours sur 11 (18 %)  cohérent│
+│ 30 à 50 %   7      41 %     5 jours sur 7 (71 %)  il a   │
+│ ...                                             plu plus │
+│ 50 à 70 %   0       -       -                  aucun jour│
+│ ...                                                      │
+│ 31 jours tranchés d'après la station, 5 d'après la       │
+│ réanalyse ERA5, une estimation sur une maille d'environ  │
+│ 30 km, pas une mesure.                                   │
+│ 2 jours annoncés attendent encore leur vérification.     │
+│ Une probabilité annoncée est la part des membres ...     │  petit, ton faible
+└──────────────────────────────────────────────────────────┘
+```
+
+- **Quatre états, jamais une conclusion sans jours.** (1) Aucun jour gardé : une phrase dit comment le bilan commence (« ouvrez ce lieu un jour, la pluie se vérifie ensuite »), sans tableau. (2) Des jours gardés, aucun tranché : la phrase d'en-tête dit « Aucun jour annoncé n'est encore vérifié sur cet appareil » et la ligne d'attente dit combien attendent, toujours sans tableau. (3) Des jours tranchés mais moins de **30**, dont **10 annoncés entre 10 et 90 %** : le tableau est montré, la phrase de conclusion dit seulement ce qui manque (« Il y en a 12, dont 4 ») et ne porte aucune provenance : elle n'affirme rien. (4) Assez de jours : la conclusion (« le total colle », « il a plu plus souvent qu'annoncé », « il a plu moins souvent qu'annoncé »).
+- **Six tranches, toujours présentes** (moins de 10 %, 10 à 30 %, 30 à 50 %, 50 à 70 %, 70 à 90 %, 90 % et plus), vides comprises : le tableau ne change pas de forme quand un jour s'ajoute. Une tranche vide montre la valeur absente (un tiret) et « aucun jour », jamais « 0 % » : aucun jour n'est pas zéro jour pluvieux. **Sous 8 jours dans une tranche**, la lecture dit « en collecte : 6 jours sur 8 » et aucune comparaison n'est faite.
+- **Provenance, dans les mots et dans les attributs** : la colonne « Annoncé en moyenne » est `forecast` (ce que Relevé a annoncé). La colonne « Pluie observée » est `observed` quand chaque jour de la tranche est tranché par la station, `estimated` **dès qu'un seul jour vient de la réanalyse** ; la phrase de conclusion suit la même règle sur l'ensemble des jours. La colonne « Jours » est un décompte, sans provenance. Une case vide n'en porte pas. La ligne de source dit en toutes lettres combien de jours viennent de la station et combien de la réanalyse, et que celle-ci est « une estimation sur une maille d'environ 30 km, pas une mesure ».
+- **Lecture de chaque tranche** : « cohérent avec ce qui était annoncé » quand la probabilité annoncée en moyenne tombe dans l'intervalle de Wilson à 95 % de la part observée ; sinon « il a plu plus souvent qu'annoncé » ou « il a plu moins souvent qu'annoncé ». Les mots disent le sens de l'écart, jamais une note ni une couleur seule (la lecture est du texte, la couleur n'y ajoute rien).
+- **Conclusion sur l'ensemble** : le nombre de jours pluvieux est comparé à la somme des probabilités annoncées (« 16 ont été pluvieux, pour 15,1 attendus »). Les écarts des tranches peuvent se compenser dans ce total : c'est pourquoi le tableau reste sous la phrase, à lire avec elle.
+- **Légende du tableau** courte (« Probabilité de pluie annoncée la veille, face aux jours pluvieux ») : c'est le nom que lit un lecteur d'écran à chaque entrée. L'explication longue (ce qu'est une probabilité annoncée, ce qu'est un jour pluvieux, la durée de garde, les jours abandonnés) est une note en petit, en ton faible, **sous** le tableau.
+- **Jours en attente** : une ligne dit combien attendent encore (« la station n'a pas assez mesuré, ou la réanalyse ERA5 ne publie un jour qu'avec environ cinq jours de retard »). Un jour que rien ne tranche est abandonné au bout de 40 jours, jamais compté sec.
+- **380 px** : le tableau défile dans sa région (focalisable au clavier, nommée par la légende) ; la page ne déborde jamais.
 
 ## 7. Rédaction de l'interface
 

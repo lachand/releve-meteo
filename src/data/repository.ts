@@ -29,6 +29,7 @@ import { fetchForecastGrid } from './clients/forecastGrid';
 import { fetchLightningFrames } from './clients/lightning';
 import { fetchSatelliteFrames } from './clients/satellite';
 import { fetchObservations } from './clients/observations';
+import { fetchRainReanalysis } from './clients/rainReanalysis';
 import type { LightningFrames } from './clients/lightning';
 import type { SatelliteFrames } from './clients/satellite';
 import { fetchPlaces } from './clients/geocoding';
@@ -51,6 +52,12 @@ import { getCachedPlaces, normalizeQuery, setCachedPlaces } from './cache/geocod
 import { getCachedForecast, setCachedForecast } from './cache/forecastStore';
 import { recordCalibration } from './cache/calibrationStore';
 import { recordJournal } from './cache/journalStore';
+import {
+  loadRainRecords,
+  pendingRainWindow,
+  settleRainFromReanalysis,
+  settleRainFromStation,
+} from './cache/rainCalibrationStore';
 import { loadSnapshots, recordSnapshot } from './cache/snapshotStore';
 import { mapNowcast } from './mappers/nowcastMapper';
 import type { Nowcast } from './mappers/nowcastMapper';
@@ -436,6 +443,9 @@ export async function getStationReport(
         // La confiance dite la veille face a l'erreur mesuree : la confiance s'audite.
         await recordCalibration(place.id, entry, new Date(now));
       }
+      // Les probabilites de pluie annoncees : les jours finis que ce releve tranche le sont
+      // maintenant (au moins 1 mm mesure : pluvieux ; assez d'heures mesurees : sec).
+      await settleRainFromStation(place.id, records, new Date(now));
       return {
         ok: true,
         value: {
@@ -447,6 +457,47 @@ export async function getStationReport(
         },
       };
     },
+  });
+}
+
+/** Ce qu'une lecture de la reanalyse a tranche : le nombre de jours annonces dont l'issue est maintenant connue. */
+export interface RainSettlement {
+  readonly settled: number;
+}
+
+/**
+ * Tranche, d'apres la reanalyse ERA5, les jours annonces que la station n'a pas
+ * pu trancher (pas de station representative, ou trop peu d'heures mesurees) et
+ * qui ont assez de recul pour qu'elle les publie. Une seule requete pour tous
+ * les jours en attente du lieu, et aucune quand rien n'attend. Un jour que la
+ * reanalyse ne couvre pas encore reste en attente, jamais compte sec.
+ */
+export function settleRainWithReanalysis(
+  place: Place,
+): Promise<HttpResult<DatasetResult<RainSettlement>>> {
+  return enqueue(`rainReanalysis:${place.id}`, async () => {
+    const now = new Date();
+    const answered = (settled: number): HttpResult<DatasetResult<RainSettlement>> => ({
+      ok: true,
+      value: { value: { settled }, fetchedAt: now.getTime(), stale: false },
+    });
+    const window = await pendingRainWindow(place.id, now);
+    if (window === null) {
+      return answered(0);
+    }
+    const hourly = await fetchRainReanalysis({
+      latitude: place.latitude,
+      longitude: place.longitude,
+      window,
+    });
+    if (!hourly.ok) {
+      return hourly;
+    }
+    const known = (records: readonly { readonly outcome?: unknown }[]): number =>
+      records.filter((record) => record.outcome !== undefined).length;
+    const before = known(await loadRainRecords(place.id));
+    const after = known(await settleRainFromReanalysis(place.id, hourly.value, now));
+    return answered(after - before);
   });
 }
 

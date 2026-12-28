@@ -6,8 +6,11 @@ import { buildForecastGridUrl, mapForecastGrid } from '../../src/data/clients/fo
 import { buildGeocodingUrl, fetchPlaces } from '../../src/data/clients/geocoding';
 import { request } from '../../src/data/clients/http';
 import { buildMarineUrl, mapMarine } from '../../src/data/clients/marine';
+import { buildRainReanalysisUrl, mapRainReanalysis } from '../../src/data/clients/rainReanalysis';
 import { gridPoints } from '../../src/domain/grid';
 import { seaLevelOutlook } from '../../src/domain/marine';
+import { RAIN_CALIBRATION } from '../../src/domain/rainCalibration';
+import { addLocalDays, localIsoFromUtc } from '../../src/domain/time';
 import { DUNKERQUE, LYON, MARSEILLE, check, expectOk, expectSameShape, hasValue } from './support';
 
 /** Le type de l'argument d'un mapper dont l'interface brute n'est pas exportee. */
@@ -49,6 +52,45 @@ describe('Open-Meteo : normales climatiques (archive-api.open-meteo.com)', () =>
     // Trente ans de jours : un fichier qui en compte beaucoup moins ne dit plus une normale.
     check('climat', climate.dates.length >= 10_000, `${climate.dates.length} jours seulement`);
     check('climat', hasValue(climate.tempMax) && hasValue(climate.tempMin), 'températures vides');
+  });
+});
+
+describe('Open-Meteo : pluie de la réanalyse ERA5 (bilan des probabilités annoncées)', () => {
+  it('donne la pluie horaire d’ERA5, publiée avec environ cinq jours de retard', async () => {
+    const today = localIsoFromUtc(Date.now()).slice(0, 10);
+    const raw = expectOk(
+      'pluie ERA5',
+      await request<unknown>(
+        buildRainReanalysisUrl({
+          latitude: LYON.latitude,
+          longitude: LYON.longitude,
+          // Quinze jours jusqu'à aujourd'hui : ce que l'application demande pour des jours en attente.
+          window: { startDate: addLocalDays(`${today}T12:00`, -14).slice(0, 10), endDate: today },
+        }),
+        { timeoutMs: 40000 },
+      ),
+    );
+    expectSameShape('pluie ERA5', raw, 'archive-rain-lyon.json');
+    const hourly = expectOk(
+      'pluie ERA5 (lecture)',
+      mapRainReanalysis(raw as RawOf<typeof mapRainReanalysis>),
+    );
+    const hoursOf = (date: string): number =>
+      [...hourly.keys()].filter((time) => time.startsWith(date)).length;
+    // Le premier jour sûr : un jour assez ancien est publié en entier, sans heure manquante.
+    const settledDay = addLocalDays(`${today}T12:00`, -RAIN_CALIBRATION.reanalysisDelayDays);
+    check(
+      'pluie ERA5',
+      hoursOf(settledDay.slice(0, 10)) >= RAIN_CALIBRATION.reanalysisMinHours,
+      `le ${settledDay.slice(0, 10)} n'a que ${hoursOf(settledDay.slice(0, 10))} heures : le retard d'ERA5 dépasse ${RAIN_CALIBRATION.reanalysisDelayDays} jours`,
+    );
+    // Sans `models=era5` le service remplit tout jusqu'à aujourd'hui avec un autre produit : si des
+    // heures d'aujourd'hui reviennent, ce n'est plus la réanalyse que le bilan étiquette « ERA5 ».
+    check(
+      'pluie ERA5',
+      hoursOf(today) === 0,
+      `${hoursOf(today)} heure(s) d'aujourd'hui : ce n'est plus la réanalyse ERA5`,
+    );
   });
 });
 
