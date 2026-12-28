@@ -20,6 +20,7 @@ export const DIAGNOSTIC_LABELS: Readonly<Record<DiagnosticSource, string>> = {
   observations: 'Observations d’aérodromes (METAR, NOAA, via le relais du dépôt)',
   apkRelease: 'Mises à jour de l’application Android (publication GitHub de l’APK)',
   avalanche: 'Bulletin d’avalanche (API de Météo-France, avec votre clé)',
+  soil: 'Sol, neige et évapotranspiration (ICON, via Open-Meteo)',
 };
 
 type Failure = NonNullable<SourceDiagnostic['lastFailure']>;

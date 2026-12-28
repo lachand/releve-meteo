@@ -1,5 +1,7 @@
 import { fetchMarine } from './clients/marine';
 import type { MarineHourly } from '../domain/marine';
+import { fetchSoil } from './clients/soil';
+import type { SoilHourly } from '../domain/soil';
 import { fetchClimate } from './clients/climate';
 import type { ClimateDaily } from '../domain/normals';
 import { recordDiagnostic } from './cache/diagnostics';
@@ -323,6 +325,19 @@ export function getMarine(place: Place): Promise<HttpResult<DatasetResult<Marine
     placeId: place.id,
     ttlMs: CACHE_TTL_MS.marine,
     fetcher: () => fetchMarine(place.latitude, place.longitude),
+  });
+}
+
+/**
+ * Sol, neige et evapotranspiration du lieu d'apres ICON (heure par heure, sept jours). La cle est le
+ * lieu : la requete ne porte pas l'altitude, que le sol du modele ne corrige pas.
+ */
+export function getSoil(place: Place): Promise<HttpResult<DatasetResult<SoilHourly>>> {
+  return throughCache({
+    kind: 'soil',
+    placeId: place.id,
+    ttlMs: CACHE_TTL_MS.soil,
+    fetcher: () => fetchSoil(place.latitude, place.longitude),
   });
 }
 

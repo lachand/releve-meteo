@@ -58,4 +58,9 @@ export const CACHE_TTL_MS = {
    * rater un amendement, et reste loin des limites de l'API (la cle gratuite en permet des dizaines par minute).
    */
   avalanche: 30 * 60 * 1000,
+  /**
+   * ICON tourne toutes les trois a six heures, et le sol change lentement : trois heures suffisent,
+   * comme pour la mer, et la requete (douze variables sur sept jours) reste rare.
+   */
+  soil: 3 * 60 * 60 * 1000,
 } as const;

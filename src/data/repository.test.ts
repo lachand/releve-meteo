@@ -26,6 +26,7 @@ import {
   getSatellite,
   getSpreadGrid,
   getNowcast,
+  getSoil,
   getStationReport,
   getVerifications,
   getVigilance,
@@ -49,6 +50,7 @@ import apiMontBlancRaw from '../../tests/fixtures/live/avalanche-bra-api-mont-bl
 import hauteBigorreRaw from '../../tests/fixtures/live/avalanche-bra-haute-bigorre.xml?raw';
 import massifsFile from '../../public/data/massifs-bra.json';
 import apkRelease from '../../tests/fixtures/live/github-release-apk-latest.json';
+import { soilResponse } from '../../tests/fixtures/soil';
 
 const place: Place = {
   id: '45.4900:5.4700',
@@ -337,6 +339,42 @@ describe('getAirQuality (throughCache : frais / reseau / perime / echec)', () =>
     server.use(http.get(AQ_URL, () => HttpResponse.error()));
     const result = await getAirQuality(place);
     expect(result.ok).toBe(false);
+  });
+});
+
+describe('getSoil (ICON : sol, neige et evapotranspiration)', () => {
+  const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
+
+  it('lit le service une fois, garde la reponse trois heures et note la lecture dans le journal', async () => {
+    let calls = 0;
+    let requested = '';
+    server.use(
+      http.get(FORECAST_URL, ({ request }) => {
+        calls += 1;
+        requested = new URL(request.url).searchParams.get('models') ?? '';
+        return HttpResponse.json(soilResponse());
+      }),
+    );
+    const first = await getSoil(place);
+    const second = await getSoil(place);
+    expect(calls).toBe(1);
+    expect(requested).toBe('icon_seamless');
+    expect(first.ok && first.value.value.timeline).toHaveLength(168);
+    expect(second.ok && second.value.stale).toBe(false);
+    expect((await readDiagnostics()).soil.lastSuccess).not.toBeNull();
+  });
+
+  it('sert la copie perimee, dite perimee, quand le service echoue', async () => {
+    await setDataset('soil', place.id, { timeline: ['2026-09-28T00:00'] }, 0, 1); // deja expire
+    server.use(http.get(FORECAST_URL, () => new HttpResponse(null, { status: 429 })));
+    const result = await getSoil(place);
+    expect(result.ok && result.value.stale).toBe(true);
+    expect((await readDiagnostics()).soil.lastFailure?.kind).toBe('rate_limited');
+  });
+
+  it('dit l echec quand rien n est garde', async () => {
+    server.use(http.get(FORECAST_URL, () => HttpResponse.error()));
+    expect((await getSoil(place)).ok).toBe(false);
   });
 });
 

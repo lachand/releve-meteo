@@ -26,7 +26,8 @@ export type DatasetKind =
   | 'previousDay'
   | 'observations'
   | 'apkRelease'
-  | 'avalanche';
+  | 'avalanche'
+  | 'soil';
 
 export interface CachedDataset<T> {
   readonly value: T;
@@ -76,6 +77,8 @@ const DATASET_SCHEMA: Readonly<Record<DatasetKind, number>> = {
   apkRelease: 1,
   // Le bulletin d'avalanche d'un massif (domain/avalanche.ts), garde par numero de massif : jamais par cle.
   avalanche: 1,
+  // Sol, neige et evapotranspiration d'ICON, heure par heure sur sept jours (domain/soil.ts).
+  soil: 1,
 };
 
 function keyOf(kind: DatasetKind, placeId: string): string {
