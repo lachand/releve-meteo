@@ -20,6 +20,10 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'html',
+  // Une capture de reference manquante est un echec, jamais ecrite en silence : ces references sont
+  // produites sur l'executeur de la CI (`npm run visual:accept`), pas sur un poste. Seule l'option
+  // `--update-snapshots` du workflow « Visual references » les ecrit.
+  updateSnapshots: 'none',
   use: {
     baseURL: 'http://localhost:4173',
     trace: 'on-first-retry',

@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { LYON_URL, stubApis } from './apiStub';
 import { expect, test } from './fixtures';
+import { TOLERANCE, VISUAL_TAG, settle } from './visualSupport';
 
 /*
  * Lecture rapide : l'accueil ne garde que le bulletin du moment, la pluie au
@@ -69,19 +70,16 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-test('capture : lecture rapide', async ({ page, browserName }) => {
+test('capture : lecture rapide', { tag: VISUAL_TAG }, async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'References de rendu : Chromium seulement');
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await stubApis(page);
   await enableQuickReading(page);
   await page.goto(LYON_URL);
   await expect(page.getByText('Modèle retenu', { exact: true })).toBeVisible({ timeout: 15000 });
-  await page.waitForLoadState('networkidle');
-  await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(800);
+  await settle(page);
   await expect(page).toHaveScreenshot('lecture-rapide-light.png', {
     animations: 'disabled',
-    threshold: 0.3,
-    maxDiffPixelRatio: 0.08,
+    ...TOLERANCE,
   });
 });

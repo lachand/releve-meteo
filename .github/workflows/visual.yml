@@ -1,0 +1,94 @@
+name: Visual references
+
+# Produit les captures de reference de la regression visuelle (tests/e2e/*.spec.ts-snapshots, TESTING.md 6.3)
+# sur l'executeur de la CI, jamais sur un poste : les polices et le lissage du texte different d'une machine
+# a l'autre, et une reference prise ailleurs ferait echouer la CI.
+#
+# Declenchement : l'etiquette « update-visual » posee sur une PR (`npm run visual:accept` la pose, attend la
+# fin, recupere les images et les range), ou un lancement a la main (`workflow_dispatch` n'agit que depuis
+# la branche par defaut). Le workflow ne pousse rien : il publie les images dans un artefact, que l'on relit
+# avant de les commiter. Il retire l'etiquette a la fin, pour qu'on puisse la reposer.
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  references:
+    # Une etiquette autre que « update-visual » ne fait rien.
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'update-visual'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Au niveau du job, et non du workflow : une autre etiquette posee pendant la production ouvrirait une
+    # execution qui annulerait celle-ci avant d'avoir evalue la condition ci-dessus.
+    concurrency:
+      group: visual-references-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      # Pas de `ref` : pour une PR, la fusion de la PR avec sa base, exactement ce que ci.yml verifie. Les
+      # references doivent montrer le rendu que la CI compare, pas celui d'un autre commit.
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Build
+        run: npm run build
+
+      - name: Write the references
+        # `all` : toutes les references sont reecrites par cet executeur, aucune ne reste d'une autre machine.
+        run: >
+          npx playwright test --grep @visual --project=chromium --project=mobile-380
+          --update-snapshots=all --retries=0 --reporter=line
+
+      - name: Check that the references reproduce
+        # Une reference qui ne se reproduit pas sur la meme machine (animation, horloge, chargement) ne vaut
+        # rien : elle ferait echouer la CI au hasard. Meme tolerance que la CI (CI=true).
+        run: >
+          npx playwright test --grep @visual --project=chromium --project=mobile-380
+          --retries=0 --reporter=line
+
+      - name: Pack the references
+        run: tar -czf visual-references.tar.gz tests/e2e/*-snapshots/*.png
+
+      - name: Publish the references
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-references
+          path: visual-references.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Summary
+        run: |
+          {
+            echo '### Visual references'
+            echo
+            echo "Written on this runner ($(npx playwright --version)) and checked to reproduce at the CI tolerance."
+            echo
+            echo '| Reference | Size (bytes) |'
+            echo '|---|---|'
+            for file in tests/e2e/*-snapshots/*.png; do
+              echo "| \`$file\` | $(stat -c %s "$file") |"
+            done
+            echo
+            echo 'Apply them with `npm run visual:accept` (it downloads the artifact `visual-references`), look at the images, then commit.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the label
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels/update-visual" || true

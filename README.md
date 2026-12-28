@@ -150,12 +150,20 @@ npm run dev       # serveur de développement
 npm run verify    # lint, format, typecheck, tests, build, e2e
 npm run contract  # appelle les vrais services (réseau) : leur forme n'a-t-elle pas changé ?
 python3 scripts/generate-stations.py   # rafraichir la liste des stations
+npm run visual:accept   # accepter un changement de rendu voulu (captures de référence, voir ci-dessous)
 ```
 
 Les tests e2e ne font aucun appel réseau : ils rejouent des réponses
 réelles enregistrées (`tests/fixtures/live/`) avec une horloge figée. Si
 le Chromium attendu par Playwright n'est pas installé, indiquer le binaire
 disponible par `PW_CHROMIUM_PATH`.
+
+Les captures de régression visuelle (étiquette `@visual`) sont comparées à des
+références **produites par la CI, jamais sur un poste** (les polices et le lissage
+du texte diffèrent d'une machine à l'autre). Après un changement de rendu voulu :
+pousser le commit, puis `npm run visual:accept` (CLI `gh` connectée) ; relire les
+images qui changent avant de les commiter. Détail dans
+[TESTING.md](TESTING.md) section 6.3.
 
 Le service worker est désactivé en développement (`npm run dev`), sauf avec
 `VITE_SW=1 npm run dev`. En cas de comportement inexplicable côté PWA

@@ -8,7 +8,7 @@
 | Intégration données | Vitest + MSW | `src/data/**/*.test.ts` |
 | Composants | Vitest + Testing Library | `src/ui/**/*.test.tsx` |
 | End-to-end | Playwright | `tests/e2e/` |
-| Visuel | Playwright screenshots | `tests/e2e/visual/` |
+| Visuel | Playwright screenshots (étiquette `@visual`) | `tests/e2e/visual.spec.ts`, `tests/e2e/quick.spec.ts` |
 | Performance | Lighthouse CI | configuration à la racine |
 
 Seuils bloquants :
@@ -325,6 +325,15 @@ Masquer uniquement les zones intrinsèquement variables : valeurs numériques, h
 
 Seuil de tolérance 0,2 % de pixels différents.
 
+**Réalisé (J9).** Les captures portent l'étiquette `@visual` (`npm run e2e:visual` ne joue qu'elles) et se trouvent dans `tests/e2e/visual.spec.ts` et dans la capture « lecture rapide » de `tests/e2e/quick.spec.ts`. Dix écrans, chacun en clair et en sombre, à 1280 px (`chromium`) et à 380 px (`mobile-380`) : l'accueil, la vue heure par heure, les 15 jours, les modèles, la fiabilité, la feuille « Quand ? » (la feuille seule, dans son état le plus chargé), l'état d'erreur (la prévision échoue et rien n'est en cache), le bandeau de **vigilance orange** (le bandeau seul, c'est lui qui ouvre le relevé), la page servie hors ligne, et la lecture rapide (clair seulement). L'horloge est figée et les API sont simulées par `stubApis` : seul un changement de rendu fait échouer. L'onglet Cartes n'est pas photographié (fonds de carte et tuiles viennent du réseau). Firefox et WebKit ne portent aucune référence : ils rendent le texte autrement.
+
+- **Les références viennent de la CI, jamais d'un poste.** Les polices système et le lissage du texte diffèrent d'une machine à l'autre : une référence prise ailleurs ferait échouer la CI, ou obligerait à une tolérance qui laisse passer de vrais défauts. Le workflow `.github/workflows/visual.yml` (« Visual references ») les écrit sur l'exécuteur, les relit une seconde fois à la tolérance de la CI (une référence qui ne se reproduit pas sur la même machine ne vaut rien) et les publie dans l'artefact `visual-references`.
+- **Tolérance.** En CI : 0,2 % de pixels différents et l'écart de couleur par pixel par défaut de Playwright (0,2). Sur un poste, les mêmes références se lisent avec une tolérance large (8 % de pixels, écart de couleur de 0,3), car un autre système lisse le texte autrement : il ne reste de cette comparaison que l'attrape-grosses-erreurs, et la vérité est celle de la CI. `CI=1 npm run e2e:visual` applique la tolérance de la CI sur un poste (utile sur le même système que l'exécuteur).
+- **Une référence manquante est un échec** (`updateSnapshots: 'none'` dans `playwright.config.ts`), jamais écrite en silence : un nouvel écran n'est pas protégé tant que sa référence n'est pas acceptée.
+- **Un écran qui diffère** : l'étape « Upload visual diffs » de `ci.yml` publie, en cas d'échec, l'artefact `visual-diff` (images attendue, obtenue et de différence) et liste les écrans concernés dans le résumé du job.
+- **Accepter un changement de rendu voulu : une commande.** Pousser le commit, puis `npm run visual:accept`. Le script pose l'étiquette `update-visual` sur la PR de la branche, attend le workflow, télécharge l'artefact, remplace les images de `tests/e2e/*-snapshots` et s'arrête là : on **relit les images** (`git status`, puis ouvrir celles qui changent), puis on les commite. Il n'emploie que l'API REST de GitHub (CLI `gh` connectée) ; `tests/acceptVisual.test.ts` le fait tourner avec une fausse `gh`. À la main : poser l'étiquette `update-visual` sur la PR (ou lancer le workflow depuis l'onglet Actions, ce que GitHub n'offre qu'une fois le fichier sur la branche par défaut), télécharger l'artefact `visual-references`, puis `tar -xzf visual-references.tar.gz` à la racine du dépôt.
+- **Ce qu'on n'accepte pas sans lire.** Une référence acceptée sans être regardée fige un défaut : le premier passage de J9 a montré que le titre du lieu s'affichait en 16 px sans empattement depuis I8 (BACKLOG.md, Écarts constatés du 2026-12-28), ce que la tolérance de 8 % laissait passer.
+
 ### 6.4 Régression de performance
 
 Lighthouse CI, budgets bloquants :
@@ -427,11 +436,12 @@ Chaque fixture porte en commentaire la date de capture et ce qu'elle est censée
     "test": "vitest run --coverage",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "e2e:visual": "playwright test tests/e2e/visual",
+    "e2e:visual": "playwright test --grep @visual",
+    "visual:accept": "bash scripts/accept-visual.sh",
     "lighthouse": "lhci autorun",
     "verify": "npm run lint && npm run format:check && npm run typecheck && npm run test && npm run build && npm run e2e"
   }
 }
 ```
 
-Pipeline CI, dans cet ordre, chaque étape bloquante : `lint`, `format:check`, `typecheck`, `test`, `build`, `e2e`, `e2e:visual`, `lighthouse`.
+Pipeline CI, dans cet ordre, chaque étape bloquante : `lint`, `format:check`, `typecheck`, `test`, `build`, `e2e` (qui joue aussi les captures `@visual`), `lighthouse`. `e2e:visual` ne joue que les captures, et `visual:accept` accepte un changement de rendu voulu (§6.3).
