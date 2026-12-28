@@ -69,6 +69,12 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   trente ans, d'après la réanalyse ERA5 déjà lue pour la normale), puis le
   jour le plus bas et le plus haut de ces jours. Un rang indicatif, dit
   « estimé », jamais un record de station.
+- **Trois cartes au premier lancement.** Sur l'accueil, trois cartes disent ce
+  que garantit chaque étiquette (observé : une mesure, pastille pleine ;
+  estimé : un calcul sur le passé, pastille creuse ; prévu : un modèle nommé,
+  jamais présenté comme une mesure), chacune avec un lien « Lire ». Elles ne
+  bloquent rien, se ferment une à une ou d'un coup, et la fermeture est
+  retenue sur l'appareil (hors sauvegarde ; la purge les remet).
 - **Juger les modèles chez vous.** « Qu'y a-t-il dehors ? », sous
   « Maintenant » : un geste (il pleut, sec, brouillard, neige) fige ce que
   chaque modèle prévoyait pour l'heure, et le dit tout de suite. Dans

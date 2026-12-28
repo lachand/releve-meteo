@@ -51,6 +51,7 @@ import { Tabs } from '../components/Tabs';
 import type { TabItem } from '../components/Tabs';
 import { ApkUpdateBanner } from '../components/ApkUpdateBanner';
 import { UpdateBanner } from '../components/UpdateBanner';
+import { WelcomeCards } from '../components/WelcomeCards';
 import { avalancheView } from '../avalancheView';
 import { forecastFailureSentence } from '../failurePresentation';
 import { formatCompact, formatLongDate } from '../format';
@@ -77,6 +78,7 @@ import { usePreferences } from '../hooks/usePreferences';
 import { useRecentPlaces } from '../hooks/useRecentPlaces';
 import { useServiceWorkerUpdate } from '../hooks/useServiceWorkerUpdate';
 import { useTerrain } from '../hooks/useTerrain';
+import { useWelcomeCards } from '../hooks/useWelcomeCards';
 import { TERRAIN_KIND_LABELS } from '../modelPresentation';
 import { explainSelection } from '../selectionExplanation';
 import { openSection } from '../sectionNav';
@@ -183,6 +185,7 @@ export function App() {
   const { updateAvailable, applyUpdate } = useServiceWorkerUpdate();
   const { available: installAvailable, promptInstall } = useInstallPrompt();
   const apkUpdate = useApkUpdate();
+  const welcome = useWelcomeCards();
   const [installDismissed, setInstallDismissed] = useState(false);
   const preferences = usePreferences();
   // Le lieu ouvert est retenu : l'application rouvrira dessus.
@@ -223,6 +226,12 @@ export function App() {
   // La demande passe par un etat, pas par une reference : la fonction d'ouverture part dans le modele de
   // vue, qui se lit au rendu, et une reference ne se touche qu'en evenement ou en effet.
   const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const contentRef = useRef<HTMLElement | null>(null);
+  // Les cartes du premier lancement se referment : le bouton qui avait le focus disparait avec elles. Il va au
+  // titre du lieu ; sans lieu (l'accueil de recherche), au contenu, pour que Tab reprenne ou la page commence.
+  const focusContent = useCallback(() => {
+    (titleRef.current ?? contentRef.current)?.focus();
+  }, []);
   const [pointRequest, setPointRequest] = useState<{
     readonly id: string;
     readonly count: number;
@@ -757,7 +766,11 @@ export function App() {
           onRestored={() => window.location.reload()}
           onSetPeakKwp={preferences.setPeakKwp}
           onSetMeteoFranceKey={preferences.setMeteoFranceKey}
-          onPurge={preferences.purgeLocalData}
+          onPurge={async () => {
+            await preferences.purgeLocalData();
+            // Comme au premier lancement : les cartes d'explication reviennent.
+            welcome.reset();
+          }}
           onClose={() => setSettingsOpen(false)}
           watch={watch}
           apkUpdate={apkUpdate}
@@ -775,7 +788,16 @@ export function App() {
       )}
 
       {!settingsOpen && (
-        <main id="contenu" className={styles.main}>
+        <main id="contenu" ref={contentRef} tabIndex={-1} className={styles.main}>
+          {/* L'accueil seulement : l'accueil de recherche, ou l'onglet Aujourd'hui d'un lieu. */}
+          {(place === null || view === 'jour') && (
+            <WelcomeCards
+              cards={welcome.cards}
+              onClose={welcome.close}
+              onCloseAll={welcome.closeAll}
+              onAllClosed={focusContent}
+            />
+          )}
           {place === null && (
             <div className={styles.emptyState}>
               <p className={styles.emptyTitle}>Aucun lieu au carnet.</p>

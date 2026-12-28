@@ -90,6 +90,11 @@ describe('public/confidentialite.html', () => {
     expect(text).toContain('Ma position');
   });
 
+  it('dit que les explications fermées du premier lancement restent sur l’appareil', () => {
+    // La cle `meteo-fr:welcome-closed` (K10) : la page dit tout ce que l'application garde, meme un detail.
+    expect(text).toContain('les explications du premier lancement que vous avez fermées');
+  });
+
   it('dit que la purge emporte aussi les cartes téléchargées', () => {
     // Les tuiles gardees disent quelles zones on a regardees : la purge les efface (clearTileCache).
     expect(text).toMatch(/« Purger les données locales » efface[^.]*cartes téléchargées/);

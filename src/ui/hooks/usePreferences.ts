@@ -28,6 +28,7 @@ import {
 } from '../../data/cache/preferences';
 import { clearQuickObservations } from '../../data/cache/quickObservationsStore';
 import { clearRecentPlaces } from '../../data/cache/recentPlaces';
+import { clearWelcomeClosed } from '../../data/cache/welcomeClosed';
 import type { RefreshHours } from '../../domain/refresh';
 import type { NewAlertRule, Place, Preferences, SlotThresholds } from '../../domain/types';
 import { clearTileCache, requestPersistentStorageOnce } from '../../pwa/storage';
@@ -195,6 +196,8 @@ export function usePreferences(): PreferencesApi {
     clearLastPlace();
     clearRecentPlaces();
     clearPostponedApk();
+    // Les cartes du premier lancement reviennent, comme sur un appareil neuf.
+    clearWelcomeClosed();
     // Ce que l'utilisateur a saisi lui-meme (la page de confidentialite promet que tout s'efface).
     clearQuickObservations();
     clearOwnReadings();

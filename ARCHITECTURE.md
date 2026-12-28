@@ -87,6 +87,7 @@ src/
 │   │   ├── rainCalibrationStore.ts # probabilites de pluie annoncees, par lieu (genre 'rainCalibration')
 │   │   ├── modelChoice.ts     # choix manuel du modele, par lieu
 │   │   ├── apkUpdatePostponed.ts # « Plus tard » : la derniere version repoussee (localStorage)
+│   │   ├── welcomeClosed.ts   # cartes du premier lancement fermees (localStorage, hors sauvegarde)
 │   │   └── preferences.ts
 │   ├── queue.ts
 │   └── repository.ts
@@ -1528,6 +1529,17 @@ export function loadEntryForecastOutcome(entry, now, options: { force: boolean }
 - **Mise en page** : une phrase par série dont la prévision existe, puis **un tableau par série** (légende : série, nombre de jours sur combien d'années, période, source ; lignes « Le plus bas » et « Le plus haut », date sous la valeur) côte à côte quand la place le permet, l'un sous l'autre sinon ; **jamais de zone défilante** (une première version à deux colonnes de série débordait à 380 px et `axe` le signalait : `scrollable-region-focusable`).
 - **Ce que le feuillet ne dit pas** : un record de station (le mot « record » n'y figure que dans la note qui le nie, dans une phrase qui dit aussi « réanalyse »), un jugement du jour (aucun « exceptionnel », « anormal », « canicule »), un rang sur trop peu de jours (« Pas assez de jours comparables »).
 - **Le rang est indicatif** : il compare une prévision à une réanalyse sur une maille d'environ 30 km, d'une autre résolution que le modèle ; la note le dit, comme elle dit que les égalités comptent pour moitié.
+
+### 4.23 Premier lancement : trois cartes (K10)
+
+**Aucun hôte nouveau, aucune requête.** Une seule clé nouvelle sur l'appareil : `meteo-fr:welcome-closed`, la liste des cartes **fermées** (`["observe","estime"]`), écrite par `src/data/cache/welcomeClosed.ts` (mêmes règles que `apkUpdatePostponed.ts` : repli en mémoire quand le stockage est fermé, lecture tolérante, **hors sauvegarde**, effacée par « Purger les données locales » et, en dernier recours, par le balayage du préfixe `meteo-fr:`). La liste est lue une fois, au montage, **avant le premier rendu** : les cartes ne décalent rien après coup.
+
+- **Pourquoi une liste de cartes fermées et pas un drapeau « vu »** : fermer une carte ne ferme pas les autres, et une carte ajoutée plus tard ne se montre qu'à qui ne l'a jamais fermée. Les identifiants lus sont bornés (16 de 32 caractères au plus, sans doublon) : une valeur trafiquée ne grossit pas sans fin ; un identifiant inconnu est ignoré à l'affichage.
+- **Découpage** : `src/ui/welcomePresentation.ts` (pur : les cartes, leurs phrases, leurs liens, `openCards`, `afterClosing`, `focusAfterClosing`), `src/ui/hooks/useWelcomeCards.ts` (l'état, écrit aussitôt ; deux fermetures dans le même instant s'ajoutent), `src/ui/components/WelcomeCards.tsx` (le rendu et le focus). `App.tsx` pose le composant en tête de `<main id="contenu">` quand **aucun lieu n'est ouvert ou que l'onglet est Aujourd'hui**.
+- **Le focus** : un bouton qui disparaît laisse le focus à la page. `WelcomeCards` donne le focus au bouton de la carte qui prend la place (recherchée par identifiant dans le document, au rendu suivant) ; à la dernière fermeture (ou « Tout fermer »), `App.tsx` donne le focus au titre du lieu (`titleRef`) ou, sans lieu, à `<main>` (`tabindex="-1"`, `outline: none` : ce n'est pas une commande).
+- **La purge** : `usePreferences.purgeLocalData` appelle `clearWelcomeClosed()`, et `App.tsx` appelle `welcome.reset()` après elle : les cartes reviennent aussitôt (l'état en mémoire est remis à zéro, pas seulement le stockage).
+- **Le lien « Lire »** vise `/lire.html#observe`, `#estime`, `#prevu` et `#calcule` : les `id` des quatre `<li>` de la section « Observé, estimé, prévu » de `public/lire.html`. `tests/readingGuide.test.ts` relit la page et exige chaque ancre une fois, posée sur l'étiquette de même nom.
+- **Tests de bout en bout** : `tests/e2e/fixtures.ts` ferme les cartes d'avance dans tout contexte (init script, option `firstLaunch` pour l'inverse) ; sans cela, trois cartes de plus, et des boutons dont le nom commence par « Fermer » (un sélecteur par ce nom devient ambigu avec le bouton des réglages), s'inviteraient dans des centaines d'essais qui parlent d'autre chose.
 
 ## 5. Contrat d'états de l'interface
 

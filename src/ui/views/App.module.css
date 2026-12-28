@@ -173,6 +173,14 @@
   padding-top: var(--esp-6);
 }
 
+/*
+ * Le contenu prend le focus par programme quand les cartes du premier lancement se ferment (et quand le
+ * lien d'evitement y mene) : il n'est pas une commande, pas de cadre autour de toute la page.
+ */
+.main:focus {
+  outline: none;
+}
+
 .panel {
   animation: fade var(--duree-courte) ease-out;
 }

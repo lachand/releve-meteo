@@ -10,6 +10,11 @@ import {
   writeQuickObservations,
 } from '../../data/cache/quickObservationsStore';
 import { readRecentPlaces, writeRecentPlaces } from '../../data/cache/recentPlaces';
+import {
+  readWelcomeClosed,
+  resetMemoryWelcomeForTests,
+  writeWelcomeClosed,
+} from '../../data/cache/welcomeClosed';
 import type { OwnReading } from '../../domain/ownReadings';
 import type { QuickObservation } from '../../domain/quickObservation';
 import type { Place } from '../../domain/types';
@@ -259,6 +264,49 @@ describe('usePreferences', () => {
     });
 
     expect(readPostponedApk()).toBeNull();
+  });
+
+  it('purgeLocalData remet les cartes du premier lancement, meme gardees seulement en memoire', async () => {
+    // Stockage ferme pour cette seule cle : les cartes fermees ne vivent alors qu'en memoire, hors de
+    // portee du balayage du stockage local.
+    const realSetItem = Storage.prototype.setItem;
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (
+      this: Storage,
+      key: string,
+      value: string,
+    ) {
+      if (key === 'meteo-fr:welcome-closed') {
+        throw new Error('quota');
+      }
+      realSetItem.call(this, key, value);
+    });
+    try {
+      writeWelcomeClosed(['observe', 'estime', 'prevu']);
+      expect(readWelcomeClosed()).toEqual(['observe', 'estime', 'prevu']);
+      const { result } = renderHook(() => usePreferences());
+
+      await act(async () => {
+        await result.current.purgeLocalData();
+      });
+
+      expect(readWelcomeClosed()).toEqual([]);
+    } finally {
+      spy.mockRestore();
+      resetMemoryWelcomeForTests();
+    }
+  });
+
+  it('purgeLocalData efface aussi les cartes fermees gardees dans le stockage local', async () => {
+    writeWelcomeClosed(['observe']);
+    expect(localStorage.getItem('meteo-fr:welcome-closed')).not.toBeNull();
+    const { result } = renderHook(() => usePreferences());
+
+    await act(async () => {
+      await result.current.purgeLocalData();
+    });
+
+    expect(localStorage.getItem('meteo-fr:welcome-closed')).toBeNull();
+    expect(readWelcomeClosed()).toEqual([]);
   });
 
   it('enregistre la puissance crete valide et la persiste, null hors limites', () => {

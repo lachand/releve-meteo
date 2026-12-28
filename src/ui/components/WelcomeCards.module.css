@@ -1,0 +1,160 @@
+/*
+ * Les cartes du premier lancement : posees dans le flux, en tete du contenu, jamais par-dessus lui. Elles
+ * ne bloquent rien (aucun voile, aucun piege du focus) et se ferment une a une ou d'un coup. Chaque etiquette
+ * est montree avec son encodage (DESIGN.md 5) : pastille pleine et encre pleine pour une mesure, pastille
+ * creuse et encre pale pour une estimation, ni pastille ni encre affaiblie pour une prevision.
+ */
+.welcome {
+  display: grid;
+  gap: var(--esp-3);
+  margin: 0 0 var(--esp-6);
+  padding: var(--esp-4);
+  border: var(--filet);
+  background: var(--papier-haut);
+  box-shadow: var(--ombre-feuillet);
+}
+
+@media print {
+  .welcome {
+    display: none;
+  }
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2) var(--esp-4);
+}
+
+.heading {
+  display: grid;
+  gap: var(--esp-1);
+  min-width: 0;
+}
+
+.title {
+  font-size: 1.25rem;
+}
+
+.cards {
+  display: grid;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 640px) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--esp-3);
+  }
+}
+
+/* Les trois cartes d'une rangee ont la meme hauteur ; leur contenu reste en haut (pas d'etirement des lignes). */
+.card {
+  display: grid;
+  align-content: start;
+  gap: var(--esp-1);
+  min-width: 0;
+  padding: var(--esp-1) var(--esp-3) var(--esp-3);
+  border: var(--filet);
+  background: var(--papier);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--esp-2);
+}
+
+/* L'etiquette, telle qu'elle s'ecrit dans le releve : sa pastille et son encre disent sa provenance. */
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  font-size: 1.2rem;
+}
+
+.card[data-mark='observed'] .label {
+  color: var(--observe);
+}
+
+.card[data-mark='estimated'] .label {
+  color: var(--estime);
+}
+
+.card[data-mark='forecast'] .label {
+  color: var(--encre);
+}
+
+/* La place de la pastille est gardee meme sans pastille : les trois etiquettes s'alignent. */
+.mark {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+}
+
+.card[data-mark='observed'] .mark {
+  border-color: var(--observe);
+  background: var(--observe);
+}
+
+.card[data-mark='estimated'] .mark {
+  border-color: var(--estime);
+  background: transparent;
+}
+
+.sentence,
+.calculated {
+  font-size: var(--pas-s);
+  line-height: 1.5;
+}
+
+.calculated {
+  color: var(--encre-faible);
+}
+
+.read {
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.close,
+.closeAll {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: var(--filet);
+  border-radius: var(--rayon);
+  background: var(--papier);
+  color: var(--encre);
+  cursor: pointer;
+}
+
+.close {
+  flex: none;
+  border-color: transparent;
+  background: transparent;
+}
+
+.closeAll {
+  padding: 0 var(--esp-4);
+  font-family: var(--font-display);
+  font-size: var(--pas-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.close:hover,
+.closeAll:hover {
+  background: var(--grille-faible);
+}

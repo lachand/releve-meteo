@@ -50,7 +50,35 @@ function isAllowedRequestUrl(rawUrl: string): boolean {
   return ALLOWED_LOCAL_HOSTNAMES.has(url.hostname) || ALLOWED_EXTERNAL_HOSTNAMES.has(url.hostname);
 }
 
-export const test = base.extend<{ forbidUnexpectedNetworkRequests: void }>({
+/** La cle du stockage local ou l'application retient les cartes du premier lancement fermees. */
+const WELCOME_KEY = 'meteo-fr:welcome-closed';
+
+export const test = base.extend<{
+  forbidUnexpectedNetworkRequests: void;
+  firstLaunch: boolean;
+  welcomeClosed: void;
+}>({
+  // Option : `test.use({ firstLaunch: true })` joue l'essai sur un appareil neuf, avec les cartes du
+  // premier lancement. Par defaut elles sont deja fermees : chaque essai porte sur son sujet, et les
+  // captures de reference (qui ne montrent qu'une fenetre) montrent le releve, pas des cartes.
+  firstLaunch: [false, { option: true }],
+  // Auto : ferme les cartes avant la premiere navigation, dans tout le contexte (une page ouverte plus
+  // tard y est aussi).
+  welcomeClosed: [
+    async ({ context, firstLaunch }, use) => {
+      if (!firstLaunch) {
+        await context.addInitScript((key) => {
+          try {
+            window.localStorage.setItem(key, JSON.stringify(['observe', 'estime', 'prevu']));
+          } catch {
+            // Stockage ferme (document sans origine) : rien a retenir.
+          }
+        }, WELCOME_KEY);
+      }
+      await use();
+    },
+    { auto: true },
+  ],
   // Fixture automatique : aucune spec n'a besoin de l'invoquer explicitement,
   // elle s'attache avant meme la premiere navigation du test.
   forbidUnexpectedNetworkRequests: [

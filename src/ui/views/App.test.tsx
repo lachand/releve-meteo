@@ -49,9 +49,11 @@ import { rhoneBulletin } from '../../../tests/fixtures/vigilance';
 import { vigilanceHandlers } from '../../../tests/vigilanceMsw';
 import { stationPointPayload } from '../../../tests/fixtures/stationPoint';
 import { readPostponedApk } from '../../data/cache/apkUpdatePostponed';
+import { readWelcomeClosed, writeWelcomeClosed } from '../../data/cache/welcomeClosed';
 import { APK_DOWNLOAD_URL, APK_RELEASE_URL } from '../../data/clients/apkRelease';
 import { AVALANCHE_API_URL } from '../../data/clients/avalanche';
 import { OBSERVATIONS_URL } from '../../data/clients/observations';
+import { WELCOME_CALCULATED, WELCOME_CARDS, WELCOME_TITLE } from '../welcomePresentation';
 import { App } from './App';
 
 /*
@@ -167,6 +169,9 @@ beforeEach(async () => {
   localStorage.clear();
   resetMemoryPreferencesForTests();
   resetMemoryLastPlaceForTests();
+  // Les cartes du premier lancement sont deja fermees : chaque essai porte sur son sujet. Le bloc « premier
+  // lancement » les rouvre.
+  writeWelcomeClosed(WELCOME_CARDS.map((card) => card.id));
   window.history.replaceState(null, '', '/');
 });
 
@@ -1761,4 +1766,116 @@ describe('App : bulletin d’avalanche', { timeout: 30000 }, () => {
     expect(served.outlines()).toBe(0);
     expect(served.asked).toEqual([]);
   }, 20000);
+});
+
+describe('App : premier lancement', { timeout: 30000 }, () => {
+  const REGION = { name: WELCOME_TITLE } as const;
+
+  beforeEach(() => {
+    // Un appareil neuf : aucune carte n'a ete fermee.
+    localStorage.removeItem('meteo-fr:welcome-closed');
+  });
+
+  it('montre les trois cartes avant tout lieu, sans rien bloquer', async () => {
+    server.use(...liveHandlers({ failVerification: true }));
+    const user = userEvent.setup();
+    render(<App />);
+    const region = screen.getByRole('region', REGION);
+    expect(
+      within(region)
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(['Observé', 'Estimé', 'Prévu']);
+    // La recherche, le lieu d'exemple et les reglages restent a portee : les cartes sont dans le flux.
+    expect(screen.getByRole('button', { name: /^Paris, / })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Réglages' })).toBeEnabled();
+    await user.type(screen.getByLabelText('Chercher une commune'), 'Lyon');
+    await user.click(await screen.findByRole('button', { name: 'Lyon, Rhône' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Lyon' })).toBeInTheDocument();
+  });
+
+  it('les montre aussi sur l’onglet Aujourd’hui d’un lieu, au-dessus du relevé, pas sur les autres', async () => {
+    server.use(...liveHandlers({ failVerification: true }));
+    window.history.replaceState(null, '', '/?lat=45.7578&lon=4.832&nom=Lyon&alt=170');
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: 'Lyon' });
+    expect(screen.getByRole('region', REGION)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: /Heure par heure/ }));
+    expect(screen.queryByRole('region', REGION)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: /Aujourd’hui/ }));
+    expect(screen.getByRole('region', REGION)).toBeInTheDocument();
+  });
+
+  it('retient une carte fermee : au lancement suivant, elle ne revient pas, les autres oui', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Fermer l’explication « Estimé »' }));
+    expect(readWelcomeClosed()).toEqual(['estime']);
+
+    cleanup();
+    render(<App />);
+    const region = screen.getByRole('region', REGION);
+    expect(
+      within(region)
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(['Observé', 'Prévu']);
+  });
+
+  it('ne montre plus rien une fois les trois fermees, et le focus passe au contenu', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole('button', { name: 'Tout fermer' }));
+    expect(screen.queryByRole('region', REGION)).not.toBeInTheDocument();
+    expect(document.getElementById('contenu')).toHaveFocus();
+    expect(readWelcomeClosed()).toEqual(['observe', 'estime', 'prevu']);
+
+    cleanup();
+    render(<App />);
+    expect(screen.queryByRole('region', REGION)).not.toBeInTheDocument();
+  });
+
+  it('redonne le focus au titre du lieu quand la derniere carte se ferme', async () => {
+    server.use(...liveHandlers({ failVerification: true }));
+    writeWelcomeClosed(['observe', 'estime']);
+    window.history.replaceState(null, '', '/?lat=45.7578&lon=4.832&nom=Lyon&alt=170');
+    const user = userEvent.setup();
+    render(<App />);
+    const title = await screen.findByRole('heading', { level: 1, name: 'Lyon' });
+    await user.click(screen.getByRole('button', { name: 'Fermer l’explication « Prévu »' }));
+    expect(title).toHaveFocus();
+  });
+
+  it('garde le lien « Lire » de chaque etiquette et celui de « calculé »', () => {
+    render(<App />);
+    for (const card of WELCOME_CARDS) {
+      expect(screen.getByRole('link', { name: card.readName })).toHaveAttribute(
+        'href',
+        card.readHref,
+      );
+    }
+    expect(screen.getByRole('link', { name: WELCOME_CALCULATED.readName })).toHaveAttribute(
+      'href',
+      '/lire.html#calcule',
+    );
+  });
+
+  it('cache les cartes pendant les reglages, et les remet, comme au premier lancement, apres une purge', async () => {
+    const user = userEvent.setup();
+    writeWelcomeClosed(['observe', 'estime', 'prevu']);
+    render(<App />);
+    expect(screen.queryByRole('region', REGION)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Réglages' }));
+    await user.click(screen.getByRole('button', { name: 'Purger les données locales' }));
+    await user.click(screen.getByRole('button', { name: 'Confirmer la purge' }));
+    expect(await screen.findByText('Données locales effacées.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', REGION)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Fermer' }));
+
+    expect(screen.getByRole('region', REGION)).toBeInTheDocument();
+    expect(readWelcomeClosed()).toEqual([]);
+  });
 });

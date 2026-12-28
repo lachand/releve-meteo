@@ -1097,6 +1097,49 @@ Feuillet « Climat » de l'onglet Aujourd'hui, **replié d'office**, après « R
 - **Impression** : tout le feuillet s'imprime tel quel (aucune commande à cacher), les tableaux sans défilement.
 - **Si son code n'arrive pas** : la phrase du paragraphe « États non nominaux » (6.5) remplace le contenu du feuillet, et le titre du feuillet reste.
 
+### 6.24 Accueil : les trois cartes du premier lancement (K10)
+
+Trois cartes disent ce que garantit chaque étiquette de provenance (observé, estimé, prévu). Elles sont posées **dans le flux**, en tête du contenu, sur l'accueil de recherche (aucun lieu) et sur l'onglet Aujourd'hui d'un lieu ; jamais sur les autres onglets, jamais par-dessus le relevé, jamais en fenêtre.
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ PREMIER LANCEMENT                          [ TOUT FERMER ]│  petites capitales ; commande de 44 px
+│ Ce que garantit chaque étiquette                          │  h2, serif
+│ ┌──────────────────────────────────────────────────────┐ │
+│ │ ● Observé                                         ✕  │ │  pastille pleine, encre pleine
+│ │ Une mesure réelle : station, aérodrome, radar ou     │ │
+│ │ satellite. Pastille pleine. La source est nommée à   │ │
+│ │ côté de la valeur. Lire                              │ │  lien dans la phrase
+│ └──────────────────────────────────────────────────────┘ │
+│ ┌──────────────────────────────────────────────────────┐ │
+│ │ ○ Estimé                                          ✕  │ │  pastille creuse, encre pâle
+│ │ Un calcul sur le passé, comme une réanalyse : jamais │ │
+│ │ une mesure faite ici. Pastille creuse, encre pâle.   │ │
+│ │ Lire                                                 │ │
+│ └──────────────────────────────────────────────────────┘ │
+│ ┌──────────────────────────────────────────────────────┐ │
+│ │   Prévu                                           ✕  │ │  ni pastille ni encre affaiblie
+│ │ Ce qu'un modèle nommé calcule pour plus tard, sans   │ │
+│ │ pastille. Jamais présenté comme une mesure ; l'écart │ │
+│ │ entre modèles est montré. Lire                       │ │
+│ └──────────────────────────────────────────────────────┘ │
+│ Un quatrième mot, « calculé », ne sert que pour la lune  │  note, ton faible
+│ et les crépuscules : une formule publiée, sans mesure ni │
+│ modèle météo. Lire                                       │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **Chaque carte montre l'étiquette telle que le relevé l'écrit** (table du 5) : pastille pleine et encre pleine pour une mesure (`--observe`), pastille creuse et encre affaiblie pour une estimation (`--estime`), ni pastille ni encre affaiblie pour une prévision (`--encre`). La place de la pastille est gardée même quand il n'y en a pas : les trois mots s'alignent. Aucune valeur météo n'est montrée en exemple : un exemple inventé serait une donnée sans provenance.
+- **Le quatrième mot a sa note, pas sa carte.** « Calculé » (K8) ne sert qu'à l'astronomie ; la tâche demande trois cartes, et une carte de plus ferait croire qu'une valeur météo peut être « calculée ». La note disparaît avec la dernière carte.
+- **Rien ne bloque.** Aucun voile, aucune fenêtre, aucun piège du focus : la recherche, les réglages et les onglets restent à portée, et Tab les parcourt dans l'ordre de la page. Les cartes se ferment une à une (✕), ou d'un coup (« Tout fermer », tant qu'il en reste plusieurs).
+- **Mémorisé sur l'appareil**, carte par carte : fermer « Estimé » ne ferme pas les autres. La clé est `meteo-fr:welcome-closed` (la liste des cartes fermées) ; elle n'entre pas dans la sauvegarde, et « Purger les données locales » remet les cartes, tout de suite, comme sur un appareil neuf. Quand le stockage local est fermé (mode privé strict), la fermeture ne vaut que pour la visite.
+- **Les utilisateurs d'avant ce lot voient les cartes une fois** : rien ne distingue un appareil neuf d'un appareil sans la clé, et deviner « déjà utilisé » d'après d'autres clés serait fragile. Elles se ferment en un geste.
+- **Clavier et lecteur d'écran.** Un ensemble nommé par son titre (`h2`), un `h3` par carte, la pastille cachée aux lecteurs d'écran (le mot de l'étiquette suffit). Le lien dit « Lire » et son nom accessible commence par ce mot : « Lire ce que garantit « Observé » » (WCAG 2.5.3, et trois « Lire » identiques ne se lisent pas hors contexte). Le bouton de fermeture dit « Fermer l'explication « Observé » » : **pas le mot « carte »**, qui désigne ici les cartes du temps. Après une fermeture, **le focus passe à la carte qui prend la place** (la nouvelle dernière quand c'était la dernière) ; après la dernière, il passe au titre du lieu, ou, sur l'accueil de recherche, au contenu (`#contenu`, `tabindex="-1"`, sans cadre : ce n'est pas une commande). Le lien d'évitement « Aller au relevé » mène à cet élément, qui prend donc le focus au lieu de seulement faire défiler la page.
+- **Cibles et couleurs** : 44 px pour chaque ✕ et pour « Tout fermer » ; les liens « Lire » sont dans la phrase (la cible est la ligne, comme les autres liens de texte). Une colonne sous 640 px, trois colonnes au-delà ; aucun défilement horizontal à 380 px. Contrôlé par axe en thème clair et sombre, sur l'accueil et sur un lieu (`tests/e2e/welcome.spec.ts`).
+- **Visuel.** Les captures de l'accueil partent d'un appareil qui a **déjà fermé les cartes** (`tests/e2e/fixtures.ts`, option `firstLaunch`) : ces captures ne montrent que la fenêtre, et trois cartes y remplaceraient le relevé. **Aucune de leurs références ne change.** Les cartes ont leur propre capture (« premier-lancement », clair et sombre, `visual.spec.ts`), produite par la procédure de J9.
+- **Impression** : les cartes ne s'impriment pas.
+- **Si le code d'un feuillet n'arrive pas** : sans objet, les cartes sont dans le paquet initial.
+
 ## 7. Rédaction de l'interface
 
 - Nommer les choses par ce que l'utilisateur reconnaît. « Relevé du 17/08 à 14h », pas « cache hit, TTL expired ».

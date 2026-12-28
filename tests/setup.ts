@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto';
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
 import { resetMemoryLastPlaceForTests } from '../src/data/cache/lastPlace';
+import { resetMemoryWelcomeForTests } from '../src/data/cache/welcomeClosed';
 import { resetMassifsForTests } from '../src/data/clients/massifs';
 import { resetStationDownloadsForTests } from '../src/data/clients/meteostat';
 import { resetVigilanceDocumentForTests } from '../src/data/clients/vigilance';
@@ -24,4 +25,6 @@ afterEach(() => {
     localStorage.clear();
   }
   resetMemoryLastPlaceForTests();
+  // Ni les cartes du premier lancement fermees, gardees en memoire quand le stockage est ferme.
+  resetMemoryWelcomeForTests();
 });
