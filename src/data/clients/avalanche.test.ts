@@ -1,5 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bulletinStatus } from '../../domain/avalanche';
+import apiMontBlancRaw from '../../../tests/fixtures/live/avalanche-bra-api-mont-blanc.xml?raw';
 import belledonneRaw from '../../../tests/fixtures/live/avalanche-bra-belledonne.xml?raw';
 import chartreuseRaw from '../../../tests/fixtures/live/avalanche-bra-chartreuse.xml?raw';
 import hauteBigorreRaw from '../../../tests/fixtures/live/avalanche-bra-haute-bigorre.xml?raw';
@@ -11,7 +13,8 @@ import { AVALANCHE_API_URL, buildAvalancheUrl, fetchAvalanche, mapAvalanche } fr
  * Les quatre bulletins sont des captures reelles du 26 decembre 2026 (archive ouverte de Meteo-France,
  * tests/fixtures/live/README.md) : Haute-Bigorre (deux tranches, avec evolution), Chartreuse (un seul indice),
  * Mont-Blanc (toutes les expositions), Belledonne (un commentaire sur la rose des pentes). Les cas
- * degrades sont ces memes textes dont on modifie une valeur, pas du XML ecrit a la main.
+ * degrades sont ces memes textes dont on modifie une valeur, pas du XML ecrit a la main. Une cinquieme capture est
+ * la reponse de l'API a cle elle-meme (28 decembre 2026), qui prouve que le service rend le meme document.
  */
 
 const HAUTE_BIGORRE = 66;
@@ -118,6 +121,55 @@ describe('mapAvalanche : les autres captures reelles', () => {
       orientations: ['N', 'NE', 'E', 'W', 'NW'],
       comment: 'accumulations / vent',
     });
+  });
+});
+
+/** Chemins d'elements et noms d'attributs d'un document : sa forme, sans ses valeurs. */
+function shapeOf(xml: string): string[] {
+  const root = new DOMParser().parseFromString(xml, 'application/xml').documentElement;
+  const shape = new Set<string>();
+  const walk = (element: Element, path: string) => {
+    const here = `${path}/${element.tagName}`;
+    shape.add(here);
+    for (const attribute of Array.from(element.attributes)) {
+      shape.add(`${here}@${attribute.name}`);
+    }
+    for (const child of Array.from(element.children)) {
+      walk(child, here);
+    }
+  };
+  walk(root, '');
+  return [...shape].sort();
+}
+
+describe('mapAvalanche : la reponse reelle de l’API a cle (Mont-Blanc, lue le 28 decembre 2026 a 14 h 40 UTC)', () => {
+  const bulletin = mapped(apiMontBlancRaw, MONT_BLANC);
+
+  it('lit le bulletin en vigueur ce jour-la : emis le 27 a 16 h, valable jusqu’au 28 a 18 h, heure de Paris', () => {
+    expect(bulletin.massifId).toBe(3);
+    expect(bulletin.issuedWall).toBe('2026-12-27T16:00:00');
+    expect(bulletin.issuedUtcMs).toBe(Date.parse('2026-12-27T15:00:00Z'));
+    expect(bulletin.validUntilWall).toBe('2026-12-28T18:00:00');
+    expect(bulletin.validUntilUtcMs).toBe(Date.parse('2026-12-28T17:00:00Z'));
+    expect(bulletin.amended).toBe(false);
+    expect(bulletin.bands).toEqual([
+      { scope: { kind: 'below', altitudeM: 2000 }, index: 1, evolution: null },
+      { scope: { kind: 'above', altitudeM: 2000 }, index: 2, evolution: null },
+    ]);
+    expect(bulletin.nextDay.maxIndex).toBe(2);
+  });
+
+  it('est en vigueur au moment de la lecture, et ne l’est plus a l’echeance', () => {
+    expect(bulletinStatus(bulletin.validUntilUtcMs, Date.parse('2026-12-28T14:40:58Z'))).toBe(
+      'valid',
+    );
+    expect(bulletinStatus(bulletin.validUntilUtcMs, Date.parse('2026-12-28T17:00:00Z'))).toBe(
+      'expired',
+    );
+  });
+
+  it('a exactement la forme de l’archive ouverte pour le meme massif : le service rend le meme document', () => {
+    expect(shapeOf(apiMontBlancRaw)).toEqual(shapeOf(montBlancRaw));
   });
 });
 
