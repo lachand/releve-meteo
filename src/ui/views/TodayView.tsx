@@ -46,6 +46,11 @@ const SoilPanel = lazy(() =>
   import('../components/SoilPanel').then((m) => ({ default: m.SoilPanel })),
 );
 
+// Les creneaux selon les seuils de l'utilisateur : un feuillet replie par defaut, charge a part.
+const SlotsPanel = lazy(() =>
+  import('../components/SlotsPanel').then((m) => ({ default: m.SlotsPanel })),
+);
+
 export const PHENOMENA_HORIZON_HOURS = 72;
 
 export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
@@ -55,6 +60,8 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
   const nowPoint = cascade.nowIndex === -1 ? null : (cascade.points[cascade.nowIndex] ?? null);
   const confidenceNow =
     cascade.nowIndex === -1 ? null : (vm.confidence?.[cascade.nowIndex] ?? null);
+  // L'etiquette locale de l'heure courante : les creneaux disent leur jour par rapport a elle.
+  const nowTime = cascade.nowIndex === -1 ? null : (vm.bundle.timeline[cascade.nowIndex] ?? null);
 
   const briefing =
     nowPoint === null
@@ -301,6 +308,25 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
 
           <Collapsible id="air" eyebrow="Air" title="Qualité de l’air et pollens">
             <AirQualityPanel state={vm.airQuality} hour={vm.currentHour} />
+          </Collapsible>
+
+          <Collapsible
+            id="slots"
+            eyebrow="Mes seuils"
+            title="Les créneaux qui respectent mes seuils"
+          >
+            <Suspense fallback={<p className="note">Chargement des créneaux…</p>}>
+              <SlotsPanel
+                thresholds={vm.slots}
+                onChange={vm.setSlots}
+                points={cascade.points}
+                nowIndex={cascade.nowIndex}
+                nowTime={nowTime}
+                ensemble={vm.ensemble}
+                ensembleState={vm.ensembleState}
+                windUnit={vm.windUnit}
+              />
+            </Suspense>
           </Collapsible>
 
           <Collapsible id="alerts" eyebrow="Alertes personnelles" title="Me signaler, pour ce lieu">

@@ -3,6 +3,7 @@ import type { CalibrationRecord } from '../../domain/calibration';
 import type { JournalEntry } from '../../domain/journal';
 import type { RainRecord } from '../../domain/rainCalibration';
 import type { AlertRule, Place } from '../../domain/types';
+import { NO_SLOT_THRESHOLDS } from '../../domain/slots';
 import { DEFAULT_NOTIFY } from '../../domain/weatherNotices';
 import {
   BACKUP_APP,
@@ -60,6 +61,14 @@ beforeEach(async () => {
   resetMemoryDatasetStore();
 });
 
+const SLOTS_WRITTEN = {
+  rainMaxMm: 0.2,
+  gustMaxKmh: 40,
+  tempMinC: 8,
+  tempMaxC: 22,
+  hours: { fromHour: 9, toHour: 18 },
+} as const;
+
 function fullBackupText(): string {
   const preferences = addAlert(addFavourite(defaultPreferences(), LYON).preferences, FROST);
   return JSON.stringify(
@@ -69,6 +78,7 @@ function fullBackupText(): string {
         theme: 'dark',
         display: { quick: true },
         refresh: { hours: 2 },
+        slots: SLOTS_WRITTEN,
       },
       modelChoices: { [LYON.id]: 'arpege' },
       watch: { digest: true, notify: { ...DEFAULT_NOTIFY, risks: true, mode: 'instant', hour: 6 } },
@@ -108,6 +118,8 @@ describe('parseBackup', () => {
     expect(backup.preferences.theme).toBe('dark');
     expect(backup.preferences.display.quick).toBe(true);
     expect(backup.preferences.refresh.hours).toBe(2);
+    // Les seuils de « Quand ? » voyagent avec la sauvegarde.
+    expect(backup.preferences.slots).toEqual(SLOTS_WRITTEN);
     expect(backup.modelChoices).toEqual({ [LYON.id]: 'arpege' });
     expect(backup.watch).toEqual({
       digest: true,
@@ -159,6 +171,7 @@ describe('parseBackup', () => {
         theme: 'inconnu',
         display: { quick: 'oui' },
         refresh: { hours: 'souvent' },
+        slots: { rainMaxMm: 'trop', tempMinC: 30, tempMaxC: 10, hours: { fromHour: 8, toHour: 9 } },
         solar: { peakKwp: 500 },
       },
       modelChoices: { lyon: 'arome', brest: 'meteo-fantaisie' },
@@ -177,6 +190,8 @@ describe('parseBackup', () => {
     // Un rythme illisible vaut toutes les heures : jamais « jamais » par erreur.
     expect(preferences.refresh.hours).toBe(1);
     expect(preferences.solar.peakKwp).toBeNull();
+    // Des seuils illisibles ne deviennent jamais des limites : aucun seuil.
+    expect(preferences.slots).toEqual(NO_SLOT_THRESHOLDS);
     expect(modelChoices).toEqual({ lyon: 'arome' });
     // 6 lieux ecartes, 1 alerte, 1 choix.
     expect(dropped).toBe(8);

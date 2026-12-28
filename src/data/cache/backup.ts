@@ -6,6 +6,7 @@ import { isQuickObservation, mergeObservations } from '../../domain/quickObserva
 import type { QuickObservation } from '../../domain/quickObservation';
 import { mergeRainRecords } from '../../domain/rainCalibration';
 import { normalizeRefreshHours } from '../../domain/refresh';
+import { readSlotThresholds } from '../../domain/slots';
 import { isWithinMetropolitanFrance } from '../../domain/terrain';
 import type { AlertRule, ModelId, Place, Preferences } from '../../domain/types';
 import { normalizeNotify } from '../../domain/weatherNotices';
@@ -219,6 +220,7 @@ export function parseBackup(
     display: { quick: display?.quick === true },
     refresh: { hours: normalizeRefreshHours(refresh?.hours) },
     solar: { peakKwp: validPeakKwp(solar?.peakKwp) },
+    slots: readSlotThresholds(prefs.slots),
     alerts,
   };
 

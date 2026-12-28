@@ -408,6 +408,7 @@ export function App() {
       days: blendDaily({ bundle, context: cascade.context, now, preferred }),
       ensembleDays: ensembleDays?.filter((day) => day.date >= today) ?? null,
       rainOutlook: ensembleValue === null ? null : rainOutlook({ ensemble: ensembleValue, now }),
+      ensemble: ensembleValue,
       temperatureSpaghetti:
         ensembleValue === null ? null : temperatureSpaghetti({ ensemble: ensembleValue, now }),
       marine: coastal
@@ -473,6 +474,8 @@ export function App() {
       explanation: explainSelection(cascade.rankingNow, cascade.activeModel, preferred),
       windUnit: preferences.preferences.units.wind,
       peakKwp: preferences.preferences.solar.peakKwp,
+      slots: preferences.preferences.slots,
+      setSlots: preferences.setSlotThresholds,
       now,
       today,
       currentHour: `${nowIso.slice(0, 13)}:00`,
@@ -546,6 +549,8 @@ export function App() {
     openSettings,
     preferences.preferences.units.wind,
     preferences.preferences.solar.peakKwp,
+    preferences.preferences.slots,
+    preferences.setSlotThresholds,
     preferred,
     setPreferred,
     navigate,

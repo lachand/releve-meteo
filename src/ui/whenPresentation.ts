@@ -17,19 +17,23 @@ import { switchSentence } from './selectionExplanation';
 
 const NBSP = ' ';
 
-/** « demain 14h », « jeudi 20h » : le jour avec les mots de tous les jours, puis l'heure du mur. */
-export function whenPhrase(dayOffset: number, time: LocalIsoHour): string {
-  const hour = formatHour(time);
+/** « demain », « jeudi » : le jour avec les mots de tous les jours. */
+export function whenDay(dayOffset: number, time: LocalIsoHour): string {
   if (dayOffset === 0) {
-    return `aujourd’hui ${hour}`;
+    return 'aujourd’hui';
   }
   if (dayOffset === 1) {
-    return `demain ${hour}`;
+    return 'demain';
   }
   if (dayOffset === 2) {
-    return `après-demain ${hour}`;
+    return 'après-demain';
   }
-  return `${formatWeekday(time.slice(0, 10))} ${hour}`;
+  return formatWeekday(time.slice(0, 10));
+}
+
+/** « demain 14h », « jeudi 20h » : le jour avec les mots de tous les jours, puis l'heure du mur. */
+export function whenPhrase(dayOffset: number, time: LocalIsoHour): string {
+  return `${whenDay(dayOffset, time)} ${formatHour(time)}`;
 }
 
 function capitalised(text: string): string {

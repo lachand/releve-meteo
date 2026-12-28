@@ -9,7 +9,12 @@ import type { ProbabilityHit } from '../../domain/probabilityAlerts';
 import type { SpreadHit } from '../../domain/spreadAlerts';
 import type { ConfidenceVerdict } from '../../domain/confidence';
 import type { BlendedDay } from '../../domain/dailyBlend';
-import type { EnsembleDay, RainOutlookHour, TemperatureSpaghetti } from '../../domain/ensemble';
+import type {
+  EnsembleDay,
+  EnsembleHourly,
+  RainOutlookHour,
+  TemperatureSpaghetti,
+} from '../../domain/ensemble';
 import type { PhenomenonEpisode } from '../../domain/phenomena';
 import type { MarineHourly, SeaLevelOutlook, WaveOutlook } from '../../domain/marine';
 import type { SoilHourly } from '../../domain/soil';
@@ -28,6 +33,7 @@ import type {
   ModelId,
   Place,
   Preferences,
+  SlotThresholds,
   TerrainProfile,
 } from '../../domain/types';
 import type { CascadeView } from '../hooks/useCascadeView';
@@ -56,6 +62,8 @@ export interface ForecastViewModel {
   readonly ensembleDays: readonly EnsembleDay[] | null;
   /** Pluie probable heure par heure sur 72 h, d'après l'ensemble ; null sans ensemble. */
   readonly rainOutlook: readonly RainOutlookHour[] | null;
+  /** Membres horaires de l'ensemble ECMWF (temperature, pluie, rafales) ; null tant qu'il n'est pas lu. */
+  readonly ensemble: EnsembleHourly | null;
   /** Trajectoires de temperature de l'ensemble sur 72 h ; null sans ensemble. */
   readonly temperatureSpaghetti: TemperatureSpaghetti | null;
   /** Normale 1991-2020 du jour (estimation ERA5) ; null tant qu'elle n'est pas lue. */
@@ -111,6 +119,9 @@ export interface ForecastViewModel {
   readonly windUnit: Preferences['units']['wind'];
   /** Puissance crete solaire saisie, kWc ; null : pas d'estimation solaire. */
   readonly peakKwp: number | null;
+  /** Seuils de « Quand ? » (les memes pour tous les lieux), et leur reglage. */
+  readonly slots: SlotThresholds;
+  readonly setSlots: (slots: SlotThresholds) => void;
   readonly now: Date;
   /** Date locale 'YYYY-MM-DD'. */
   readonly today: string;

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { AlertRule, Place } from '../../domain/types';
+import { NO_SLOT_THRESHOLDS } from '../../domain/slots';
+import type { AlertRule, Place, SlotThresholds } from '../../domain/types';
 import {
   addAlert,
   addFavourite,
@@ -16,6 +17,7 @@ import {
   setPeakKwp,
   setQuickReading,
   setRefreshHours,
+  setSlotThresholds,
   setTheme,
   setWindUnit,
   toggleAlert,
@@ -554,5 +556,53 @@ describe('actualisation automatique', () => {
 
   it('refuse un rythme hors des trois permis', () => {
     expect(setRefreshHours(defaultPreferences(), 5 as unknown as 1).refresh.hours).toBe(1);
+  });
+});
+
+describe('seuils de « Quand ? »', () => {
+  const WRITTEN: SlotThresholds = {
+    rainMaxMm: 0.2,
+    gustMaxKmh: 40,
+    tempMinC: 8,
+    tempMaxC: 22,
+    hours: { fromHour: 9, toHour: 18 },
+  };
+
+  it('sont vides par defaut, se reglent sans toucher au reste et se relisent', () => {
+    expect(defaultPreferences().slots).toEqual(NO_SLOT_THRESHOLDS);
+    const written = setSlotThresholds(setTheme(defaultPreferences(), 'dark'), WRITTEN);
+    expect(written.slots).toEqual(WRITTEN);
+    expect(written.theme).toBe('dark');
+    writePreferences(written);
+    expect(readPreferences().slots).toEqual(WRITTEN);
+    expect(setSlotThresholds(written, NO_SLOT_THRESHOLDS).slots).toEqual(NO_SLOT_THRESHOLDS);
+  });
+
+  it('ecartent ce qui est illisible : un enregistrement ancien ou abime vaut aucun seuil', () => {
+    const { slots: _omitted, ...old } = defaultPreferences();
+    localStorage.setItem('meteo-fr:prefs', JSON.stringify(old));
+    expect(readPreferences().slots).toEqual(NO_SLOT_THRESHOLDS);
+    for (const bad of [
+      'texte',
+      null,
+      7,
+      { rainMaxMm: 'beaucoup' },
+      { tempMinC: 30, tempMaxC: 10 },
+    ]) {
+      localStorage.setItem('meteo-fr:prefs', JSON.stringify({ ...old, slots: bad }));
+      expect(readPreferences().slots).toEqual(NO_SLOT_THRESHOLDS);
+    }
+    // Un seuil lisible reste quand un autre est abime.
+    localStorage.setItem(
+      'meteo-fr:prefs',
+      JSON.stringify({ ...old, slots: { rainMaxMm: 0.5, gustMaxKmh: -3 } }),
+    );
+    expect(readPreferences().slots).toEqual({ ...NO_SLOT_THRESHOLDS, rainMaxMm: 0.5 });
+  });
+
+  it('refusent un seuil hors bornes au moment de l ecrire', () => {
+    const written = setSlotThresholds(defaultPreferences(), { ...WRITTEN, rainMaxMm: 900 });
+    expect(written.slots.rainMaxMm).toBeNull();
+    expect(written.slots.gustMaxKmh).toBe(40);
   });
 });

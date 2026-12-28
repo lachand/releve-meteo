@@ -116,6 +116,8 @@ export interface Preferences {
    */
   readonly refresh: { readonly hours: 0 | 1 | 2 };
   readonly solar: { readonly peakKwp: number | null };
+  /** Seuils de « Quand ? », les memes pour tous les lieux : ils restent sur l'appareil et dans la sauvegarde. */
+  readonly slots: SlotThresholds;
   /**
    * Cles d'API saisies par l'utilisateur : elles restent sur l'appareil (jamais dans le depot, une
    * sauvegarde, un bilan ou le journal de diagnostic) et ne partent que vers le service qui les delivre.
@@ -134,6 +136,19 @@ export interface Preferences {
 export interface AlertHours {
   readonly fromHour: number;
   readonly toHour: number;
+}
+
+/**
+ * Les seuils que l'utilisateur ecrit pour « Quand ? » : une grandeur sans seuil vaut `null` (pas de
+ * limite), jamais 0. La pluie est celle de l'heure (mm), le vent est lu en rafales (km/h : c'est la
+ * seule grandeur de vent que l'ensemble donne), `hours` est la plage d'heures murales du lieu.
+ */
+export interface SlotThresholds {
+  readonly rainMaxMm: number | null;
+  readonly gustMaxKmh: number | null;
+  readonly tempMinC: number | null;
+  readonly tempMaxC: number | null;
+  readonly hours: AlertHours | null;
 }
 
 interface AlertRuleBase {

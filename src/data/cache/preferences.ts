@@ -1,7 +1,8 @@
 import { isValidHours } from '../../domain/alertSchedule';
 import { DEFAULT_REFRESH_HOURS, normalizeRefreshHours } from '../../domain/refresh';
 import type { RefreshHours } from '../../domain/refresh';
-import type { AlertRule, Place, Preferences } from '../../domain/types';
+import { NO_SLOT_THRESHOLDS, readSlotThresholds } from '../../domain/slots';
+import type { AlertRule, Place, Preferences, SlotThresholds } from '../../domain/types';
 
 const STORAGE_KEY = 'meteo-fr:prefs';
 
@@ -14,6 +15,7 @@ export function defaultPreferences(): Preferences {
     display: { quick: false },
     refresh: { hours: DEFAULT_REFRESH_HOURS },
     solar: { peakKwp: null },
+    slots: NO_SLOT_THRESHOLDS,
     apiKeys: { meteofrance: null, infoclimat: null },
     alerts: [],
   };
@@ -158,6 +160,8 @@ function normalize(preferences: Preferences): Preferences {
     refresh: { hours: normalizeRefreshHours(refresh?.hours) },
     alerts: Array.isArray(alerts) ? readAlertRules(alerts) : [],
     solar: { peakKwp: validPeakKwp(solar?.peakKwp) },
+    // Un enregistrement d'avant les seuils de « Quand ? » n'a pas de `slots` : aucun seuil.
+    slots: readSlotThresholds((preferences as { slots?: unknown }).slots),
   };
 }
 
@@ -261,6 +265,11 @@ export function setQuickReading(preferences: Preferences, quick: boolean): Prefe
 /** Le rythme d'actualisation automatique ; une valeur hors des trois choix vaut le rythme par defaut. */
 export function setRefreshHours(preferences: Preferences, hours: RefreshHours): Preferences {
   return { ...preferences, refresh: { hours: normalizeRefreshHours(hours) } };
+}
+
+/** Les seuils de « Quand ? » : un seuil illisible ou hors bornes est ecarte, jamais garde a moitie. */
+export function setSlotThresholds(preferences: Preferences, slots: SlotThresholds): Preferences {
+  return { ...preferences, slots: readSlotThresholds(slots) };
 }
 
 export function setPeakKwp(preferences: Preferences, peakKwp: number | null): Preferences {

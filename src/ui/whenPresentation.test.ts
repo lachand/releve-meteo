@@ -6,10 +6,20 @@ import type { WhenPick } from '../domain/whenPicks';
 import { briefingSentence } from './briefingPresentation';
 import { formatDayShort } from './format';
 import { switchSentence } from './selectionExplanation';
-import { whenAnswer, whenChipLabel, whenPhrase } from './whenPresentation';
+import { whenAnswer, whenChipLabel, whenDay, whenPhrase } from './whenPresentation';
 import type { WhenAnswerInput } from './whenPresentation';
 
 const plain = (text: string): string => text.replace(/[\u00a0\u202f]/g, ' ');
+
+describe('whenDay', () => {
+  it('dit le jour seul, avec les mots de tous les jours puis le jour de la semaine', () => {
+    expect(whenDay(0, '2026-09-28T17:00')).toBe('aujourd’hui');
+    expect(whenDay(1, '2026-09-29T14:00')).toBe('demain');
+    expect(whenDay(2, '2026-09-30T08:00')).toBe('après-demain');
+    // Le 1er octobre 2026 est un jeudi.
+    expect(whenDay(3, '2026-10-01T14:00')).toBe('jeudi');
+  });
+});
 
 describe('whenPhrase', () => {
   it('dit le jour avec les mots de tous les jours, puis l’heure', () => {

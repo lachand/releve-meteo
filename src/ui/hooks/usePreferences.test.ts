@@ -106,6 +106,27 @@ describe('usePreferences', () => {
     expect(result.current.preferences.theme).toBe('dark');
   });
 
+  it('regle les seuils de « Quand ? », les persiste, et la purge les efface', async () => {
+    const { result } = renderHook(() => usePreferences());
+    const slots = {
+      rainMaxMm: 0.2,
+      gustMaxKmh: 40,
+      tempMinC: 8,
+      tempMaxC: 22,
+      hours: { fromHour: 9, toHour: 18 },
+    };
+    act(() => result.current.setSlotThresholds(slots));
+    expect(result.current.preferences.slots).toEqual(slots);
+
+    const { result: reloaded } = renderHook(() => usePreferences());
+    expect(reloaded.current.preferences.slots).toEqual(slots);
+
+    await act(async () => {
+      await result.current.purgeLocalData();
+    });
+    expect(result.current.preferences.slots).toEqual(defaultPreferences().slots);
+  });
+
   it('purgeLocalData vide le cache indexedDB et reinitialise les preferences', async () => {
     const { result } = renderHook(() => usePreferences());
     act(() => result.current.addFavourite(virieu));

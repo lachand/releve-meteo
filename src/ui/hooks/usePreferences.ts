@@ -20,6 +20,7 @@ import {
   setPeakKwp as setPeakKwpInPrefs,
   setQuickReading as setQuickReadingInPrefs,
   setRefreshHours as setRefreshHoursInPrefs,
+  setSlotThresholds as setSlotThresholdsInPrefs,
   setTheme as setThemeInPrefs,
   setWindUnit as setWindUnitInPrefs,
   toggleAlert as toggleAlertInPrefs,
@@ -28,7 +29,7 @@ import {
 import { clearQuickObservations } from '../../data/cache/quickObservationsStore';
 import { clearRecentPlaces } from '../../data/cache/recentPlaces';
 import type { RefreshHours } from '../../domain/refresh';
-import type { NewAlertRule, Place, Preferences } from '../../domain/types';
+import type { NewAlertRule, Place, Preferences, SlotThresholds } from '../../domain/types';
 import { clearTileCache, requestPersistentStorageOnce } from '../../pwa/storage';
 
 export interface PreferencesApi {
@@ -43,6 +44,8 @@ export interface PreferencesApi {
   /** Rythme de l'actualisation automatique des previsions : 1, 2 heures, ou 0 (jamais). */
   readonly setRefreshHours: (hours: RefreshHours) => void;
   readonly setPeakKwp: (peakKwp: number | null) => void;
+  /** Seuils de « Quand ? » : ce qui est illisible ou hors bornes est ecarte avant d'etre garde. */
+  readonly setSlotThresholds: (slots: SlotThresholds) => void;
   /** Cle personnelle de l'API des bulletins d'avalanche de Meteo-France ; `null` ou illisible : effacee. */
   readonly setMeteoFranceKey: (key: string | null) => void;
   readonly addAlert: (rule: NewAlertRule) => void;
@@ -158,6 +161,11 @@ export function usePreferences(): PreferencesApi {
     });
   }, []);
 
+  const setSlotThresholds = useCallback(
+    (slots: SlotThresholds) => update((current) => setSlotThresholdsInPrefs(current, slots)),
+    [update],
+  );
+
   const addAlert = useCallback(
     (rule: NewAlertRule) =>
       update((current) => addAlertToPrefs(current, { ...rule, id: newAlertId() })),
@@ -208,6 +216,7 @@ export function usePreferences(): PreferencesApi {
     setQuickReading,
     setRefreshHours,
     setPeakKwp,
+    setSlotThresholds,
     setMeteoFranceKey,
     addAlert,
     toggleAlert,

@@ -951,6 +951,56 @@ Feuillet « Règles simples » de l'onglet Fiabilité, **replié d'office**, tre
 - **Aucun verdict, aucune couleur d'alerte, aucune note** : le feuillet n'est pas dans « Fiabilité en un coup d'oeil » et n'entre pas dans le bilan partageable. La page ne dit jamais « ce modèle est meilleur » : elle donne les chiffres et la ligne la plus basse.
 - **380 px** : chaque tableau défile dans sa région (nommée, focalisable au clavier, légende pour les lecteurs d'écran) ; la page ne déborde jamais. Aucune cible interactive nouvelle.
 
+### 6.21 Aujourd'hui : les créneaux qui respectent mes seuils (K7)
+
+Feuillet « Mes seuils » de l'onglet Aujourd'hui, **replié d'office**, juste avant « Alertes personnelles » (les deux sont des limites de la personne), absent en lecture rapide. Il répond à : « quand, dans les trois jours qui viennent, la prévision reste-t-elle dans ce que je supporte ? ». C'est une liste **selon les seuils écrits**, jamais un conseil.
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ MES SEUILS                                               │
+│ Les créneaux qui respectent mes seuils               ▾   │
+│ ──────────────────────────────────────────────────────── │
+│ Écrivez ce que vous supportez : la liste donne les       │  petit, ton faible
+│ créneaux ... Ce n'est pas un conseil : c'est une liste   │
+│ selon vos seuils, gardée sur cet appareil.               │
+│                                                          │
+│ Pluie, au plus     Rafales, au plus   Température,  ...  │  libellés petits
+│ (mm par heure)     (km/h)             au moins (°C)        │
+│ [ 0,2          ]   [ 40           ]   [ 8          ]     │  44 px
+│ Heures de la journée                                     │
+│ De [ 9 h      v]   À [ 18 h     v]                       │
+│ [ CHERCHER LES CRÉNEAUX ]  [ EFFACER MES SEUILS ]        │
+│                                                          │
+│ Vos seuils : pluie d'au plus 0,2 mm par heure, ...       │
+│ Selon vos seuils, 3 créneaux dans les 72 prochaines      │  role="status"
+│ heures.                                                  │
+│ ──────────────────────────────────────────────────────── │
+│ Aujourd'hui 19h jusqu'à demain 13h (18 heures)           │  gras
+│ Modèle : ICON-D2.                                        │  ton faible
+│ Rafales prévues : au plus 30 km/h                        │  provenance prévu
+│ Ensemble ECMWF : 19 membres sur 51 respectent aussi vos  │  ton faible
+│ seuils sur tout le créneau.                              │
+│ ──────────────────────────────────────────────────────── │
+│ Après-demain, de 09h à 18h (9 heures)                    │
+│ Modèles : ICON-D2 de 09h à 15h, puis ICON-EU de 15h à 18h│  bascule dite
+│ Température prévue : de 19,5 à 21 °C                     │
+│ Ensemble ECMWF : 38 membres sur 51 respectent ...        │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **Les champs** : pluie au plus (mm par heure), rafales au plus (dans l'unité choisie : km/h ou nœuds), température au moins et au plus (°C), et une plage d'heures (deux listes « De » et « À », « Toute la journée » par défaut, minuit compris, au moins deux heures). Un champ vide veut dire « pas de limite » ; **« 0 » est un seuil** (« aucune pluie »). Des champs texte à clavier décimal, qui acceptent la virgule, le point et le signe moins ; chaque commande mesure 44 px au moins. Les libellés sont de vrais `label` : **un message d'erreur n'entre jamais dans le nom accessible du champ**.
+- **Le vent se dit « rafales »** : c'est la seule grandeur de vent que l'ensemble ECMWF fournit, donc la seule dont on peut dire la part des membres d'accord. Une note le dit, comme dans les alertes.
+- **Rien n'est gardé tant que l'on tape** : seul « Chercher les créneaux » lit le formulaire, le range et lance la recherche (les champs montrent alors ce qui a été gardé : arrondi, vent dans l'unité choisie). « Effacer mes seuils » vide tout, garde un formulaire vide et rend le focus au premier champ.
+- **Les fautes de saisie** sont dites sous le champ, en mots (« Écrivez un nombre, par exemple 0,2. », « La pluie va de 0 à 50 mm par heure. », « Le minimum dépasse le maximum. », « Choisissez aussi l'heure de fin. », « La plage doit durer au moins 2 heures. »), reliées par `aria-describedby`, `aria-invalid` sur le champ, `role="alert"` ; **le focus va sur la première faute** ; **rien n'est gardé** tant qu'une faute reste. Les bornes d'une vitesse sont dites dans l'unité choisie.
+- **Les résultats** : une phrase de tête (`role="status"`, la seule zone annoncée) dit « Selon vos seuils, N créneaux dans les 72 prochaines heures » (ou « aucun créneau d'au moins 2 heures », ou « Pas de prévision exploitable ... ») ; elle est précédée de la reformulation des seuils (« Vos seuils : ... »). **Aucun mot de verdict** (idéal, parfait, conseillé, recommandé, meilleur), **aucune suggestion d'élargir un seuil**. Sans seuil de pluie, de rafales ou de température, la phrase invite à en écrire un.
+- **Chaque créneau** (`li`, `data-provenance="forecast"`) dit : son jour et ses heures (« Aujourd'hui, de 11h à 18h (7 heures) », ou sur deux jours « Aujourd'hui 19h jusqu'à demain 13h (18 heures) »), son **modèle**, et quand le modèle change à l'intérieur du créneau **la bascule avec son heure** (« Modèles : ICON-D2 de 09h à 15h, puis ICON-EU de 15h à 18h »), les modèles qui ont **complété** une valeur absente, les **valeurs prévues** des grandeurs qui ont un seuil (la plus forte pour la pluie et les rafales, l'étendue pour la température ; chacune avec `data-donnee` et `data-provenance="forecast"`), et la **part des membres de l'ensemble ECMWF** d'accord.
+- **La part de l'ensemble se dit en membres** (« 38 membres sur 51 respectent aussi vos seuils sur tout le créneau ») et dit combien de membres sans toutes les valeurs ne sont pas comptés. Quand elle ne se calcule pas, la ligne dit pourquoi : lecture en cours, ensemble indisponible, ou trop peu de membres comptables (moins de 10) ; jamais un pourcentage inventé, jamais zéro à la place d'un manque.
+- **Une heure sans valeur ne compte pas comme bonne** : un créneau ne traverse jamais une heure sans donnée. Un créneau dure **deux heures au moins** (une heure seule n'en est pas un).
+- **Aucune couleur nouvelle** : le texte, des filets en pointillés entre les créneaux, `--alerte` seulement pour une faute de saisie, toujours accompagnée de son texte.
+- **380 px** : les champs passent à la ligne ; la page ne défile jamais de côté ; les deux boutons, les listes et les champs gardent 44 px.
+- **Impression** : le formulaire disparaît (les commandes ne s'impriment pas) ; la phrase « Vos seuils : ... » et la liste des créneaux restent.
+- **Visuel** : le feuillet est replié et loin sous le premier écran de l'accueil ; **aucune référence visuelle ne change**.
+
 ## 7. Rédaction de l'interface
 
 - Nommer les choses par ce que l'utilisateur reconnaît. « Relevé du 17/08 à 14h », pas « cache hit, TTL expired ».

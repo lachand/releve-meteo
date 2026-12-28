@@ -45,6 +45,16 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   La réponse est la phrase du bulletin pour cette heure, avec le modèle
   retenu à ce moment-là ; quand il change, la bascule est dite avec sa
   raison, et sans couverture il n'y a pas de valeur.
+- **Les créneaux qui respectent vos seuils.** « Mes seuils », feuillet replié de
+  l'onglet Aujourd'hui : vous écrivez une pluie (mm par heure), des rafales,
+  une plage de températures et des heures de la journée ; l'application liste
+  les créneaux d'au moins 2 heures, dans les 72 heures qui viennent, où la
+  prévision du modèle retenu reste dans ces limites (bornes comprises, une
+  valeur absente coupe le créneau). Chaque créneau dit son modèle, avec la
+  bascule quand il change au milieu, ses valeurs prévues et la part des 51
+  membres de l'ensemble ECMWF qui respectent aussi vos seuils. Une liste
+  « selon vos seuils », jamais un conseil. Gardés sur l'appareil, repris par la
+  sauvegarde.
 - **Juger les modèles chez vous.** « Qu'y a-t-il dehors ? », sous
   « Maintenant » : un geste (il pleut, sec, brouillard, neige) fige ce que
   chaque modèle prévoyait pour l'heure, et le dit tout de suite. Dans

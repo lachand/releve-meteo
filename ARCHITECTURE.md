@@ -830,6 +830,31 @@ export function baselineTables(data: BaselineData, climate: ClimateDaily | null)
 
 La présentation (pur, `src/ui/`) : `baselinePresentation.ts` (titres, unités, phrases « en collecte », cases soulignées, notes sous un tableau, limite de l'échantillon) et `referenceSentence.ts` (la phrase « mesures de la station ... » ou « réanalyse ERA5 », partagée avec le tableau des erreurs par échéance).
 
+### 3.25 `slots.ts`
+
+« Quand ? » avec les seuils de l'utilisateur (K7) : les créneaux des heures qui viennent où la prévision du modèle retenu reste dans ses limites. Pur : le temps courant est un paramètre (`nowIndex`), aucun `Date.now()`.
+
+```ts
+export const SLOTS: { minHours: 2; minMembers: 10 };
+export const NO_SLOT_THRESHOLDS: SlotThresholds;                   // tout a null : aucun seuil
+export const SLOT_BOUNDS: { rainMaxMm; gustMaxKmh; tempC };        // bornes et decimales acceptees
+export function isSlotHours(value: unknown): value is AlertHours;  // heures valides, plage d'au moins 2 h (minuit compris)
+export function readSlotThresholds(value: unknown): SlotThresholds;   // lecture defensive, champ par champ
+export function hasWeatherThreshold(thresholds: SlotThresholds): boolean;
+export function findSlots(input: { points: readonly (AlertPoint | null)[]; nowIndex: number; thresholds: SlotThresholds }): SlotSearch;
+export function slotAgreement(input: { ensemble: EnsembleHourly | null; slot: Slot; thresholds: SlotThresholds }): SlotAgreement | null;
+```
+
+- **`SlotThresholds`** : `{ rainMaxMm, gustMaxKmh, tempMinC, tempMaxC, hours }`. Chaque champ `null` veut dire « pas de limite » ; **`0` est un seuil** (« aucune pluie »), jamais confondu avec l'absence. **Le vent se lit en rafales** : l'ensemble ECMWF ne donne que les rafales, et un seul mot pour la recherche et pour la part des membres évite deux lectures du « vent ». Bornes écrites dans `SLOT_BOUNDS` : pluie de 0 à 50 mm par heure (deux décimales), rafales de 0 à 300 km/h (une décimale), température de -60 à 60 °C (une décimale). `readSlotThresholds` relit champ par champ : un champ illisible ou hors bornes redevient `null` sans emporter les autres, `-0` n'existe pas, un minimum au-dessus du maximum annule les deux températures, une plage d'heures invalide devient `null`.
+- **La fenêtre est celle de « Quand ? »** (`whenWindow` : de l'heure qui suit `nowIndex` à 72 heures plus tard, ou à la fin de la cascade si elle s'arrête avant). `nowIndex` est le premier point de la timeline égal ou postérieur à maintenant : à 15 h 27, c'est 16 h, et la fenêtre commence à 17 h. `SlotSearch` dit `unset` (aucun seuil de pluie, de rafales ou de température : une plage d'heures seule ne cherche rien), `unavailable` (pas de fenêtre) ou `ready` avec les créneaux et `horizonHours`, le nombre d'heures réellement vérifiées.
+- **Une heure respecte les seuils** quand **chaque grandeur qui a un seuil** est présente et dans ses limites, **bornes comprises**, et que l'heure est dans la plage (`hoursInclude`, heure du mur, minuit compris). **Une valeur absente ne compte jamais comme bonne** : elle coupe le créneau (jamais `?? 0`). Une grandeur sans seuil est ignorée.
+- **Un créneau** est une suite d'au moins **2 heures** consécutives (`SLOTS.minHours`, un choix de prudence : une heure isolée n'est pas un créneau). Deux index voisins de la timeline sont deux heures réelles de suite, y compris les jours de 23 et de 25 heures. `start` est l'étiquette de la première heure, `last` celle de la dernière, `end` celle de l'heure qui suit (`localIsoFromUtc`, changement d'heure compris). **L'étiquette d'une précipitation Open-Meteo est le cumul de l'heure écoulée** : le créneau dit « de 17h à 19h » comme le créneau sec (`dryWindow`), sans décaler d'une heure.
+- **La transition de modèle est visible dans le créneau** : `segments` le découpe par `point.model` (modèle, première heure, nombre d'heures) ; `filledBy` liste les modèles qui ont complété une grandeur testée (`filledFrom`) ; `values` donne la valeur la plus forte (pluie, rafales) et les extrêmes de température, `null` pour une grandeur sans seuil.
+- **`slotAgreement`** : la part des membres de l'ensemble ECMWF IFS 0.25° (51) qui respectent aussi **tous** les seuils à **chaque** heure du créneau. Un membre qui franchit un seuil compte contre, même s'il lui manque une valeur ailleurs ; un membre sans franchissement mais avec une valeur absente **n'est pas compté** (il pourrait dire l'un ou l'autre) : `members` est le nombre de membres dont on peut dire oui ou non, `total` celui de l'ensemble. `null` quand l'ensemble manque, quand moins de **10** membres sont comptables (`SLOTS.minMembers`), quand une heure du créneau manque dans la prévision de l'ensemble ou y est ambiguë (étiquette répétée), et quand une grandeur à seuil n'existe pas dans l'ensemble (les rafales d'un ensemble réduit). La plage d'heures est déjà jugée par le créneau : elle n'entre pas dans la part des membres.
+- Tests : `slots.test.ts` (49, **100 % de couverture**, écrits avant le module), dont les jours de 23 et de 25 heures, les bornes comprises et la transition de modèle ; chaque règle ci-dessus a été desserrée une à une pour s'assurer que son essai devient rouge.
+
+La présentation (pur, `src/ui/`) : `slotsForm.ts` (le formulaire en texte, les fautes champ par champ, le vent dans l'unité choisie) et `slotsPresentation.ts` (« Vos seuils : ... », « Selon vos seuils, N créneaux ... », le titre d'un créneau, le modèle de chaque morceau, les valeurs prévues, la phrase de l'ensemble). Aucun mot de verdict.
+
 ## 4. Couche données
 
 ### 4.1 Correspondance des identifiants de modèle
@@ -1009,6 +1034,7 @@ export interface Preferences {
   readonly units: { readonly temperature: 'C'; readonly wind: 'kmh' | 'kt' };
   readonly theme: 'auto' | 'light' | 'dark';
   readonly solar: { readonly peakKwp: number | null };
+  readonly slots: SlotThresholds;          // seuils de « Quand ? » (K7), les memes pour tous les lieux
   readonly display: { readonly quick: boolean };
   readonly apiKeys: { readonly meteofrance: string | null; readonly infoclimat: string | null };
   readonly alerts: readonly AlertRule[];
@@ -1027,6 +1053,8 @@ export interface AlertRule {
 Lecture défensive : un JSON corrompu ou d'une version inconnue retourne les préférences par défaut sans faire planter l'application.
 
 **Les clés d'API (`apiKeys`) sont des secrets de l'appareil** (K2) : saisies par l'utilisateur dans Réglages, jamais dans le dépôt, **jamais dans la sauvegarde en fichier, le bilan, le journal de diagnostic, une adresse ou une clé de cache**, et effacées par « Purger les données locales » (la clé est dans cette valeur). `validApiKey` n'en garde qu'une exploitable (8 à 4 096 caractères ASCII imprimables, sans espace : un en-tête HTTP n'en accepte pas d'autres) et rend `null` pour une clé à moitié valide. `apiKeyFingerprint` en tire une empreinte courte (FNV-1a, 8 hexadécimaux, qui ne protège rien) pour recharger un jeu de données quand la clé change, sans jamais mettre la clé elle-même dans un identifiant.
+
+**Les seuils de « Quand ? » (`slots`, K7)** sont une préférence comme les autres : gardés sur l'appareil, **repris par la sauvegarde en fichier** (ce n'est pas un secret) et effacés par « Purger les données locales ». `normalize` et `readBackup` les relisent par `readSlotThresholds` : un enregistrement d'avant (sans `slots`) ou illisible vaut « aucun seuil », un champ valide est gardé même si un autre est abîmé. `setSlotThresholds` relit aussi ce qu'on lui donne : rien de hors bornes n'est jamais écrit. Ils valent pour tous les lieux (une limite de personne, pas de lieu, contrairement aux alertes).
 
 Autres clés `localStorage` de l'appareil, chacune avec son magasin et son repli mémoire : `meteo-fr:own-readings` (« Mon relevé », H10), `meteo-fr:section:<id>` (le choix d'ouvrir ou de replier un feuillet de Fiabilité, par appareil) et `meteo-fr:quick-observations` (observations rapides, I7 : 400 au plus, tous lieux, un enregistrement par lieu et par heure). « Mon relevé » et les observations rapides entrent dans la sauvegarde (champs optionnels `ownReadings` et `quickObservations`) ; le choix des feuillets n'y entre pas, ce n'est pas une donnée. À la restauration, les observations rapides sont **réunies** à celles de l'appareil, qui l'emportent heure par heure.
 
@@ -1406,6 +1434,14 @@ export function loadEntryForecastOutcome(entry, now, options: { force: boolean }
 - **La normale n'est pas dans le rapport.** Elle vient du climat 1991-2020 déjà lu pour l'écart du jour (`getClimate`, `src/data/repository.ts`, genre `normals`, 30 jours de garde), passé au feuillet par `ForecastViewModel.climate`, et s'applique à l'affichage (`baselineTables(data, climate)`) : pas de second téléchargement, et le rapport de vérification ne dépend pas du climat.
 - **Rien de nouveau n'est écrit** : ni préférences, ni sauvegarde. Le coup d'œil de Fiabilité et le bilan partageable ne disent rien de cette comparaison.
 - **Valeurs vérifiées à la main** : `verification.test.ts` pose les fichiers réels de Bron (prévisions passées de sept modèles, station, réanalyse) et compare 27 jours à des valeurs recalculées **dans un autre langage, sans ce code** (voir « Écarts constatés » du BACKLOG).
+
+### 4.20 « Quand ? » avec mes seuils (K7)
+
+**Aucun hôte nouveau, aucune requête de plus.** Les créneaux se calculent sur la cascade de modèles déjà lue et sur l'ensemble ECMWF que l'application lit déjà pour la page « Jours » (`ensemble|<lieu>`, 51 membres, température, pluie et rafales par heure).
+
+- **Câblage** : `ForecastViewModel` gagne `ensemble` (les membres horaires, `null` tant que l'ensemble n'est pas lu), `slots` (les seuils gardés) et `setSlots` (qui passe par `usePreferences.setSlotThresholds`). Le feuillet est `Collapsible` d'identifiant `slots`, **replié d'office**, placé juste avant les alertes personnelles (les deux sont des seuils de la personne), chargé à la demande (`lazy`), absent en lecture rapide.
+- **La recherche se refait à chaque rendu** (`useMemo` sur la cascade et les seuils) : il n'y a rien à rafraîchir ni à garder. Quand la prévision se met à jour (ouverture, actualisation en arrière-plan), les créneaux se relisent sur la nouvelle cascade.
+- **Les valeurs affichées** (`data-donnee="creneau-rain"`, `creneau-gust`, `creneau-temperature`) portent `data-provenance="forecast"`, comme chaque créneau : tout ce que cette liste montre est une prévision.
 
 ## 5. Contrat d'états de l'interface
 
