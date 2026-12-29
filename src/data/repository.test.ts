@@ -26,6 +26,7 @@ import {
   getSatellite,
   getSpreadGrid,
   getNowcast,
+  getRiver,
   getSoil,
   getStationReport,
   getVerifications,
@@ -51,6 +52,9 @@ import hauteBigorreRaw from '../../tests/fixtures/live/avalanche-bra-haute-bigor
 import massifsFile from '../../public/data/massifs-bra.json';
 import apkRelease from '../../tests/fixtures/live/github-release-apk-latest.json';
 import { soilResponse } from '../../tests/fixtures/soil';
+import hubeauProbeLyon from '../../tests/fixtures/live/hubeau-probe-lyon.json';
+import hubeauSaoneLyon from '../../tests/fixtures/live/hubeau-series-saone-lyon.json';
+import hubeauStationsLyon from '../../tests/fixtures/live/hubeau-stations-lyon.json';
 
 const place: Place = {
   id: '45.4900:5.4700',
@@ -449,6 +453,89 @@ describe('getSoil (ICON : sol, neige et evapotranspiration)', () => {
   it('dit l echec quand rien n est garde', async () => {
     server.use(http.get(FORECAST_URL, () => HttpResponse.error()));
     expect((await getSoil(place)).ok).toBe(false);
+  });
+});
+
+describe('getRiver (Hub\u2019Eau : cours d\u2019eau)', () => {
+  const STATIONS = 'https://hubeau.eaufrance.fr/api/v2/hydrometrie/referentiel/stations';
+  const OBSERVATIONS = 'https://hubeau.eaufrance.fr/api/v2/hydrometrie/observations_tr';
+  const lyon: Place = {
+    id: '45.7578:4.8320',
+    name: 'Lyon',
+    latitude: 45.7578,
+    longitude: 4.832,
+    elevation: 170,
+    admin: 'Rh\u00f4ne',
+    alias: null,
+  };
+  /** L'instant des captures : 15 minutes apres la derniere mesure de la Saone. */
+  const CAPTURED_AT = new Date('2026-12-29T06:15:12Z');
+
+  function serve(requested: string[]): void {
+    server.use(
+      http.get(STATIONS, ({ request }) => {
+        requested.push(request.url);
+        return HttpResponse.json(hubeauStationsLyon);
+      }),
+      http.get(OBSERVATIONS, ({ request }) => {
+        requested.push(request.url);
+        const codes = new URL(request.url).searchParams.get('code_entite') ?? '';
+        return HttpResponse.json(codes.includes(',') ? hubeauProbeLyon : hubeauSaoneLyon);
+      }),
+    );
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('lit le service une fois (trois lectures), garde la reponse dix minutes et note la lecture dans le journal', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(CAPTURED_AT);
+    const requested: string[] = [];
+    serve(requested);
+    const first = await getRiver(lyon);
+    const second = await getRiver(lyon);
+    expect(requested).toHaveLength(3);
+    expect(first.ok && first.value.value.station?.code).toBe('U472002001');
+    expect(first.ok && first.value.value.series[0]?.points).toHaveLength(281);
+    expect(first.ok && first.value.fetchedAt).toBe(CAPTURED_AT.getTime());
+    expect(second.ok && second.value.stale).toBe(false);
+    expect(second.ok && second.value.fetchedAt).toBe(CAPTURED_AT.getTime());
+    expect((await readDiagnostics()).river.lastSuccess).toBe(CAPTURED_AT.getTime());
+    // Rien du lieu ne part vers le service : ni sa latitude ni sa longitude exactes.
+    expect(requested.some((url) => url.includes('45.7578') || url.includes('4.832'))).toBe(false);
+  });
+
+  it('relit le service une fois les dix minutes ecoulees', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(CAPTURED_AT);
+    const requested: string[] = [];
+    serve(requested);
+    await getRiver(lyon);
+    vi.setSystemTime(CAPTURED_AT.getTime() + 11 * 60_000);
+    const later = await getRiver(lyon);
+    expect(requested).toHaveLength(6);
+    expect(later.ok && later.value.fetchedAt).toBe(CAPTURED_AT.getTime() + 11 * 60_000);
+  });
+
+  it('sert la copie perimee, dite perimee, quand le service echoue', async () => {
+    await setDataset(
+      'river',
+      lyon.id,
+      { nearest: null, station: null, series: [], neighbours: [] },
+      0,
+      1,
+    );
+    server.use(http.get(STATIONS, () => new HttpResponse(null, { status: 429 })));
+    const result = await getRiver(lyon);
+    expect(result.ok && result.value.stale).toBe(true);
+    expect((await readDiagnostics()).river.lastFailure?.kind).toBe('rate_limited');
+  });
+
+  it('dit l echec quand rien n est garde', async () => {
+    server.use(http.get(STATIONS, () => HttpResponse.error()));
+    expect((await getRiver(lyon)).ok).toBe(false);
   });
 });
 

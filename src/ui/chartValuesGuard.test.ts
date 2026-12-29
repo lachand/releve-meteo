@@ -36,6 +36,7 @@ describe('« Voir les valeurs » sous chaque graphique', () => {
         'RainOutlookChart.tsx',
         'ReliabilityHistory.tsx',
         'ReliabilityPanel.tsx',
+        'RiverChart.tsx',
         'SolarPanel.tsx',
         'StationTraceChart.tsx',
         'Timeline48h.tsx',

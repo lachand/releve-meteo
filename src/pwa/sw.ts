@@ -69,6 +69,10 @@ const API_HOSTS = new Set([
   // en-tete, et le bulletin est garde par la couche donnees (trente minutes). Le service worker n'en
   // garde aucune copie : ni du bulletin, ni, surtout, d'une requete qui porte la cle.
   'public-api.meteofrance.fr',
+  // Hub'Eau (Eaufrance) : stations de mesure des cours d'eau et leurs mesures, lues sans cle a l'ouverture
+  // du feuillet « Cours d'eau ». Gardees dix minutes par la couche donnees ; le service worker n'en garde
+  // aucune copie (une hauteur d'eau perimee serait pire qu'une absence).
+  'hubeau.eaufrance.fr',
 ]);
 
 // Vide au lot 3, peuple au lot 6 : fond de carte OpenStreetMap et overlay

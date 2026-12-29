@@ -25,6 +25,7 @@ export const DIAGNOSTIC_SOURCES = [
   'apkRelease',
   'avalanche',
   'soil',
+  'river',
 ] as const;
 
 export type DiagnosticSource = (typeof DIAGNOSTIC_SOURCES)[number];

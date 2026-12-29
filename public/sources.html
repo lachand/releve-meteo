@@ -421,6 +421,26 @@
             couleur de danger. Un bulletin dont l’échéance est passée est dit périmé, jamais montré
             comme celui du jour.
           </dd>
+          <dt>Hub’Eau : stations de mesure des cours d’eau</dt>
+          <dd>
+            Hauteur d’eau et débit des stations hydrométriques françaises, diffusés par
+            <a href="https://hubeau.eaufrance.fr/">Hub’Eau</a> (Office français de la biodiversité,
+            Système d’information sur l’eau), dont les conditions d’utilisation placent les jeux de
+            données sous la
+            <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a>.
+            Aucune clé : le feuillet « Cours d’eau » ne lit le service que lorsqu’il est ouvert, en
+            demandant les stations d’une zone d’environ 56 km de côté, les mesures des trois
+            dernières heures de six stations au plus, puis les deux derniers jours de la station
+            retenue : ces conditions demandent de filtrer plutôt que de tout télécharger. Les
+            valeurs récentes sont <strong>brutes</strong> : le producteur peut les corriger ou les
+            valider ensuite, et Relevé le dit avec chaque mesure. Une mesure est dite « mesurée »
+            seulement quand la station l’a mesurée ; une valeur calculée par le producteur (un débit
+            tiré d’une hauteur, par exemple) est dite estimée. Ce service ne donne aucun seuil de
+            crue : Relevé n’en invente pas, et ne dit jamais qu’un niveau est haut, bas ou
+            dangereux. La vigilance officielle sur les cours d’eau est celle de
+            <a href="https://www.vigicrues.gouv.fr/">Vigicrues</a>, vers laquelle le feuillet
+            renvoie.
+          </dd>
           <dt>Infoclimat</dt>
           <dd>
             Non intégré : son API exige un compte et une clé personnelle. Les relevés de stations

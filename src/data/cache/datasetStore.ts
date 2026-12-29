@@ -28,6 +28,7 @@ export type DatasetKind =
   | 'apkRelease'
   | 'avalanche'
   | 'soil'
+  | 'river'
   | 'refresh';
 
 export interface CachedDataset<T> {
@@ -82,6 +83,8 @@ const DATASET_SCHEMA: Readonly<Record<DatasetKind, number>> = {
   avalanche: 1,
   // Sol, neige et evapotranspiration d'ICON, heure par heure sur sept jours (domain/soil.ts).
   soil: 1,
+  // Station hydrometrique lue, sa courbe de 48 h et ses voisines (domain/river.ts), par lieu.
+  river: 1,
   // Le rythme d'actualisation automatique, recopie pour le service worker et la page sans interface, et la
   // derniere actualisation menee en arriere-plan (domain/refresh.ts).
   refresh: 1,

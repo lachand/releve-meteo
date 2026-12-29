@@ -61,6 +61,7 @@ const LINKS_ONLY = new Set([
   'vigilance.meteofrance.fr',
   'meteofrance.com',
   'portail-api.meteofrance.fr',
+  'www.vigicrues.gouv.fr',
   'github.com',
   'creativecommons.org',
 ]);
@@ -84,6 +85,21 @@ describe('public/confidentialite.html', () => {
     expect(text).toContain('dans l’en-tête de la requête, jamais dans l’adresse');
     expect(text).toContain('Sans clé, Relevé n’envoie rien à ce service');
     expect(text).toContain('n’entre ni dans la sauvegarde en fichier');
+  });
+
+  it('dit que Hub’Eau n’est interrogé que feuillet ouvert, avec une position arrondie, sans clé', () => {
+    // Cours d'eau (K1) : la lecture ne part que d'un feuillet ouvert (l'appareil retient ce choix : laisse
+    // ouvert, il lit a chaque affichage), jamais replie ni a l'impression, et ne porte ni la position exacte
+    // (arrondie au dixieme de degre) ni aucune cle.
+    expect(text).toContain('« Cours d’eau » est ouvert');
+    expect(text).toContain('si vous l’avez laissé ouvert (l’appareil retient ce choix)');
+    expect(text).toContain(
+      'Replié, le feuillet ne lit rien, et l’impression ne le lit pas non plus',
+    );
+    expect(text).toContain('arrondi au dixième de degré');
+    expect(text).toContain('la position exacte ne part pas');
+    expect(text).toContain('codes des stations');
+    expect(text).toContain('Aucune clé, aucun compte : rien de vous');
   });
 
   it('dit ce qui reste sur l’appareil, et comment l’effacer avec le bouton qui existe', () => {

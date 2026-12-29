@@ -34,6 +34,7 @@ const ALLOWED_EXTERNAL_HOSTNAMES: ReadonlySet<string> = new Set([
   'api.rainviewer.com',
   'view.eumetsat.int',
   'public-api.meteofrance.fr',
+  'hubeau.eaufrance.fr',
 ]);
 
 function isAllowedRequestUrl(rawUrl: string): boolean {

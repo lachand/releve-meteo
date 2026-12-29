@@ -16,7 +16,12 @@ interface CollapsibleProps {
   readonly eyebrow: string;
   readonly title: string;
   readonly defaultOpen?: boolean;
-  readonly children: ReactNode;
+  /**
+   * Le contenu, ou une fonction qui le rend d'apres le choix de l'utilisateur (ouvert ou replie). Une
+   * fonction sert a ne lire une source qu'a l'ouverture du feuillet : l'impression ouvre la feuille
+   * sans changer ce choix, elle ne declenche donc aucune lecture.
+   */
+  readonly children: ReactNode | ((open: boolean) => ReactNode);
 }
 
 const STORAGE_PREFIX = 'meteo-fr:section:';
@@ -126,7 +131,9 @@ export function Collapsible({
           </span>
           <span className={styles.chevron} aria-hidden="true" />
         </summary>
-        <div className={styles.body}>{children}</div>
+        <div className={styles.body}>
+          {typeof children === 'function' ? children(open) : children}
+        </div>
       </details>
     </section>
   );

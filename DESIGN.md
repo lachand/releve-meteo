@@ -1167,6 +1167,58 @@ Un lien en forme de bouton, « Enregistrer en CSV », se tient à droite du titr
 - **Noms de fichier** : `releve-horaire-<lieu>-<date>.csv`, `releve-3-heures-<lieu>-<date>.csv`, `releve-jours-<lieu>-<date>.csv` (le lieu sans accents ni espaces, la date de Paris du moment de la fabrication).
 - **Rien n'est envoyé nulle part.** Le fichier ne contient pas de clé, pas d'identifiant, et ne quitte l'appareil que par le geste de l'utilisateur.
 
+### 6.26 Aujourd'hui : cours d'eau (K1)
+
+Feuillet « Cours d'eau » de la rubrique « Rivières », **replié d'office**, après « Mer et houle » et avant « Sol, neige et eau ». Il vaut pour **tous les lieux**, son contenu est importé à la demande, et **il ne lit rien tant qu'il est replié** (l'état ouvert est retenu par l'appareil : un feuillet laissé ouvert se lit à chaque affichage ; l'impression ouvre le feuillet sans le lire, la phrase d'attente reste et dit pourquoi). Le titre est « Cours d'eau », pas « Rivières et crues » : le feuillet ne dit rien d'une crue.
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ RIVIÈRES                                                 │
+│ Cours d'eau                                           v  │
+│ ──────────────────────────────────────────────────────── │
+│ La Saône à Lyon [Pont La Feuillée], à 0,9 km du lieu     │  police de titre
+│ (station U472002001).                                    │
+│ HAUTEUR D'EAU                                            │  petites capitales
+│ 2,24 m   Mesure de 15h, il y a 27 min.                   │  valeur en police de donnée
+│ En hausse de 1 cm depuis 3 h.                            │
+│ Sur 48 h : de 2,13 à 2,33 m.                             │
+│ Donnée brute, pas encore validée. Valeur mesurée par la  │  petit, ton faible
+│ station.                                                 │
+│ 2,35 ┤                                                   │
+│      │ ───╮    ╭──╮                  ╭─ ... ──●          │  trait plein, dernier point
+│ 2,10 ┤    ╰────╯  ╰─    (trou)        ...                │  plein, un trou reste un trou
+│      └── dim. 27 ──── 12h ──── lun. 28 ──── 12h ───      │
+│ Voir les valeurs                                         │  lien souligné, 44 px de haut
+│ AUTRES STATIONS PROCHES                                  │
+│ Le Rhône à Lyon - Perrache-CNR, à 1,1 km : débit 446     │
+│ m³/s (il y a 27 min).                                    │
+│ Le Rhône à Lyon - Pont Morand, à 1,3 km : hauteur d'eau  │
+│ 0,50 m (il y a 27 min).                                  │
+│ L'Yzeron à Francheville - Pont, à 5,2 km : hauteur d'eau │
+│ 0,30 m (il y a 27 min) ; débit 399 l/s, calculé par le   │
+│ producteur (il y a 27 min).                              │
+│ ──────────────────────────────────────────────────────── │
+│ Ce service ne donne aucun seuil : rien ici ne dit qu'un  │  petit, ton faible
+│ niveau est haut, bas ou dangereux. Vigicrues, la         │
+│ vigilance officielle sur les cours d'eau.                │
+│ Mesures des stations hydrométriques françaises, diffusées│
+│ par Hub'Eau (Eaufrance). Les valeurs récentes sont       │
+│ brutes : ...                                             │
+│ La hauteur est lue à l'échelle de la station : ...       │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **Provenance** : `observed` pour une valeur que la station a **mesurée** (méthode 0 du service), `estimated` pour une valeur **calculée, reconstituée ou interpolée par le producteur**, ou de méthode inconnue ; jamais `forecast`. La valeur de la carte (`strong[data-donnee]`), chaque case du tableau et la phrase de chaque station voisine portent `data-provenance`, et un débit « calculé par le producteur » (l'Yzeron) le dit en toutes lettres et en `estimated`. Les phrases de tendance et d'extrêmes portent la provenance de la grandeur qu'elles décrivent.
+- **La donnée dit son état** : « Donnée brute, pas encore validée. » tant que la dernière mesure est brute (état 4 du service), « corrigée », « pré-validée » ou « validée » sinon, suivi du mode d'obtention (« Valeur mesurée par la station. » ou « Valeur calculée par le producteur à partir d'autres mesures (la hauteur, par exemple), pas mesurée directement. »). L'état de chaque heure est dans le tableau.
+- **Aucun verdict, aucune couleur d'alerte** : pas de jauge, pas d'échelle de couleur, pas de « haut », « bas » ni « dangereux » de notre part, pas de mot « crue » hors du nom de Vigicrues. Hub'Eau ne donne aucun seuil et l'application n'en invente pas : une note le dit, et renvoie à la page d'accueil de Vigicrues (les liens par station répondent 404). Un essai de composant liste les mots interdits.
+- **Le graphique** : une courbe sur 48 heures, axe du temps **linéaire** (les stations ne mesurent pas toutes à la même cadence) ; **trait plein d'encre** pour une valeur mesurée, **trait pointillé d'encre plus pâle** (6 px, 4 px) pour une valeur estimée, de sorte que la différence ne tient pas à la couleur seule ; le dernier point est un rond plein ; **un trou de mesure reste un trou** (la courbe est coupée, jamais un trait qui l'enjambe). Graduations toutes les 12 heures pour 48 heures (6, 3 ou 1 heure sur une période plus courte), à des heures pleines locales ; à minuit, le jour (« dim. 27 ») remplace « 00h ». L'axe des valeurs part de zéro pour un débit, pas pour une hauteur (une échelle qui part de zéro aplatirait un écart de quelques centimètres). Pas de remplissage, pas de légende : le titre de la carte nomme la grandeur et l'unité est sur l'axe.
+- **« Voir les valeurs »** : le tableau heure par heure (48 lignes au plus) avec trois colonnes, l'heure, la valeur et **l'état de la donnée** (« brute », « validée »...) ; une heure sans mesure porte le tiret des tableaux et la provenance de la grandeur. Région nommée, focalisable au clavier.
+- **Les stations voisines** : trois au plus, de la plus proche à la plus lointaine, avec leur dernière mesure et son âge. **La phrase entière est la donnée** : elle porte `data-provenance`, et elle se lit comme du texte (police du corps, pas de la police de donnée), parce qu'elle mêle noms, mesures et mode d'obtention.
+- **Une station sans hauteur** : la station la plus proche peut ne mesurer que le débit (Perrache, au centre de Lyon) : le feuillet lit alors le débit seul, sans carte de hauteur ni note d'échelle, et **ne dit pas** que la hauteur vaut zéro ou manque.
+- **Les états** : fermé (« Ce feuillet lit les stations de mesure des cours d'eau quand vous l'ouvrez. »), lecture (« Lecture des stations de mesure… »), indisponible (« Stations de mesure indisponibles pour l'instant. », **sans le mot quota** : la cause se lit dans le journal des sources), aucune station en service à 20 km (« Aucune station de mesure de cours d'eau n'est en service à moins de 20 km de ce lieu. »), toutes muettes depuis plus de 3 heures (« Les stations proches n'ont rien transmis depuis plus de 3 h. La plus proche : ... »), valeurs, **mesure ancienne** (« Mesure ancienne : la station n'a rien transmis depuis plus de 2 h. »), **station la plus proche sautée** (« La station la plus proche, ... (à 0,9 km), n'a rien transmis depuis plus de 3 h : celle-ci est la plus proche qui l'a fait. ») et copie gardée (« Copie enregistrée : le service ne répond pas, ces mesures ne sont peut-être plus à jour. »).
+- **Typographie** : espace insécable entre un nombre et son unité, y compris les distances (« 0,9 km ») et les durées (« il y a 27 min », « 2 h 30 »), pour qu'une ligne ne se coupe pas entre le chiffre et l'unité ; le signe moins est le vrai signe (U+2212).
+- **380 px** : la courbe fait 200 px de haut et la largeur du feuillet ; la page ne déborde jamais ; « Voir les valeurs » est une cible de 44 px ; les phrases des stations voisines passent à la ligne. Contrôlé par axe en thème clair et sombre, le graphique et son tableau ouverts.
+
 ## 7. Rédaction de l'interface
 
 - Nommer les choses par ce que l'utilisateur reconnaît. « Relevé du 17/08 à 14h », pas « cache hit, TTL expired ».

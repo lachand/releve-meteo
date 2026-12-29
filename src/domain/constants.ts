@@ -63,4 +63,10 @@ export const CACHE_TTL_MS = {
    * comme pour la mer, et la requete (douze variables sur sept jours) reste rare.
    */
   soil: 3 * 60 * 60 * 1000,
+  /**
+   * Les stations publient par lots, a l'heure ou toutes les dix minutes : une mesure a jour a rarement plus
+   * d'une heure. Dix minutes gardent l'ecran pres de la derniere publication, sans lire trois fois le service
+   * a chaque ouverture (la lecture des mesures d'une station pese de 6 a 65 ko).
+   */
+  river: 10 * 60 * 1000,
 } as const;

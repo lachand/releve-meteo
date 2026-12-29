@@ -38,12 +38,18 @@ import geocodingRaw from '../../../tests/fixtures/live/geocoding-lyon.json?raw';
 import gridRaw from '../../../tests/fixtures/live/grid-lyon-arome.json?raw';
 import meteostatDataUrl from '../../../tests/fixtures/live/meteostat-07480-2026.csv.gz?inline';
 import nowcastRaw from '../../../tests/fixtures/live/nowcast-lyon.json?raw';
+import hubeauProbeRaw from '../../../tests/fixtures/live/hubeau-probe-lyon.json?raw';
+import hubeauPerracheRaw from '../../../tests/fixtures/live/hubeau-series-rhone-perrache.json?raw';
+import hubeauSaoneRaw from '../../../tests/fixtures/live/hubeau-series-saone-lyon.json?raw';
+import hubeauYzeronRaw from '../../../tests/fixtures/live/hubeau-series-yzeron.json?raw';
+import hubeauStationsRaw from '../../../tests/fixtures/live/hubeau-stations-lyon.json?raw';
 import previousRunsRaw from '../../../tests/fixtures/live/previous-runs-bron.json?raw';
 import relayFrance from '../../../tests/fixtures/live/relay-france.json';
 import releaseRaw from '../../../tests/fixtures/live/github-release-apk-latest.json?raw';
 import { shiftedRelay } from '../../../tests/fixtures/relay';
 import { withGustsAndSnow } from '../../../tests/fixtures/gridExtras';
 import type { RawGridPoint } from '../../../tests/fixtures/gridExtras';
+import { shiftedObservations, withoutStations } from '../../../tests/fixtures/river';
 import { soilResponse } from '../../../tests/fixtures/soil';
 import type { SoilFixtureOptions } from '../../../tests/fixtures/soil';
 import { shiftedAvalancheXml } from '../../../tests/fixtures/avalanche';
@@ -75,6 +81,35 @@ function live(raw: string): Record<string, unknown> {
 function meteostatBytes(): ArrayBuffer {
   const base64 = meteostatDataUrl.slice(meteostatDataUrl.indexOf(',') + 1);
   return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)).buffer;
+}
+
+const HUBEAU_STATIONS_URL = 'https://hubeau.eaufrance.fr/api/v2/hydrometrie/referentiel/stations';
+const HUBEAU_OBSERVATIONS_URL = 'https://hubeau.eaufrance.fr/api/v2/hydrometrie/observations_tr';
+
+/** La serie de chaque station de la capture, lue par son code (la capture de l'Yzeron est celle de Craponne). */
+const HUBEAU_SERIES: Readonly<Record<string, string>> = {
+  U472002001: hubeauSaoneRaw,
+  V300002002: hubeauPerracheRaw,
+  V301502002: hubeauYzeronRaw,
+};
+
+/** Hub'Eau (Lyon, 29 decembre 2026), dates decalees pour que la derniere mesure ait `ageMinutes` minutes. */
+function hubeauHandlers(requests: string[], ageMinutes = 30, silent: readonly string[] = []) {
+  const at = FIXTURE_NOW.getTime();
+  return [
+    http.get(HUBEAU_STATIONS_URL, ({ request }) => {
+      requests.push(request.url);
+      return HttpResponse.json(live(hubeauStationsRaw));
+    }),
+    http.get(HUBEAU_OBSERVATIONS_URL, ({ request }) => {
+      requests.push(request.url);
+      const code = new URL(request.url).searchParams.get('code_entite') ?? '';
+      const raw = code.includes(',') ? hubeauProbeRaw : (HUBEAU_SERIES[code] ?? '{"data":[]}');
+      return HttpResponse.json(
+        shiftedObservations(withoutStations(live(raw), silent), at, ageMinutes),
+      );
+    }),
+  ];
 }
 
 function liveHandlers(
@@ -1000,6 +1035,47 @@ describe('App', { timeout: 30000 }, () => {
     expect((await readDiagnostics()).soil.lastSuccess).not.toBeNull();
   }, 30000);
 
+  it('ne lit pas les stations des cours d eau tant que le feuillet est replie, puis les lit a l ouverture, mesures marquees observees', async () => {
+    const requests: string[] = [];
+    server.use(...liveHandlers(), ...hubeauHandlers(requests));
+    const user = await openLyon();
+    expect(await screen.findByText('Modèle retenu', {}, { timeout: 10000 })).toBeInTheDocument();
+    // Replie : le service de Hub'Eau n'a recu aucune requete.
+    const sheet = screen.getByRole('heading', { name: 'Cours d’eau' }).closest('details');
+    expect(sheet).not.toHaveAttribute('open');
+    expect(
+      screen.getByText(/Ce feuillet lit les stations de mesure des cours d’eau/),
+    ).toBeInTheDocument();
+    expect(requests).toEqual([]);
+
+    await user.click(screen.getByRole('heading', { name: 'Cours d’eau' }));
+    // Le centre de Lyon est a 1,2 km de la station de Perrache, qui ne mesure que le debit du Rhone.
+    expect(
+      await screen.findByText(
+        'Le Rhône à Lyon - Perrache-CNR, à 1,2 km du lieu (station V300002002).',
+        {},
+        { timeout: 10000 },
+      ),
+    ).toBeInTheDocument();
+    // Trois lectures : les stations, la lecture rapide des plus proches, la serie de celle qu'on lit.
+    expect(requests).toHaveLength(3);
+    const value = sheet?.querySelector('strong[data-donnee]') as HTMLElement;
+    expect(value.textContent).toBe('448\u00a0m\u00b3/s');
+    expect(value).toHaveAttribute('data-provenance', 'observed');
+    expect(sheet?.querySelectorAll('[data-donnee]:not([data-provenance])')).toHaveLength(0);
+    // 13 h 27 UTC moins une demi-heure : 14 h 57 a Paris, en heure d'ete.
+    expect(screen.getByText('Mesure de 14h57, il y a 30 min.')).toBeInTheDocument();
+    const neighbours = screen.getByRole('list', { name: 'Autres stations proches' });
+    expect(within(neighbours).getAllByRole('listitem')).toHaveLength(3);
+    expect((await readDiagnostics()).river.lastSuccess).not.toBeNull();
+
+    // Replie puis rouvert : la copie de moins de dix minutes est reprise, sans nouvelle lecture.
+    await user.click(screen.getByRole('heading', { name: 'Cours d’eau' }));
+    await user.click(screen.getByRole('heading', { name: 'Cours d’eau' }));
+    expect(await screen.findByText(/^Le Rhône à Lyon - Perrache-CNR/)).toBeInTheDocument();
+    expect(requests).toHaveLength(3);
+  }, 30000);
+
   it('annonce la neige au sol quand ICON en donne, et le jour ou elle atteint son maximum', async () => {
     server.use(...liveHandlers({ soil: { snow: true } }));
     await openLyon();
@@ -1353,6 +1429,7 @@ describe('App', { timeout: 30000 }, () => {
       'Qualité de l’air et pollens',
       'Soleil, rosée, gel',
       'Sol, neige et eau',
+      'Cours d’eau',
     ]) {
       expect(order.indexOf(secondary)).toBeGreaterThan(tendance);
       expect(

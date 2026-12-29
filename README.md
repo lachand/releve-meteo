@@ -130,6 +130,16 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   marégraphe, ni avis de navigation (le SHOM et la vigilance « vagues-submersion »
   restent la référence). Une grandeur que le service ne donne pas est dite, jamais
   remplacée par un zéro.
+- **Cours d'eau** (feuillet replié, tous les lieux, **il ne lit rien tant qu'il est
+  replié**) : la hauteur d'eau et le débit de la station de mesure la plus
+  proche qui a transmis (à 20 km ou moins), l'âge de la mesure, l'évolution sur
+  3 heures, les extrêmes et la courbe des 48 dernières heures, avec son tableau
+  heure par heure et l'état de la donnée (brute, validée). Une valeur que la
+  station a mesurée est dite observée ; un débit calculé par le producteur à
+  partir de la hauteur est dit estimé, avec le mot du producteur. Une station
+  muette est sautée et dite ; un trou de mesure reste un trou de courbe. Hub'Eau
+  ne donne aucun seuil : Relevé ne dit jamais qu'un niveau est haut, bas ou
+  dangereux, et renvoie vers Vigicrues, la vigilance officielle.
 - **Sol, neige et eau** (feuillet replié, tous les lieux) : température du sol
   à 0, 6, 18 et 54 cm, humidité du sol en cinq couches, hauteur de neige au sol
   et bilan « pluie moins ET0 » sur sept jours, la formule écrite. Tout vient
@@ -343,6 +353,11 @@ d'avalanche) :
   planifiée du dépôt qui publie un fichier statique (aucun serveur n'est
   exploité, voir [ARCHITECTURE.md](ARCHITECTURE.md), section 4.9) : la mesure
   d'un aérodrome voisin sous « Maintenant » ;
+- [Hub'Eau](https://hubeau.eaufrance.fr/) (Eaufrance, Office français de la
+  biodiversité, [Licence Ouverte](https://www.etalab.gouv.fr/licence-ouverte-open-licence/),
+  sans clé) : les stations hydrométriques et leurs mesures de hauteur et de débit,
+  lues quand le feuillet « Cours d'eau » est ouvert (voir
+  [ARCHITECTURE.md](ARCHITECTURE.md), section 4.25) ;
 - [GitHub](https://docs.github.com/rest/releases/releases) : la publication
   de la dernière APK, lue par l'application Android seulement, pour proposer
   ses mises à jour (voir plus haut) ;

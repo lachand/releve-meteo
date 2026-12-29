@@ -2,6 +2,8 @@ import { fetchMarine } from './clients/marine';
 import type { MarineHourly } from '../domain/marine';
 import { fetchSoil } from './clients/soil';
 import type { SoilHourly } from '../domain/soil';
+import { fetchRiver } from './clients/river';
+import type { RiverData } from '../domain/river';
 import { fetchClimate } from './clients/climate';
 import type { ClimateDaily } from '../domain/normals';
 import { recordDiagnostic } from './cache/diagnostics';
@@ -235,6 +237,20 @@ export function getSoil(place: Place): Promise<HttpResult<DatasetResult<SoilHour
     placeId: place.id,
     ttlMs: CACHE_TTL_MS.soil,
     fetcher: () => fetchSoil(place.latitude, place.longitude),
+  });
+}
+
+/**
+ * La station de mesure d'un cours d'eau la plus proche du lieu qui a transmis recemment, sa courbe de
+ * 48 heures et ses voisines (Hub'Eau, Eaufrance). La copie gardee est celle de la derniere lecture : l'ecran
+ * en relit l'age a l'heure courante (domain/river.ts), elle ne dit jamais « a jour » toute seule.
+ */
+export function getRiver(place: Place): Promise<HttpResult<DatasetResult<RiverData>>> {
+  return throughCache({
+    kind: 'river',
+    placeId: place.id,
+    ttlMs: CACHE_TTL_MS.river,
+    fetcher: () => fetchRiver(place.latitude, place.longitude, Date.now()),
   });
 }
 

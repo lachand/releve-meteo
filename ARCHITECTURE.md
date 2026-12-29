@@ -929,6 +929,39 @@ export function standingOf(days: ComparableDays, value: number): Standing;
 
 La présentation (pur, `src/ui/`) : `recordsPresentation.ts` (« plus élevé que celui de 87 % des jours comparables », retourné en « plus bas que celui de 88 % » sous la moitié, « sans exception » au-dessus ou au-dessous de tous avec leur nombre, « identique » quand tous sont égaux, **jamais 0 % ni 100 %** : l'arrondi à 100 s'écrit « d'au moins 99 % »). La phrase nomme le modèle qui prévoit, la période et la source (« réanalyse ERA5, estimation »).
 
+### 3.28 `river.ts`
+
+Cours d'eau (K1) : quelle station de mesure lire autour d'un lieu, et ce qu'elle dit (hauteur d'eau, débit, âge de la mesure, tendance, extrêmes). Pur : aucune requête, aucune horloge, aucun `Date.now()` ; le temps est un paramètre (`now`), les instants sont des millisecondes depuis 1970 (UTC).
+
+```ts
+export const RIVER: {
+  radiusKm: 20; candidateCount: 6; neighbourCount: 3;
+  windowHours: 48; probeHours: 3; trendHours: 3; trendToleranceMinutes: 30;
+  oldAfterMinutes: 120; usableUntilMinutes: 180;
+  snapStepsPerDegree: 10; snapMarginKm: 8;
+};
+export function snapToGrid(point: GeoPoint): GeoPoint;                 // au dixième de degré
+export function stationSearchBox(point: GeoPoint): SearchBox;          // boîte autour du point arrondi : rayon + marge
+export function nearbyStations(stations: readonly RiverStation[], origin: GeoPoint): RiverCandidate[];
+export function latestReadings(rows: readonly RiverProbeRow[]): RiverLatest[];
+export function chooseStation(candidates, latest, now: Date): RiverCandidate | null;
+export function neighbourStations(candidates, latest, chosen, now): RiverNeighbour[];
+export function buildSeries(rows: readonly RiverRow[]): RiverSeries[];
+export function chartPoints(points: readonly RiverPoint[]): ChartPoint[];
+export function hourlySamples(points: readonly RiverPoint[]): RiverPoint[];
+export function trendOf(points: readonly RiverPoint[]): RiverTrend | null;
+export function observeRiver(input: { data: RiverData; now: Date }): RiverObservation;   // none | quiet | ready
+```
+
+- **La position envoyée est arrondie.** `stationSearchBox` ne part pas du lieu mais de son **arrondi au dixième de degré** (`snapToGrid`, environ 11 km), et lui ajoute le rayon de 20 km et une **marge de 8 km** (la demi-diagonale d'une maille de 0,1 degré en France) : la boîte contient toujours le disque de 20 km autour de la position exacte, et la position exacte ne part pas. La distance, elle, est calculée sur l'appareil, avec la position exacte (`haversineKm`).
+- **Le choix de la station est déterministe** : `nearbyStations` garde les stations à 20 km ou moins, de la plus proche à la plus lointaine, **à distance égale par code** (le choix ne change pas d'une lecture à l'autre), six au plus (la lecture rapide les demande toutes en une requête). Un code qui revient n'est gardé qu'une fois.
+- **La station lue est la plus proche qui a transmis** : `chooseStation` saute une station dont la dernière mesure **ayant une valeur** date de plus de 3 heures (`usableUntilMinutes`) ; l'observation dit alors laquelle a été sautée (`skipped`) et la phrase de l'écran le dit. Quand aucune station n'a transmis, l'observation est `quiet` (avec la plus proche), jamais une valeur périmée. Au-delà de 2 heures (`oldAfterMinutes`) mais en deçà de 3, la mesure est lue et dite « ancienne ».
+- **Une valeur absente n'est ni zéro ni une mesure** : `latestReadings` garde, par station et par grandeur, la dernière ligne **qui a une valeur** (une ligne `null` plus récente est ignorée, avec sa méthode) ; `chartPoints` insère une valeur `null` pour chaque mesure manquante d'un trou (plus d'une fois et demie le pas de la série), si bien que la courbe est coupée au lieu d'enjamber le trou. Le pas est celui de la série (5, 10 ou 60 minutes selon la station).
+- **La tendance** (`trendOf`) est la dernière valeur moins celle de 3 heures plus tôt : le départ est la mesure la plus proche **d'avant** ces 3 heures, jusqu'à une demi-heure de plus ; au-delà, ou sans mesure, **il n'y a pas de tendance** et l'écran dit « pas assez de mesures pour la dire ». Le calcul part de la dernière mesure, pas de l'heure actuelle. La durée réelle entre les deux mesures est donnée (`windowMinutes`) et dite.
+- **La méthode accompagne chaque valeur** : `RiverRow`, `RiverProbeRow`, `RiverLatest` et les stations voisines portent `method` (mesurée, reconstituée, calculée, interpolée, inconnue). La couche d'interface s'en sert pour la provenance : **observée seulement pour une valeur mesurée par la station**, estimée sinon. Le débit de l'Yzeron, calculé par le producteur à partir de la hauteur, ne se dit jamais mesuré.
+- **Unités** : le domaine est en unités du SI (mètres, mètres cubes par seconde) ; la conversion des millimètres et des litres par seconde du service est faite par le client (§4.25).
+- Tests : `river.test.ts` (**73, 100 % de couverture**, écrits avant le module), contre les captures réelles de Lyon pour la lecture, avec des cas construits pour les bornes (stations à égalité, 3 heures pile, un trou, une série d'une seule valeur, une mesure sans valeur plus récente) ; 20 mutations écrites à la main, toutes détectées.
+
 ## 4. Couche données
 
 ### 4.1 Correspondance des identifiants de modèle
@@ -1557,6 +1590,45 @@ export function loadEntryForecastOutcome(entry, now, options: { force: boolean }
 - **Remise** : `new File([contenu], nom, { type: 'text/csv' })`, **sans charset** (l'application Android reconnaît « text/csv » tel quel ; le BOM dit l'encodage), puis `deliverFile(file, titre, browserDeliveryEnv({ webShare: false }))` : le pont `ReleveAndroid.shareFile` dans l'application, sinon un téléchargement. Côté Android, `SharedFiles.MIME_TYPES` déclare désormais `text/csv` en plus de `image/png` et `application/json` : un autre type reste `application/octet-stream`.
 - **Le bouton** annonce l'issue dans une zone `role="status"` (« Tableau enregistré. », « Tableau partagé. », « Choisissez où envoyer le tableau. », « Impossible de créer le tableau sur cet appareil. ») qui se vide après 2,5 secondes ; un second appui pendant la fabrication est ignoré (une référence, pas un état, pour que deux appuis dans le même instant n'en lancent pas deux).
 - **Limites** : seuls les onglets « Heure par heure » et « 15 jours » exportent (les aperçus de « Aujourd'hui » n'ont pas de bouton) ; le fichier ne reprend pas les graphiques ni les cartes.
+
+### 4.25 Cours d'eau : les stations de Hub'Eau (K1)
+
+Un hôte nouveau : `hubeau.eaufrance.fr` (Eaufrance, Office français de la biodiversité), **sans clé et avec des en-têtes CORS ouverts** (lu en vrai le 29 décembre 2026). Ses conditions générales d'utilisation (page lue le 29 décembre 2026) placent la réutilisation des jeux de données sous la **Licence Ouverte** (Etalab) et demandent de **filtrer** plutôt que de tout télécharger : les trois lectures ci-dessous bornent la zone, les stations, la durée et les champs.
+
+```
+GET https://hubeau.eaufrance.fr/api/v2/hydrometrie/referentiel/stations
+    ?bbox=<ouest>,<sud>,<est>,<nord>&en_service=1&size=500
+    &fields=code_station,code_site,libelle_station,libelle_cours_eau,libelle_commune,latitude_station,longitude_station,en_service
+GET https://hubeau.eaufrance.fr/api/v2/hydrometrie/observations_tr
+    ?code_entite=<six codes>&date_debut_obs=<maintenant - 3 h>&sort=desc&size=1000
+    &fields=code_station,grandeur_hydro,date_obs,resultat_obs,code_methode_obs
+GET https://hubeau.eaufrance.fr/api/v2/hydrometrie/observations_tr
+    ?code_entite=<code>&date_debut_obs=<maintenant - 48 h>&sort=desc&size=2000
+    &fields=grandeur_hydro,date_obs,resultat_obs,code_statut,code_methode_obs
+```
+
+```ts
+// data/clients/river.ts
+export function buildStationsUrl(point: GeoPoint): string;                         // boîte arrondie au dixième de degré
+export function buildProbeUrl(codes: readonly string[], nowMs: number): string;    // 3 heures, six stations au plus
+export function buildSeriesUrl(code: string, nowMs: number): string;               // 48 heures, une station
+export function mapStations(raw: unknown): HttpResult<RiverStation[]>;
+export function mapProbe(raw: unknown): HttpResult<RiverProbeRow[]>;
+export function mapSeries(raw: unknown): HttpResult<RiverRow[]>;
+export function fetchRiver(latitude, longitude, nowMs, signal?): Promise<HttpResult<RiverData>>;
+// repository.ts : getRiver(place), genre 'river', durée de vie 10 min (CACHE_TTL_MS.river), version de forme 1
+```
+
+- **Trois lectures, un seul jeu.** Les stations d'une zone, puis la **lecture rapide** des six plus proches (qui a transmis dans les 3 dernières heures, et avec quelle méthode), puis la **série de 48 heures** de la station retenue ; les valeurs des stations voisines viennent de la lecture rapide (aucune requête de plus). Un échec de l'une est un échec du jeu : montrer une station sans sa courbe, ou une courbe sans savoir si la station est la bonne, serait pire qu'un « indisponible » qui garde la copie précédente. Aucune station en service dans les 20 km : `RiverData` vide, dit en une phrase.
+- **Ce qui part** : une **boîte** autour du lieu arrondi au dixième de degré (jamais la position exacte), des **codes de stations** (publics), des instants UTC à la minute, des noms de champs. Ni nom, ni clé, ni identifiant, ni en-tête particulier. Chaque valeur d'une adresse est faite de chiffres, de lettres, de virgules, de points, de deux-points et de tirets (un essai le vérifie) ; un code de station qui n'est pas de huit à douze lettres et chiffres est écarté.
+- **Les unités du service sont le millième** : `H` en **millimètres**, `Q` en **litres par seconde** (lu sur les vraies réponses : 2 237 pour la Saône, 446 000 pour le Rhône à Perrache) ; le client les met en mètres et en mètres cubes par seconde, et le contrôle hebdomadaire vérifie l'ordre de grandeur de deux stations de référence. Un `resultat_obs` absent ou non numérique devient `null`, jamais `0`.
+- **Les codes de la donnée** : `code_statut` (0 aucun, 4 brute, 8 corrigée, 12 pré-validée, 16 validée) et `code_methode_obs` (0 mesurée, 4 reconstituée, 8 calculée, 12 interpolée) ; un autre code devient `unknown`, que l'écran dit (« méthode non précisée ») au lieu de le prendre pour une mesure, et que le contrôle hebdomadaire signale.
+- **Un hôte lu seulement quand le feuillet est ouvert** : contrairement aux autres feuillets, qui lisent à l'affichage de la page, le feuillet « Cours d'eau » **ne lit rien tant qu'il est replié** : `Collapsible` accepte une fonction comme contenu, appelée avec **l'état d'ouverture de l'utilisateur** (et non celui de l'impression, qui force l'ouverture du `<details>`). Cet état est retenu par l'appareil, comme celui des autres feuillets : un feuillet laissé ouvert se lit à chaque affichage de la page. Un appareil qui n'ouvre jamais le feuillet n'envoie jamais rien à Hub'Eau. La réponse est gardée 10 minutes (genre `river`, clé `river|<identifiant du lieu>`), servie périmée et dite telle si le service ne répond plus.
+- **Journal des sources** : ligne « Cours d'eau : hauteur et débit des stations (Hub'Eau, Eaufrance) », source `river`. Le texte d'erreur du feuillet est neutre (« Stations de mesure indisponibles pour l'instant. ») : la cause se lit dans le journal des Réglages.
+- **Le service worker ne garde aucune copie** : `hubeau.eaufrance.fr` est dans `API_HOSTS` (SERVICE_WORKER.md, §7) ; une hauteur d'eau périmée servie sans le dire serait pire qu'une absence.
+- **Interface** : feuillet « Cours d'eau » (rubrique « Rivières »), replié d'office, après « Mer et houle » et avant « Sol, neige et eau », `RiverSheet` et `RiverPanel` importés à la demande. Une carte par grandeur (hauteur, débit) : la valeur mesurée avec son heure et son âge, la tendance sur 3 heures, les extrêmes sur 48 heures, l'état de la donnée (« Donnée brute, pas encore validée »), la courbe (`RiverChart`, axe du temps linéaire, un trou reste un trou) et son tableau heure par heure. Les stations voisines (trois au plus) et leur méthode dans une liste nommée. **Aucun seuil, aucun mot de danger** : Hub'Eau n'en donne pas ; le feuillet renvoie vers la page d'accueil de Vigicrues, la vigilance officielle (les liens vers une station de Vigicrues répondent 404 : le renvoi est général).
+- **Provenance** : `observed` pour une valeur dont la méthode est « mesurée », `estimated` pour une valeur calculée, reconstituée, interpolée ou de méthode inconnue (une valeur « calculée par le producteur » n'est jamais dite mesurée) ; jamais `forecast` (il n'y a aucune prévision ici). Chaque `strong[data-donnee]`, chaque ligne de tableau et chaque phrase de voisine portent `data-provenance`.
+- **Limites** : la station la plus proche peut ne mesurer que le débit (Perrache, au centre de Lyon : le feuillet lit alors un débit sans hauteur, et les voisines donnent la hauteur de la Saône) ; le service publie **par lots, environ toutes les heures** : un âge de 30 à 60 minutes est normal ; les valeurs récentes sont brutes et le producteur peut les corriger ; une série peut avoir des trous de plusieurs heures (celui de la Saône, dans la capture du 29 décembre, est réel). Un contrôle hebdomadaire (`tests/contract/river.contract.ts`) lit les trois adresses avec le vrai code : forme des captures, unités, codes connus, mesures de moins de 3 heures.
 
 ## 5. Contrat d'états de l'interface
 

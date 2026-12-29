@@ -143,6 +143,74 @@ describe('Collapsible', () => {
     }
   });
 
+  describe('contenu donné par une fonction (chargé à l’ouverture)', () => {
+    it('reçoit l’état ouvert ou replié choisi par l’utilisateur', async () => {
+      const user = userEvent.setup();
+      const content = vi.fn((open: boolean) => (
+        <p>{open ? 'Lu à l’ouverture' : 'Pas encore lu'}</p>
+      ));
+      render(
+        <Collapsible id="river" eyebrow="Rivières" title="Cours d’eau">
+          {content}
+        </Collapsible>,
+      );
+      expect(screen.getByText('Pas encore lu')).toBeInTheDocument();
+      expect(content).toHaveBeenLastCalledWith(false);
+
+      await user.click(screen.getByText('Cours d’eau'));
+      expect(screen.getByText('Lu à l’ouverture')).toBeInTheDocument();
+      expect(content).toHaveBeenLastCalledWith(true);
+
+      await user.click(screen.getByText('Cours d’eau'));
+      expect(screen.getByText('Pas encore lu')).toBeInTheDocument();
+    });
+
+    it('reçoit l’état déjà retenu sur cet appareil dès le premier rendu', () => {
+      localStorage.setItem('meteo-fr:section:river', 'open');
+      const content = vi.fn((open: boolean) => <p>{open ? 'ouvert' : 'replié'}</p>);
+      render(
+        <Collapsible id="river" eyebrow="Rivières" title="Cours d’eau">
+          {content}
+        </Collapsible>,
+      );
+      expect(content).toHaveBeenCalledTimes(1);
+      expect(content).toHaveBeenCalledWith(true);
+    });
+
+    it('ne déclenche pas la lecture à l’impression : la feuille s’ouvre, le contenu reste celui du feuillet replié', () => {
+      const content = vi.fn((open: boolean) => <p>{open ? 'ouvert' : 'replié'}</p>);
+      render(
+        <Collapsible id="river" eyebrow="Rivières" title="Cours d’eau">
+          {content}
+        </Collapsible>,
+      );
+      act(() => {
+        window.dispatchEvent(new Event('beforeprint'));
+      });
+      expect(
+        screen.getByRole('heading', { name: 'Cours d’eau' }).closest('details'),
+      ).toHaveAttribute('open');
+      expect(content).not.toHaveBeenCalledWith(true);
+      act(() => {
+        window.dispatchEvent(new Event('afterprint'));
+      });
+    });
+
+    it('s’ouvre aussi, et reçoit l’état ouvert, quand un lien de la page le demande', async () => {
+      const content = vi.fn((open: boolean) => <p>{open ? 'ouvert' : 'replié'}</p>);
+      render(
+        <Collapsible id="river" eyebrow="Rivières" title="Cours d’eau">
+          {content}
+        </Collapsible>,
+      );
+      act(() => {
+        openSection('river');
+      });
+      expect(await screen.findByText('ouvert')).toBeInTheDocument();
+      expect(content).toHaveBeenLastCalledWith(true);
+    });
+  });
+
   describe('ouvert par un lien de la page', () => {
     function renderTwo() {
       return render(

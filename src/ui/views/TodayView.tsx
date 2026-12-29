@@ -9,6 +9,7 @@ import { briefingSentence } from '../briefingPresentation';
 import { useQuickObservations } from '../hooks/useQuickObservations';
 import { NORMALS_CAVEAT, normalSentence } from '../normalsPresentation';
 import { RECORDS_SHEET_TITLE } from '../recordsPresentation';
+import { RIVER_CLOSED_NOTE } from '../riverPresentation';
 import { AerodromeLine } from '../components/AerodromeLine';
 import { AirQualityPanel } from '../components/AirQualityPanel';
 import { AlertBanner, AlertRulesEditor } from '../components/Alerts';
@@ -57,6 +58,12 @@ const SlotsPanel = lazy(() =>
 // formule d'ephemeride n'est telechargee qu'a l'ouverture de la vue du jour complete, jamais en vue rapide).
 const AstroPanel = lazy(() =>
   import('../components/AstroPanel').then((m) => ({ default: m.AstroPanel })),
+);
+
+// Les stations de mesure des cours d'eau (Hub'Eau) : un feuillet replie par defaut, qui ne lit ce service
+// tiers qu'a son ouverture. Son code (domaine, phrases, graphique) n'est charge qu'a part, a ce moment.
+const RiverSheet = lazy(() =>
+  import('../components/RiverSheet').then((m) => ({ default: m.RiverSheet })),
 );
 
 // Le rang du jour et les extremes de 30 ans : un feuillet replie par defaut, charge a part comme les autres.
@@ -311,6 +318,18 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
               />
             </Collapsible>
           )}
+
+          <Collapsible id="river" eyebrow="Rivières" title="Cours d’eau">
+            {(open) =>
+              open ? (
+                <LazyBoundary fallback={<p className="note">Chargement des stations…</p>}>
+                  <RiverSheet place={vm.place} now={vm.now} />
+                </LazyBoundary>
+              ) : (
+                <p className="note">{RIVER_CLOSED_NOTE}</p>
+              )
+            }
+          </Collapsible>
 
           <Collapsible id="soil" eyebrow="Jardin, terre et neige" title="Sol, neige et eau">
             <LazyBoundary fallback={<p className="note">Chargement du sol…</p>}>

@@ -9,6 +9,7 @@ import type { MarineCapture } from '../fixtures/marine';
 import { withGustsAndSnow } from '../fixtures/gridExtras';
 import type { RawGridPoint } from '../fixtures/gridExtras';
 import { shiftedRelay } from '../fixtures/relay';
+import { shiftedObservations, withoutStations } from '../fixtures/river';
 import { soilResponse } from '../fixtures/soil';
 import type { RelayFile } from '../fixtures/relay';
 import { stationPointPayload } from '../fixtures/stationPoint';
@@ -100,7 +101,27 @@ export interface StubOptions {
    * neige. `neighbourStatus` : AROME France repond ce code a la place (429 pour un quota epuise).
    */
   readonly grid?: { readonly extras?: boolean; readonly neighbourStatus?: number };
+  /**
+   * Hub'Eau (stations de mesure des cours d'eau, `hubeau.eaufrance.fr`) : les captures reelles de Lyon
+   * du 29 decembre 2026, dates decalees pour que la mesure la plus recente ait `ageMinutes` minutes a
+   * l'instant fige (27 par defaut : la derniere mesure tombe a 13 h UTC pile, et les mesures de dix minutes
+   * restent sur les heures pleines, comme dans la reponse du service). `silent` : stations en service qui n'ont rien transmis (leurs mesures sont retirees) ;
+   * `status` : repond ce code a la place (429 pour un quota epuise). Sans cette option, aucune station
+   * n'est en service autour du lieu (reponse vide) : un essai qui ouvre le feuillet voit « aucune station ».
+   */
+  readonly river?: {
+    readonly ageMinutes?: number;
+    readonly silent?: readonly string[];
+    readonly status?: number;
+  };
 }
+
+/** La serie de chaque station des captures de Hub'Eau (celle de l'Yzeron est lue a Craponne). */
+const RIVER_SERIES: Readonly<Record<string, string>> = {
+  U472002001: 'hubeau-series-saone-lyon.json',
+  V300002002: 'hubeau-series-rhone-perrache.json',
+  V301502002: 'hubeau-series-yzeron.json',
+};
 
 export async function stubApis(page: Page, options: StubOptions = {}): Promise<void> {
   if (options.clock !== 'external') {
@@ -212,6 +233,34 @@ export async function stubApis(page: Page, options: StubOptions = {}): Promise<v
       fixture(latitude > 50 ? 'marine-dunkerque.json' : 'marine-marseille.json').toString('utf8'),
     ) as MarineCapture;
     return route.fulfill(json(Buffer.from(JSON.stringify(shiftedMarine(capture, '2026-09-28')))));
+  });
+  // Cours d'eau : Hub'Eau repond avec l'en-tete CORS, erreurs comprises. Sans option, aucune station.
+  await page.route('https://hubeau.eaufrance.fr/**', (route) => {
+    const cors = { 'access-control-allow-origin': '*' };
+    const stub = options.river;
+    if (stub?.status !== undefined) {
+      return route.fulfill({ status: stub.status, headers: cors });
+    }
+    const url = new URL(route.request().url());
+    const empty = Buffer.from(JSON.stringify({ count: 0, data: [] }));
+    if (url.pathname.endsWith('/referentiel/stations')) {
+      return route.fulfill(json(stub === undefined ? empty : fixture('hubeau-stations-lyon.json')));
+    }
+    if (stub === undefined) {
+      return route.fulfill(json(empty));
+    }
+    const code = url.searchParams.get('code_entite') ?? '';
+    const file = code.includes(',') ? 'hubeau-probe-lyon.json' : RIVER_SERIES[code];
+    if (file === undefined) {
+      return route.fulfill(json(empty));
+    }
+    const capture = JSON.parse(fixture(file).toString('utf8')) as unknown;
+    const shifted = shiftedObservations(
+      withoutStations(capture, stub.silent ?? []),
+      FIXTURE_NOW.getTime(),
+      stub.ageMinutes ?? 27,
+    );
+    return route.fulfill(json(Buffer.from(JSON.stringify(shifted))));
   });
   // Bulletin d'avalanche. La cle part dans l'en-tete `apikey`, ce qui declenche une requete de controle
   // (OPTIONS) que le vrai service accepte (200, `apikey` permis, toutes origines) : on la repete ici, pour

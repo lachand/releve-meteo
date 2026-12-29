@@ -537,6 +537,54 @@
       </section>
 
       <section>
+        <h2>Les cours d’eau : ce que dit une station</h2>
+        <p>
+          Le feuillet « Cours d’eau » (onglet « Aujourd’hui », replié) donne la dernière mesure de
+          la station de mesure la plus proche qui a transmis : la hauteur d’eau, le débit, ou les
+          deux, avec leur âge, leur évolution sur 3 heures, leurs extrêmes sur 48 heures et une
+          courbe. Relevé ne lit le service (Hub’Eau, Eaufrance) que lorsque le feuillet est ouvert :
+          replié, rien ne part, ni au chargement de la page ni à l’impression. Un feuillet que vous
+          laissez ouvert se lit à chaque affichage de la page.
+        </p>
+        <dl>
+          <dt>Mesurée, ou calculée</dt>
+          <dd>
+            Une valeur que la station a mesurée est marquée « observée ». Une valeur que le
+            producteur calcule à partir d’autres mesures (un débit tiré de la hauteur, par exemple),
+            reconstitue ou interpole est marquée « estimée », avec le mot du producteur : Relevé ne
+            dit jamais « mesuré » d’un débit qui a été calculé. Dans le tableau des valeurs, chaque
+            ligne dit son état.
+          </dd>
+          <dt>Brute, pas encore validée</dt>
+          <dd>
+            Les mesures récentes sont des données brutes : le producteur peut les corriger ou les
+            valider plus tard. Relevé le dit sous chaque valeur, avec l’heure de la mesure et son
+            âge.
+          </dd>
+          <dt>Une station muette</dt>
+          <dd>
+            Une mesure de plus de 2 heures est dite « ancienne ». Au-delà de 3 heures sans rien
+            recevoir, Relevé passe à la station suivante la plus proche et le dit, avec les deux
+            distances. Si aucune station proche ne transmet, il le dit aussi, et ne montre aucune
+            courbe. Un trou dans les mesures reste un trou : la courbe ne l’enjambe pas.
+          </dd>
+          <dt>La hauteur n’est pas la profondeur</dt>
+          <dd>
+            La hauteur est lue à l’échelle de la station, dont le zéro est propre à chaque station :
+            deux hauteurs de deux stations ne se comparent pas, et ce n’est pas la profondeur du
+            cours d’eau. Relevé n’indique pas non plus si la station est en amont ou en aval de chez
+            vous.
+          </dd>
+          <dt>Aucun seuil, aucun verdict</dt>
+          <dd>
+            Ce service ne donne aucun seuil : Relevé ne dit jamais qu’un niveau est haut, bas ou
+            dangereux, et n’annonce pas de crue. La vigilance officielle sur les cours d’eau est
+            celle de Vigicrues, vers laquelle le feuillet renvoie.
+          </dd>
+        </dl>
+      </section>
+
+      <section>
         <h2>Les mesures près de chez vous</h2>
         <p>
           Sous « Maintenant », une phrase dit la dernière mesure faite près du lieu : celle de la
@@ -756,6 +804,10 @@
           <li>
             Il ne dit pas si une sortie en montagne est raisonnable : le bulletin d’avalanche est
             cité, jamais interprété.
+          </li>
+          <li>
+            Il ne dit pas si un cours d’eau est haut, bas ou en crue : les stations donnent des
+            mesures, pas de seuil. La vigilance officielle est celle de Vigicrues.
           </li>
           <li>
             Il ne dit pas quand arroser, semer ou traiter : le sol et l’eau sont des valeurs de

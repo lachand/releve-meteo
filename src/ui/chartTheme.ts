@@ -67,6 +67,20 @@ export function axisX(maxTicks = 8): ScaleOptions<'category'> {
   };
 }
 
+/**
+ * Axe du temps d'une serie dont les mesures ne tombent pas toutes aux memes heures : echelle lineaire en
+ * millisecondes, graduations placees par l'appelant (`afterBuildTicks`) sur des heures pleines locales.
+ */
+export function axisTime(): ScaleOptions<'linear'> {
+  return {
+    type: 'linear',
+    bounds: 'data',
+    ticks: { maxRotation: 0, autoSkip: false, color: faintInk(), font: TICK_FONT },
+    grid: { color: gridColor(), drawTicks: false },
+    border: { color: faintInk() },
+  };
+}
+
 export function axisY(title: string): ScaleOptions<'linear'> {
   return {
     title: { display: true, text: title.toUpperCase(), color: faintInk(), font: TITLE_FONT },
