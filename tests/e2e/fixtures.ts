@@ -227,6 +227,91 @@ export async function openSheetIn(sheet: Locator): Promise<void> {
   }).toPass({ timeout: 15000 });
 }
 
+/**
+ * Arme, dans la page, un journal des clics que le document recoit (en capture, avant toute logique de
+ * l'application) : chacun est range selon qu'il tombe sur le bouton vise ou ailleurs, avec de quoi dire
+ * pourquoi (ou il est tombe, et ou le bouton se tenait a cet instant). Rend le nom du bouton, pour le journal.
+ */
+async function armPressLog(button: Locator): Promise<string> {
+  return button.evaluate((element) => {
+    const win = window as unknown as { __pressLog?: { lines: string[]; stop: () => void } };
+    win.__pressLog?.stop();
+    const label = element.getAttribute('aria-label') ?? element.textContent ?? '?';
+    const lines: string[] = [];
+    const describe = (target: EventTarget | null): string => {
+      if (!(target instanceof Element)) {
+        return '?';
+      }
+      const first = target.classList.item(0);
+      const id = target.id === '' ? '' : `#${target.id}`;
+      return `${target.tagName.toLowerCase()}${id}${first === null ? '' : `.${first}`}`;
+    };
+    const onClick = (event: Event): void => {
+      const target = event.target;
+      const hit = target instanceof Element ? target.closest('button') : null;
+      // Un rendu a pu remplacer le bouton entre-temps : on le reconnait alors a son nom.
+      if (
+        hit !== null &&
+        (hit === element || (hit.getAttribute('aria-label') ?? hit.textContent) === label)
+      ) {
+        lines.push('bouton');
+        return;
+      }
+      const rect = element.getBoundingClientRect();
+      const at =
+        event instanceof MouseEvent
+          ? `${String(Math.round(event.clientX))},${String(Math.round(event.clientY))}`
+          : '?';
+      const where = `${String(Math.round(rect.left))},${String(Math.round(rect.top))}, ${String(Math.round(rect.width))}x${String(Math.round(rect.height))}`;
+      lines.push(
+        `ailleurs, sur ${describe(target)} en (${at}) alors que le bouton tient en (${where})`,
+      );
+    };
+    document.addEventListener('click', onClick, { capture: true });
+    win.__pressLog = {
+      lines,
+      stop: () => document.removeEventListener('click', onClick, { capture: true }),
+    };
+    return label;
+  });
+}
+
+/** Ce que le document a vu depuis que le journal est arme. */
+async function readPressLog(page: Page): Promise<readonly string[]> {
+  return page.evaluate(
+    () => (window as unknown as { __pressLog?: { lines: string[] } }).__pressLog?.lines ?? [],
+  );
+}
+
+const PRESS_ATTEMPTS = 3;
+
+/**
+ * Presse un bouton et ne rend la main que lorsque le document a bien recu le clic SUR LUI. Sous Firefox en CI,
+ * un clic tombe parfois ailleurs (une CI l'a vu arriver sur un `div`, la page ayant bouge sous le pointeur) ou
+ * n'arrive nulle part : le bouton ne reagit pas, et l'essai echoue sur un effet qui ne viendra jamais. Un clic
+ * que le bouton n'a pas recu n'a rien fait : on le recommence (trois appuis au plus), avec une ligne
+ * `[clic perdu]` qui dit ou il est tombe. Un clic recu par le bouton n'est JAMAIS repete, meme sans effet
+ * visible : ce qui s'ensuit (ou non) est l'affaire de l'essai, et un double geste (deux observations, deux
+ * fichiers) fausserait ce qu'il verifie. Pour un bouton qui ne quitte pas la page.
+ */
+export async function pressButton(button: Locator): Promise<void> {
+  const page = button.page();
+  for (let press = 1; press <= PRESS_ATTEMPTS; press += 1) {
+    const label = await armPressLog(button);
+    await button.click();
+    const seen = await readPressLog(page);
+    if (seen.includes('bouton')) {
+      return;
+    }
+    const engine = page.context().browser()?.browserType().name() ?? '?';
+    const said = seen.length === 0 ? "rien n'est arrive au document" : seen.join(' ; ');
+    console.warn(`[clic perdu] ${engine}, ${label}, appui ${String(press)} : ${said}`);
+  }
+  throw new Error(
+    `Le bouton n'a pas recu le clic en ${String(PRESS_ATTEMPTS)} appuis : voir les lignes [clic perdu].`,
+  );
+}
+
 /** Un lieu a enregistrer en favori avant que la page ne s'ouvre (voir `seedFavourites`). */
 export interface SeededPlace {
   readonly name: string;

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { LYON_URL, stubApis } from './apiStub';
-import { expect, test } from './fixtures';
+import { expect, pressButton, test } from './fixtures';
 
 /*
  * Export en tableau (CSV) : ce que l'ecran montre, un fichier, avec l'attribution d'Open-Meteo avant les
@@ -23,11 +23,16 @@ interface Saved {
   readonly rows: readonly (readonly string[])[];
 }
 
-/** Presse un bouton, attend le telechargement et lit le fichier comme le ferait un tableur. */
+/**
+ * Presse un bouton, attend le telechargement et lit le fichier comme le ferait un tableur. Sous Firefox en CI,
+ * un clic tombe parfois a cote du bouton (un essai instable sur K11, aucun telechargement) : `pressButton`
+ * s'assure qu'il l'atteint, et ne le repete jamais une fois recu (un seul fichier).
+ */
 async function saveFrom(page: Page, buttonName: string): Promise<Saved> {
-  const downloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: buttonName }).click();
-  const download = await downloadPromise;
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    pressButton(page.getByRole('button', { name: buttonName })),
+  ]);
   const bytes = await readFile(await download.path());
   const lines = bytes
     .toString('utf8')

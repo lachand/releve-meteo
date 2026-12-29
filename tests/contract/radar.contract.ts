@@ -109,19 +109,21 @@ describe('EUMETSAT : satellite MTG, images des nuages (view.eumetsat.int)', () =
         ageMinutes >= -1,
         `dernière image datée de ${Math.round(-ageMinutes)} minutes dans le futur`,
       );
+      const latest = result.frames.at(-1);
+      if (latest === undefined) {
+        // Un produit en lumiere du jour n'a rien a montrer de nuit : le soleil est trop bas pour l'image. Sa
+        // derniere image publiee est alors celle du coucher du soleil sur le disque : plus vieille que trois
+        // heures, c'est normal (216 minutes vues sur la CI a 1 h 28 UTC), et ne dit rien du service. La
+        // fraicheur ne se juge que quand une image est montrable, ou pour un produit qui vaut de nuit.
+        check(source, product.needsSunlight, 'aucune image pour un produit qui vaut de nuit');
+        note(`${source} : soleil trop bas à Lyon pour la dernière image, image non vérifiée`);
+        return;
+      }
       check(
         source,
         ageMinutes < 180,
         `dernière image vieille de ${Math.round(ageMinutes)} minutes`,
       );
-
-      const latest = result.frames.at(-1);
-      if (latest === undefined) {
-        // Un produit en lumiere du jour n'a rien a montrer de nuit : le soleil est trop bas pour l'image.
-        check(source, product.needsSunlight, 'aucune image pour un produit qui vaut de nuit');
-        note(`${source} : soleil trop bas à Lyon pour la dernière image, image non vérifiée`);
-        return;
-      }
       check(
         source,
         result.frames.length + result.withheld === SATELLITE.frames,

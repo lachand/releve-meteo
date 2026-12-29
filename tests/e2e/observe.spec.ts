@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { stubApis } from './apiStub';
 import AxeBuilder from './axe';
-import { openAllSheets, openLyon, tabByLabel, test } from './fixtures';
+import { openAllSheets, openLyon, pressButton, tabByLabel, test } from './fixtures';
 
 /*
  * Observation rapide : un geste (« Il pleut », « Sec », « Brouillard », « Neige ») sous « Maintenant »,
@@ -20,7 +20,9 @@ function bar(page: Page): Locator {
 async function noteRain(page: Page): Promise<void> {
   const section = bar(page);
   await expect(section).toBeVisible();
-  await section.getByRole('button', { name: 'Il pleut', exact: true }).click();
+  // Sous Firefox en CI, ce clic tombe parfois a cote du bouton (trois essais instables sur K10, le statut
+  // reste vide) : on s'assure qu'il l'atteint, sans jamais le repeter une fois recu (une seule observation).
+  await pressButton(section.getByRole('button', { name: 'Il pleut', exact: true }));
   await expect(section.getByRole('status')).toContainText('Noté');
 }
 

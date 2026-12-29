@@ -49,6 +49,31 @@ async function settle(page: Page): Promise<void> {
   await page.waitForTimeout(600);
 }
 
+/**
+ * Saute d'une minute a chaque essai, jusqu'a ce que la relecture parte. Le retour du reseau arrive a la page de
+ * facon asynchrone (l'evenement `online`, puis le rendu qui pose la minuterie) : un saut unique, fait trop tot,
+ * passe avant que la minuterie n'existe, et celle-ci (30 secondes au moins) court alors en temps reel, bien
+ * au-dela de l'attente de l'essai. C'est ce qu'un essai a fait en CI (mobile-380) : une lecture attendue, une
+ * seule vue, apres 15 secondes. Chaque saut est une minute de plus : la minuterie, quand elle existe, tombe.
+ */
+async function jumpUntilReadAgain(
+  page: Page,
+  reads: { readonly count: () => number },
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        await page.clock.fastForward('01:00');
+        return reads.count();
+      },
+      { timeout: 15000 },
+    )
+    .toBe(2);
+  // Une seule lecture, pas une rafale : l'echeance deja passee ne declenche qu'une relecture.
+  await settle(page);
+  expect(reads.count()).toBe(2);
+}
+
 async function chooseRhythm(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name: 'Réglages' }).click();
   const section = page.getByRole('region', { name: 'Actualisation automatique' });
@@ -117,8 +142,38 @@ test.describe('page ouverte', () => {
     expect(reads.count()).toBe(1);
     await context.setOffline(false);
     // Au retour du réseau l'échéance est passée : une lecture, après le délai minimal de 30 secondes.
-    await page.clock.fastForward('01:00');
-    await expect.poll(reads.count, { timeout: 15000 }).toBe(2);
+    await jumpUntilReadAgain(page, reads);
+  });
+
+  test('relit au retour du réseau même quand la page ne l’apprend qu’après le saut d’horloge', async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'Événements online et offline : Chromium seul');
+    const reads = await openLyonWithRunningClock(page);
+    // La page croit le réseau absent tant que l'essai ne la détrompe pas : le retour qu'elle apprend tard,
+    // après l'horloge, est l'ordre que la CI a produit au hasard.
+    await page.evaluate(() => {
+      const win = window as unknown as { __online: boolean };
+      win.__online = false;
+      Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => win.__online });
+    });
+    await context.setOffline(true);
+    await page.clock.fastForward('03:00:00');
+    await settle(page);
+    expect(reads.count()).toBe(1);
+    await context.setOffline(false);
+    // Le réseau est revenu, la page ne le sait pas encore : elle l'apprend 300 ms (réelles) après le premier
+    // saut. Sa minuterie (30 secondes au moins) est alors posée après l'horloge, et seul un saut de plus la fait
+    // tomber : un saut unique, fait avant, ne trouverait rien.
+    const learning = page.waitForTimeout(300).then(() =>
+      page.evaluate(() => {
+        (window as unknown as { __online: boolean }).__online = true;
+        window.dispatchEvent(new Event('online'));
+      }),
+    );
+    await Promise.all([learning, jumpUntilReadAgain(page, reads)]);
   });
 });
 
