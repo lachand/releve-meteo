@@ -26,7 +26,7 @@ import type { HttpFailure, HttpResult, RequestOptions } from './http';
  * - LA LISTE DES STATIONS est VERIFIEE sur une vraie reponse (lue le 29 decembre 2026, avec l'accord du
  *   proprietaire de la cle, a l'adresse /v2 ci-dessous) : HTTP 200, un fichier texte en piece jointe
  *   (`Content-Type: text/plain; charset=ISO-8859-1`, nom `liste-stations-obs-metropole-om.csv`, 139 551
- *   octets, regenere chaque nuit), des points-virgules, un point decimal, des fins de ligne `\n`, sans BOM,
+ *   octets, `Last-Modified` a 00 h 10 UTC le jour de la lecture), des points-virgules, un point decimal, des fins de ligne `\n`, sans BOM,
  *   l'en-tete `Id_station;Id_omm;Nom_usuel;Latitude;Longitude;Altitude;Date_ouverture;Pack`, 2 146 stations
  *   (metropole et outre-mer), tous les noms en ASCII pur (le charset annonce n'a donc aucun effet). La reponse
  *   porte `Access-Control-Allow-Origin: *` et `apikey` parmi les en-tetes permis ; le pre-controle OPTIONS
