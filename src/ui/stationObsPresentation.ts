@@ -1,5 +1,6 @@
 import { httpStatusOf } from '../data/clients/http';
 import type { HttpFailure } from '../data/clients/http';
+import { STATION_LIST_DETAIL } from '../data/clients/stationObs';
 import { hasSnow } from '../domain/soil';
 import { STATION_OBS, altitudeGapMetres, isOld, readingAgeMinutes } from '../domain/stationObs';
 import type {
@@ -221,5 +222,11 @@ export function failureSentence(failure: HttpFailure): string {
   // Le detail (les intitules vus, ou ce qui manquait) est dit : sans lui, « signalez-le au projet » ne dirait
   // pas quoi corriger. Il ne porte ni la cle ni la position (voir `clients/stationObs.ts`).
   const detail = failure.kind === 'malformed' ? ` Détail : ${failure.detail}.` : '';
-  return `Météo-France a répondu autrement que Relevé ne l’attend : la mesure n’a pas pu être lue. Cette lecture a été écrite d’après la documentation du service, sans réponse réelle à comparer : si cela se répète, signalez-le au projet.${detail}`;
+  // La liste des stations a ete lue pour de vrai (29 decembre 2026) : si elle change, c'est le service. La
+  // mesure horaire, elle, n'a encore jamais ete lue en vrai : on ne pretend pas le contraire.
+  const basis =
+    failure.kind === 'malformed' && failure.detail.startsWith(STATION_LIST_DETAIL)
+      ? 'La liste des stations a été vérifiée sur une vraie réponse le 29 décembre 2026 : le service a peut-être changé. Signalez-le au projet.'
+      : 'Cette lecture a été écrite d’après la documentation du service, sans réponse réelle à comparer : si cela se répète, signalez-le au projet.';
+  return `Météo-France a répondu autrement que Relevé ne l’attend : la mesure n’a pas pu être lue. ${basis}${detail}`;
 }

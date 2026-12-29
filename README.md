@@ -155,9 +155,10 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   nom de la station, sa distance et son altitude, et l'âge de la mesure. Ce sont
   des mesures, marquées observées, jamais mêlées aux prévisions d'ICON ; le bloc
   ne lit la station que quand le feuillet est ouvert, et un capteur que la
-  station ne publie pas est dit, jamais remplacé par un zéro. **Cette lecture est
-  écrite d'après la documentation de Météo-France, sans réponse réelle** (voir
-  BACKLOG.md, tâche K3c).
+  station ne publie pas est dit, jamais remplacé par un zéro. **La liste des
+  stations a été vérifiée sur une vraie réponse** (29 décembre 2026) ; **la
+  mesure horaire est écrite d'après la documentation de Météo-France, sans
+  réponse réelle** (voir BACKLOG.md, tâche K3c).
 - **Actualisation automatique des prévisions** (Réglages) : toutes les heures
   (par défaut), toutes les 2 heures ou jamais. Relevé ouvert, la prévision du
   lieu affiché est relue à l'échéance, sans quitter l'écran, seulement quand la

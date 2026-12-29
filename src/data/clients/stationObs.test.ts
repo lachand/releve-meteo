@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+import { nearbyStations } from '../../domain/stationObs';
 import type { ObsStation } from '../../domain/stationObs';
 import {
   ALL_SENSORS,
@@ -11,6 +12,7 @@ import {
   hourlyRecord,
   stationListCsv,
 } from '../../../tests/fixtures/stationObs';
+import stationListRaw from '../../../tests/fixtures/live/meteofrance-obs-liste-stations.csv?raw';
 import { server } from '../../../tests/msw';
 import { httpStatusOf } from './http';
 import {
@@ -25,9 +27,11 @@ import {
 } from './stationObs';
 
 /*
- * Les reponses sont CONSTRUITES A LA MAIN d'apres le descriptif technique de Meteo-France (tests/fixtures/
- * stationObs.ts) : aucune capture reelle n'existe encore. Ces essais disent ce que le client comprend, pas
- * ce que le service repond.
+ * LA LISTE DES STATIONS est lue sur une VRAIE capture (tests/fixtures/live/meteofrance-obs-liste-stations.csv,
+ * lue le 29 decembre 2026 a 10 h 37 UTC a l'adresse /v2, tronquee a 43 stations sur 2 146). LA MESURE HORAIRE
+ * reste CONSTRUITE A LA MAIN d'apres le descriptif technique de Meteo-France (tests/fixtures/stationObs.ts) :
+ * aucune reponse horaire reelle n'a encore ete lue. Ces essais disent ce que le client comprend, pas ce que
+ * le service repond, sauf ceux de la liste reelle, qui disent ce que le service a repondu.
  */
 
 const KEY = 'cle-de-test-meteofrance-123456';
@@ -79,17 +83,97 @@ describe('adresses', () => {
 });
 
 describe('mapStationList : la liste telle que les fixtures la construisent', () => {
-  it('lit les quatre stations avec leurs coordonnees et leur altitude', () => {
+  it('lit les quatre stations (des lignes reelles du service) avec leurs coordonnees et leur altitude', () => {
     const list = stations(stationListCsv());
     expect(list).toHaveLength(4);
     expect(list[0]).toEqual({
       id: '69029001',
       name: 'LYON-BRON',
-      latitude: 45.7278,
-      longitude: 4.9442,
-      altitude: 198,
+      latitude: 45.721333,
+      longitude: 4.949167,
+      altitude: 202,
     });
-    expect(list[2]?.name).toBe('CHAMONIX-MONT-BLANC');
+    expect(list[2]?.name).toBe('CHAMONIX');
+  });
+
+  it('ecrit la liste dans la forme du service : meme en-tete, meme ordre, meme lecture que la capture reelle', () => {
+    // Les quatre stations des fixtures sont des lignes de la capture : le fichier qu'on en tire se lit comme elle.
+    const header = stationListRaw.split('\n')[0];
+    expect(stationListCsv().split('\n')[0]).toBe(header);
+    const real = new Map(stations(stationListRaw).map((station) => [station.id, station]));
+    for (const station of stations(stationListCsv())) {
+      expect(station).toEqual(real.get(station.id));
+    }
+  });
+});
+
+describe('mapStationList : la liste reelle du service (capture du 29 decembre 2026)', () => {
+  const list = stations(stationListRaw);
+  const byId = (id: string) => list.find((station) => station.id === id);
+
+  it('lit les 43 stations de la capture avec les colonnes que le service publie', () => {
+    // En-tete reel : Id_station;Id_omm;Nom_usuel;Latitude;Longitude;Altitude;Date_ouverture;Pack, separe par
+    // des points-virgules, point decimal, fins de ligne `\n`, sans BOM, numeros de station de huit chiffres.
+    expect(
+      stationListRaw.startsWith(
+        'Id_station;Id_omm;Nom_usuel;Latitude;Longitude;Altitude;Date_ouverture;Pack\n',
+      ),
+    ).toBe(true);
+    expect(list).toHaveLength(43);
+    expect(new Set(list.map((station) => station.id)).size).toBe(43);
+    expect(byId('69029001')).toEqual({
+      id: '69029001',
+      name: 'LYON-BRON',
+      latitude: 45.721333,
+      longitude: 4.949167,
+      altitude: 202,
+    });
+  });
+
+  it('garde les noms tels que le service les publie : apostrophe, tiret, souligne', () => {
+    expect(byId('69123002')?.name).toBe("LYON TETE D'OR");
+    expect(byId('97415550')?.name).toBe("L'ERMITAGE - CIRAD");
+    expect(byId('01027003')?.name).toBe('BALAN_AERO');
+    expect(byId('69204002')?.name).toBe('ST-GENIS-LAVAL');
+  });
+
+  it('garde le signe des coordonnees : ouest du meridien de Greenwich, hemisphere sud, ouest de 180 degres', () => {
+    expect(byId('14047002')).toMatchObject({ latitude: 49.274833, longitude: -0.712333 });
+    expect(byId('98833002')).toMatchObject({
+      latitude: -21.4555,
+      longitude: 165.767333,
+      altitude: 571,
+    });
+    expect(byId('98611001')).toMatchObject({ latitude: -14.307833, longitude: -178.121 });
+  });
+
+  it('lit une station de haute montagne sans l’ecarter (3 845 m) et une station au niveau de la mer', () => {
+    expect(byId('74056006')).toMatchObject({ name: 'AIGUILLE DU MIDI', altitude: 3845 });
+    expect(byId('13054001')).toMatchObject({ name: 'MARIGNANE', altitude: 6 });
+  });
+
+  it('trouve autour de Lyon 31 stations a moins de 50 km, dont les deux plus proches sont du pack ETENDU', () => {
+    const near = nearbyStations(list, 45.764, 4.8357);
+    expect(near).toHaveLength(31);
+    expect(near.slice(0, 3).map((station) => station.name)).toEqual([
+      "LYON TETE D'OR",
+      'ST-GENIS-LAVAL',
+      'LYON-BRON',
+    ]);
+    // La colonne Pack (RADOME ou ETENDU) n'est pas lue par l'application : on ne sait pas encore laquelle porte
+    // des capteurs de sol (il faudrait une mesure horaire reelle de chaque), donc on ne trie pas dessus.
+    const packs = new Map(
+      stationListRaw
+        .split('\n')
+        .slice(1)
+        .filter((line) => line !== '')
+        .map((line) => [line.split(';')[0] ?? '', line.split(';')[7] ?? ''] as const),
+    );
+    expect(near.slice(0, 3).map((station) => packs.get(station.id))).toEqual([
+      'ETENDU',
+      'ETENDU',
+      'RADOME',
+    ]);
   });
 });
 
@@ -109,6 +193,16 @@ describe('mapStationList : formes de fichier tolerees', () => {
       '69029001,"LYON, BRON ""AERO""",45.7278,4.9442,198',
     ].join('\n');
     expect(stations(csv)[0]?.name).toBe('LYON, BRON "AERO"');
+  });
+
+  it('prend le point-virgule quand l’en-tete compte autant de points-virgules que de virgules', () => {
+    // Le service publie avec des points-virgules : a egalite, c'est lui qui l'emporte, pas la virgule.
+    const csv = 'Id_station;Latitude;Longitude;Nom,a,b,c\n69029001;45.7278;4.9442;LYON';
+    expect(stations(csv)[0]).toMatchObject({
+      id: '69029001',
+      latitude: 45.7278,
+      longitude: 4.9442,
+    });
   });
 
   it('lit un fichier separe par des tabulations', () => {
@@ -385,6 +479,30 @@ describe('fetchStationList et fetchHourlyReading', () => {
     expect(seen[1]?.url).toContain('id_station=69029001');
   });
 
+  it('lisent la liste telle que le service la sert : un fichier texte en piece jointe, annonce en ISO-8859-1', async () => {
+    // En-tetes reels de la reponse du 29 decembre 2026 : Content-Type: text/plain; charset=ISO-8859-1 et
+    // Content-Disposition: attachment; filename="liste-stations-obs-metropole-om.csv". Les noms de la liste
+    // sont tous en ASCII (2 146 sur 2 146) : lire le corps en UTF-8 donne les memes lettres.
+    server.use(
+      http.get(
+        buildStationListUrl(),
+        () =>
+          new HttpResponse(stationListRaw, {
+            headers: {
+              'content-type': 'text/plain; charset=ISO-8859-1',
+              'content-disposition': 'attachment; filename="liste-stations-obs-metropole-om.csv"',
+            },
+          }),
+      ),
+    );
+    const result = await fetchStationList(KEY, { retries: 0 });
+    expect(result.ok).toBe(true);
+    expect(result.ok && result.value).toHaveLength(43);
+    expect(result.ok && result.value.find((station) => station.id === '69029001')?.name).toBe(
+      'LYON-BRON',
+    );
+  });
+
   it('disent le code d’un refus de cle (401), d’un abonnement absent (403), d’une station muette (404)', async () => {
     for (const status of [401, 403, 404]) {
       server.use(
@@ -461,7 +579,7 @@ describe('fetchStationObs : la station la plus proche qui mesure le sol ou la ne
     const calls = serve({ '69029001': hourlyJson(BRON, recent, ALL_SENSORS) });
     const result = await observe();
     expect(result.ok && result.value.found?.station.id).toBe('69029001');
-    expect(result.ok && result.value.found?.station.distanceKm).toBe(9.3);
+    expect(result.ok && result.value.found?.station.distanceKm).toBe(10);
     expect(result.ok && result.value.found?.reading.soil.cm10).toBe(15.6);
     expect(result.ok && result.value).toMatchObject({ radiusKm: 50, nearby: 2, passedOver: 0 });
     expect(calls.read).toEqual(['69029001']);

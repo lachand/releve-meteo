@@ -118,8 +118,9 @@ export interface StubOptions {
   };
   /**
    * Observations des stations de Meteo-France (API « Donnees d'observation », `public-api.meteofrance.fr/public/DPObs/v2`) :
-   * des reponses CONSTRUITES A LA MAIN de tests/fixtures/stationObs.ts (pas des captures : aucune lecture reelle
-   * n'a pu etre faite), la liste des stations autour de Lyon puis la mesure horaire de chacune. `values` : les
+   * la liste des stations (quatre lignes REELLES du service, servie comme il la sert : fichier texte annonce en
+   * ISO-8859-1, en piece jointe) puis la mesure horaire de chacune, CONSTRUITE A LA MAIN d'apres la documentation
+   * (tests/fixtures/stationObs.ts : aucune mesure horaire reelle n'a encore ete lue). `values` : les
    * valeurs de la mesure (une station qui mesure tout, par defaut) ; `ageMinutes` : l'age de la mesure a
    * l'instant fige (30 par defaut) ; `silent` : numeros de stations qui n'ont rien publie (404) ; `listStatus` et
    * `status` : repondent ce code a la place, pour la liste et pour la mesure. Sans cette option, l'API repond 403,
@@ -158,8 +159,12 @@ function fulfillStationObs(
       ? failure(stub.listStatus)
       : route.fulfill({
           status: 200,
-          contentType: 'text/csv; charset=utf-8',
-          headers: cors,
+          // Les en-tetes reels de la reponse du 29 decembre 2026 : un fichier texte en piece jointe.
+          contentType: 'text/plain; charset=ISO-8859-1',
+          headers: {
+            ...cors,
+            'content-disposition': 'attachment; filename="liste-stations-obs-metropole-om.csv"',
+          },
           body: stationListCsv(),
         });
   }

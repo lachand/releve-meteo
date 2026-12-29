@@ -22,11 +22,21 @@ import type { HttpFailure, HttpResult, RequestOptions } from './http';
  * `format` (json, csv ou geojson). Reponses : 200 (« si une liste vide est renvoyee : station absente ou
  * inexistante »), 400 (parametres), 404 (jeu de donnees inexistant).
  *
- * ATTENTION : le swagger ne decrit PAS le contenu des reponses (aucun schema). La liste des stations (en-tetes
- * du CSV) et la forme de la mesure horaire restent ecrites d'apres la documentation de Meteo-France
- * (descriptif technique de juin 2026), SANS reponse reelle : elles sont lues avec tolerance, et une forme
- * inconnue est dite `malformed`, jamais devinee. Voir « Ecarts constates » du BACKLOG (2026-12-29) et
- * tests/fixtures/README.md.
+ * ATTENTION : le swagger ne decrit PAS le contenu des reponses (aucun schema). Deux choses distinctes :
+ * - LA LISTE DES STATIONS est VERIFIEE sur une vraie reponse (lue le 29 decembre 2026, avec l'accord du
+ *   proprietaire de la cle, a l'adresse /v2 ci-dessous) : HTTP 200, un fichier texte en piece jointe
+ *   (`Content-Type: text/plain; charset=ISO-8859-1`, nom `liste-stations-obs-metropole-om.csv`, 139 551
+ *   octets, regenere chaque nuit), des points-virgules, un point decimal, des fins de ligne `\n`, sans BOM,
+ *   l'en-tete `Id_station;Id_omm;Nom_usuel;Latitude;Longitude;Altitude;Date_ouverture;Pack`, 2 146 stations
+ *   (metropole et outre-mer), tous les noms en ASCII pur (le charset annonce n'a donc aucun effet). La reponse
+ *   porte `Access-Control-Allow-Origin: *` et `apikey` parmi les en-tetes permis ; le pre-controle OPTIONS
+ *   d'un navigateur n'a pas ete lu. La colonne `Pack` (ETENDU ou RADOME) n'est pas lue : on ne sait pas si
+ *   elle dit quels capteurs une station porte. La capture tronquee est tests/fixtures/live/meteofrance-obs-
+ *   liste-stations.csv.
+ * - LA MESURE HORAIRE reste ecrite d'apres la documentation de Meteo-France (descriptif technique de juin
+ *   2026), SANS reponse reelle : elle est lue avec tolerance, et une forme inconnue est dite `malformed`,
+ *   jamais devinee.
+ * Voir « Ecarts constates » du BACKLOG (2026-12-29) et tests/fixtures/README.md.
  *
  * La cle ne part que dans l'en-tete `apikey` de ces requetes, vers ce seul service : jamais dans l'adresse,
  * jamais dans un echec renvoye, jamais dans une cle de cache. Aucune requete ne porte la position du lieu :
@@ -50,6 +60,12 @@ export function buildHourlyUrl(stationId: string): string {
 function malformed(detail: string): HttpResult<never> {
   return { ok: false, failure: { kind: 'malformed', detail } };
 }
+
+/**
+ * Debut du detail d'un echec de la LISTE des stations (verifiee sur une vraie reponse), par opposition a celui
+ * de la mesure horaire (pas encore lue en vrai) : la phrase montree a l'utilisateur ne dit pas la meme chose.
+ */
+export const STATION_LIST_DETAIL = 'liste de stations';
 
 // ---------------------------------------------------------------------------------------------------------
 // La liste des stations (CSV)
@@ -159,7 +175,7 @@ export function mapStationList(csv: string): HttpResult<readonly ObsStation[]> {
       .map((cell) => cell.trim())
       .join(' | ')
       .slice(0, 160);
-    return malformed(`liste de stations : colonnes inconnues (${seen})`);
+    return malformed(`${STATION_LIST_DETAIL} : colonnes inconnues (${seen})`);
   }
   const nameColumn = columnOf(header, NAME_COLUMNS);
   const altitudeColumn = columnOf(header, ALTITUDE_COLUMNS);
@@ -194,7 +210,7 @@ export function mapStationList(csv: string): HttpResult<readonly ObsStation[]> {
     });
   }
   if (stations.length === 0) {
-    return malformed('liste de stations : aucune ligne lisible');
+    return malformed(`${STATION_LIST_DETAIL} : aucune ligne lisible`);
   }
   return { ok: true, value: stations };
 }

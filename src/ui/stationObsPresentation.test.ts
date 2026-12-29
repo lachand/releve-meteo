@@ -273,10 +273,23 @@ describe('failureSentence et refusesKey', () => {
     expect(failureSentence(malformed('HTTP 418'))).toContain('HTTP 418');
   });
 
-  it('dit, pour une forme de reponse inattendue, que la lecture suit la documentation et non une reponse reelle', () => {
+  it('dit, pour une liste de stations inattendue, qu’elle a ete verifiee sur une vraie reponse : c’est le service qui a peut-etre change', () => {
+    // Lue pour de vrai le 29 decembre 2026 (2 146 stations, colonnes attendues) : on ne dit plus « sans reponse reelle ».
     const sentence = failureSentence(malformed('liste de stations : colonnes inconnues (a | b)'));
     expect(sentence).toContain('autrement que Relevé ne l’attend');
+    expect(sentence).toContain('vérifiée sur une vraie réponse le 29 décembre 2026');
+    expect(sentence).toContain('le service a peut-être changé');
+    expect(sentence).not.toContain('sans réponse réelle');
+    expect(failureSentence(malformed('liste de stations : aucune ligne lisible'))).toContain(
+      'vérifiée sur une vraie réponse',
+    );
+  });
+
+  it('dit, pour une mesure horaire inattendue, que la lecture suit la documentation et non une reponse reelle (pas encore lue)', () => {
+    const sentence = failureSentence(malformed('réponse sans mesure datée'));
+    expect(sentence).toContain('autrement que Relevé ne l’attend');
     expect(sentence).toContain('sans réponse réelle');
+    expect(sentence).not.toContain('vérifiée sur une vraie réponse');
   });
 
   it('ajoute ce que le client a vu (les intitulés), pour qu’un signalement dise quoi corriger', () => {

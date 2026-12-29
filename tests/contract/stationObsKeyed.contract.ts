@@ -7,9 +7,11 @@ import { LYON, UNREACHABLE, check, expectOk, note } from './support';
 
 /*
  * Observations des stations de Meteo-France (K3b), lues avec une vraie cle : la seule facon de voir si la
- * liste des stations et la mesure horaire ont la forme que le code attend. Le code a ete ecrit d'apres la
- * documentation, SANS reponse reelle (voir « Ecarts constates » du BACKLOG, 29 decembre 2026) : ce controle est
- * la premiere occasion de le verifier, et le restera chaque semaine. Comme celui du bulletin d'avalanche, il
+ * liste des stations et la mesure horaire ont la forme que le code attend. La LISTE a ete lue pour de vrai le
+ * 29 decembre 2026 (HTTP 200, 2 146 stations, colonnes attendues : tests/fixtures/live/meteofrance-obs-liste-
+ * stations.csv) ; la MESURE HORAIRE, elle, a ete ecrite d'apres la documentation, SANS reponse reelle (voir
+ * « Ecarts constates » du BACKLOG, 29 decembre 2026) : ce controle est la premiere occasion de la verifier, et
+ * veillera chaque semaine sur les deux. Comme celui du bulletin d'avalanche, il
  * n'est lu QUE dans la variable d'environnement METEOFRANCE_API_KEY (un secret du depot, facultatif : sans lui
  * ce controle est ignore, et jamais rouge), n'ecrit jamais la cle, et ne part jamais sur une PR (le quota de la
  * cle est celui de son proprietaire). Deux appels par essai : la liste, puis la mesure de la station la plus
@@ -45,7 +47,20 @@ describe.skipIf(KEY.trim() === '' || ON_PULL_REQUEST)(
         }
       }
       const stations = expectOk(SOURCE, list);
-      check(SOURCE, stations.length >= 100, `la liste ne compte que ${stations.length} stations`);
+      // 2 146 le 29 decembre 2026 (metropole et outre-mer) : moins de 1 000 dirait un fichier tronque.
+      check(
+        SOURCE,
+        stations.length >= 1000,
+        `la liste ne compte que ${stations.length} stations (2 146 le 29 décembre 2026)`,
+      );
+      // Le service annonce ISO-8859-1 pour un fichier qui est aujourd'hui en ASCII pur, et `response.text()` lit
+      // en UTF-8 : un nom accentue en Latin-1 deviendrait U+FFFD. Mieux vaut le dire que l'afficher.
+      const damaged = stations.filter((station) => station.name.includes('\uFFFD'));
+      check(
+        SOURCE,
+        damaged.length === 0,
+        `${damaged.length} noms de stations portent un caractère de remplacement (U+FFFD) : le fichier n’est plus en ASCII ni en UTF-8, ajouter la lecture en ISO-8859-1`,
+      );
 
       const near = nearbyStations(stations, LYON.latitude, LYON.longitude);
       check(SOURCE, near.length > 0, 'aucune station à moins de 50 km de Lyon');

@@ -11,8 +11,9 @@ import { NO_SENSORS, WINTER_SENSORS } from '../fixtures/stationObs';
  * eau » : lus seulement quand l'utilisateur ouvre le feuillet, et seulement avec sa cle personnelle. Le service
  * est bouche (tests/e2e/apiStub.ts) par des reponses CONSTRUITES A LA MAIN d'apres la documentation de
  * Meteo-France (tests/fixtures/stationObs.ts) : ces essais disent ce que l'application fait d'une reponse de
- * cette forme, pas ce que le service repond en vrai. Depuis le centre de Lyon 6e, Bron est a 9,3 km, Saint-
- * Exupery a 19,5 km (calcule a part, rayon de 6371 km) ; l'instant fige est 15h27 a Paris.
+ * cette forme, pas ce que le service repond en vrai. Depuis le centre de Lyon 6e, Bron (ligne reelle de la liste
+ * du service) est a 10 km, Saint-Exupery a 19,4 km (calcule a part, rayon de 6371 km) ; l'instant fige est
+ * 15h27 a Paris.
  */
 
 const SHEET = 'Sol, neige et eau';
@@ -120,7 +121,7 @@ test('avec une cle : replie, rien n’est lu ; ouvert, la station la plus proche
   await openSheetIn(panel);
   await expect(
     panel.getByText(
-      'LYON-BRON (station 69029001), à 9,3 km du lieu, à 198 m d’altitude (28 m plus haut que le lieu).',
+      'LYON-BRON (station 69029001), à 10 km du lieu, à 202 m d’altitude (32 m plus haut que le lieu).',
     ),
   ).toBeVisible({ timeout: 15000 });
   await expect(panel.getByText('Mesure de 14h57, il y a 30 min.')).toBeVisible();
@@ -185,7 +186,7 @@ test('une station qui ne mesure ni le sol ni la neige est passee ; la suivante e
   await expect(panel).toBeVisible({ timeout: 20000 });
   await openSheetIn(panel);
   await expect(
-    panel.getByText(/LYON-ST EXUPERY \(station 69299001\), à 19,5\skm du lieu/),
+    panel.getByText(/LYON-ST EXUPERY \(station 69299001\), à 19,4\skm du lieu/),
   ).toBeVisible({
     timeout: 15000,
   });
