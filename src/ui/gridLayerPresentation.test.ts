@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { gridPoints } from '../domain/grid';
 import type { ForecastGrid, GridSeries } from '../domain/grid';
 import {
+  borrowedSnowNotice,
   layerCaption,
   layerLabel,
   layerLegend,
@@ -162,6 +163,34 @@ describe('layerSummary, neige', () => {
       'Neige non fournie par le modèle sur ces 24 heures.',
     );
   });
+
+  it('nomme le modele dont la neige est lue quand ce n’est pas celui de la carte', () => {
+    expect(
+      layerSummary({
+        grid: gridOf(),
+        index: 0,
+        layer: 'neige',
+        windUnit: 'kmh',
+        snowModelLabel: 'AROME France',
+      }),
+    ).toBe('Neige non fournie par AROME France sur ces 24 heures.');
+  });
+});
+
+describe('borrowedSnowNotice', () => {
+  const names = { mapModelLabel: 'AROME', donorLabel: 'AROME France' } as const;
+
+  it('dit pourquoi la neige est lue chez un voisin, tant qu’elle se charge', () => {
+    expect(borrowedSnowNotice({ ...names, status: 'loading' })).toBe(
+      'AROME ne fournit pas la neige : la carte la lit chez AROME France, elle se charge…',
+    );
+  });
+
+  it('dit que la couche reste vide quand le voisin ne l’a pas donnee, sans la lire comme un zero', () => {
+    expect(borrowedSnowNotice({ ...names, status: 'unavailable' })).toBe(
+      'AROME ne fournit pas la neige, et AROME France ne l’a pas donnée pour l’instant : la couche reste vide.',
+    );
+  });
 });
 
 describe('layerLegend', () => {
@@ -244,6 +273,26 @@ describe('layerCaption', () => {
     expect(text).toContain('pas l’épaisseur');
     expect(text).toContain('Aucune quantité de neige observée');
     expect(text).toContain('le radar plus haut dit seulement où il neige');
+  });
+
+  it('dit pour la neige d’un voisin que ce n’est pas celle du modele de la carte, et pourquoi', () => {
+    const text = plain(
+      layerCaption({
+        ...base,
+        layer: 'neige',
+        modelLabel: 'AROME France',
+        resolutionKm: 2.5,
+        mapModelLabel: 'AROME',
+      }) ?? '',
+    );
+    expect(text).toContain(
+      'Neige prévue par AROME France, et non par AROME : AROME ne la fournit pas, la carte la lit donc chez son voisin du même producteur (maille 2,5 km), une case tous les 12,5 km, cumulée sur les 24 heures',
+    );
+    // Le reste du texte est celui de la neige : fraiche, aucune mesure, le radar.
+    expect(text).toContain('la hauteur de neige fraîche que le modèle compte faire tomber');
+    expect(text).toContain('Aucune quantité de neige observée');
+    // Sans voisin, le texte ne parle d'aucun autre modele.
+    expect(plain(layerCaption({ ...base, layer: 'neige' }) ?? '')).not.toContain('et non par');
   });
 
   it('renvoie la legende de la pluie et de la temperature au composant, qui garde la sienne', () => {

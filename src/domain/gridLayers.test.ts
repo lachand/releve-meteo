@@ -3,12 +3,18 @@ import type { AerodromeReport } from './aerodromes';
 import { gridPoints } from './grid';
 import type { ForecastGrid, GridSeries } from './grid';
 import {
+  SNOW_DONORS,
   SNOW_WINDOW_HOURS,
   gridObservations,
+  hasSnowfall,
   lastSnowStart,
+  snowDonorOf,
   snowTotals,
   windCells,
+  withBorrowedSnow,
 } from './gridLayers';
+import { MODEL_SPECS } from './models';
+import type { ModelId } from './types';
 
 /*
  * Ce que les couches vent, rafales et neige de la carte de prevision tirent de la grille, et les
@@ -248,5 +254,131 @@ describe('gridObservations', () => {
     expect(
       gridObservations({ grid, origin: CENTER, reports: [future], now: NOW })[0]?.ageMinutes,
     ).toBe(0);
+  });
+});
+
+describe('hasSnowfall', () => {
+  it('dit faux quand toute la serie est absente : le modele ne fournit pas la neige', () => {
+    expect(hasSnowfall(gridOf(3))).toBe(false);
+  });
+
+  it('dit faux sans aucune echeance', () => {
+    expect(hasSnowfall(gridOf(0))).toBe(false);
+  });
+
+  it('dit vrai des qu’une valeur est connue, et un zero est une valeur', () => {
+    const zeroes = gridOf(3, {
+      snowfall: rows(3, (row, point) => (row === 2 && point === 4 ? 0 : null)),
+    });
+    expect(hasSnowfall(zeroes)).toBe(true);
+    expect(hasSnowfall(gridOf(2, { snowfall: rows(2, () => 0.4) }))).toBe(true);
+  });
+});
+
+describe('snowDonorOf', () => {
+  it('donne AROME France a AROME : sa neige arrive entierement a null (reponse reelle du 29 decembre 2026)', () => {
+    expect(snowDonorOf('arome')).toBe('arome_france');
+  });
+
+  it('ne donne rien aux modeles qui fournissent eux-memes la neige', () => {
+    const others: readonly ModelId[] = [
+      'arome_france',
+      'arpege',
+      'icon_d2',
+      'icon_eu',
+      'ecmwf',
+      'gfs',
+    ];
+    for (const model of others) {
+      expect(snowDonorOf(model)).toBeNull();
+    }
+  });
+
+  it('ne s’appuie que sur des modeles que la fiche dit capables : meme producteur, meme domaine, neige fournie', () => {
+    for (const [model, donor] of Object.entries(SNOW_DONORS) as [ModelId, ModelId][]) {
+      expect(MODEL_SPECS[model].missingHourly).toContain('snowfall');
+      expect(MODEL_SPECS[donor].missingHourly).not.toContain('snowfall');
+      expect(MODEL_SPECS[donor].producer).toBe(MODEL_SPECS[model].producer);
+      expect(MODEL_SPECS[donor].domain).toBe(MODEL_SPECS[model].domain);
+      // Un emprunt ne s'enchaine pas : le prete n'emprunte lui-meme rien.
+      expect(snowDonorOf(donor)).toBeNull();
+    }
+  });
+});
+
+describe('withBorrowedSnow', () => {
+  const donorSnow = rows(4, (row, point) => (point === 8 ? null : 0.1 * (row + 1)));
+
+  it('pose la neige du voisin a la place de celle du modele, et nomme le voisin', () => {
+    const main = gridOf(4, { temperature: rows(4, () => 12), windGusts: rows(4, () => 30) });
+    const donor = gridOf(4, {
+      model: 'arome_france',
+      snowfall: donorSnow,
+      temperature: rows(4, () => 99),
+    });
+    const merged = withBorrowedSnow(main, donor);
+    expect(merged).not.toBeNull();
+    expect(merged?.snowfall).toEqual(donorSnow);
+    expect(merged?.snowfallFrom).toBe('arome_france');
+    // Le reste est celui du modele de la carte, pas du voisin.
+    expect(merged?.model).toBe('arome');
+    expect(merged?.temperature).toBe(main.temperature);
+    expect(merged?.windGusts).toBe(main.windGusts);
+    expect(merged?.times).toBe(main.times);
+    expect(merged?.provenance).toBe('forecast');
+    // Rien n'est modifie en place.
+    expect(main.snowfall).not.toBe(donorSnow);
+    expect(main.snowfallFrom).toBeUndefined();
+  });
+
+  it('aligne les heures par leur date, jamais par leur rang', () => {
+    const main = gridOf(4);
+    const shifted = gridOf(4, {
+      model: 'arome_france',
+      // Le voisin commence une heure plus tard : sa premiere ligne est celle de la deuxieme heure du modele.
+      times: main.times.slice(1).concat('2026-09-28T16:00'),
+      snowfall: rows(4, (row) => 1 + row),
+    });
+    const merged = withBorrowedSnow(main, shifted);
+    // La premiere heure du modele n'existe pas chez le voisin : null, pas la premiere ligne du voisin.
+    expect(merged?.snowfall[0]?.[0]).toBeNull();
+    // Les suivantes retrouvent leur propre date : 13 h est la premiere ligne du voisin, 14 h la deuxieme...
+    expect(merged?.snowfall[1]?.[0]).toBe(1);
+    expect(merged?.snowfall[2]?.[0]).toBe(2);
+    expect(merged?.snowfall[3]?.[0]).toBe(3);
+    // 16 h, la derniere ligne du voisin, n'est pas une heure de la grille du modele : elle est ecartee.
+    expect(merged?.snowfall).toHaveLength(4);
+  });
+
+  it('laisse null une heure que le voisin ne donne pas, sans la completer par un zero', () => {
+    const main = gridOf(3);
+    const donor = gridOf(2, {
+      model: 'arome_france',
+      times: main.times.slice(1),
+      snowfall: rows(2, () => 0.5),
+    });
+    const merged = withBorrowedSnow(main, donor);
+    expect(merged?.snowfall[0]).toEqual(Array.from({ length: 9 }, () => null));
+    expect(merged?.snowfall[1]?.[0]).toBe(0.5);
+    expect(merged?.snowfall[2]?.[0]).toBe(0.5);
+  });
+
+  it('garde un zero du voisin comme un zero et une valeur absente comme absente', () => {
+    const main = gridOf(1);
+    const donor = gridOf(1, { model: 'arome_france', snowfall: [[0, null, 0, 0, 0, 0, 0, 0, 0]] });
+    const row = withBorrowedSnow(main, donor)?.snowfall[0];
+    expect(row?.[0]).toBe(0);
+    expect(row?.[1]).toBeNull();
+  });
+
+  it('refuse deux grilles qui ne se superposent pas : autre nombre de points ou autres coordonnees', () => {
+    const main = gridOf(2);
+    const smaller = { ...gridOf(2, { model: 'arome_france' }), points: main.points.slice(0, 4) };
+    expect(withBorrowedSnow(main, smaller)).toBeNull();
+    const moved = gridOf(2, {
+      model: 'arome_france',
+      points: gridPoints({ latitude: 46, longitude: 5 }, 3, STEP),
+    });
+    expect(withBorrowedSnow(main, moved)).toBeNull();
   });
 });

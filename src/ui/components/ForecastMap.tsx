@@ -4,7 +4,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AerodromeReport } from '../../domain/aerodromes';
 import { cellBounds, lastCoveredIndex, thunderCells, valueRange } from '../../domain/grid';
 import type { ForecastGrid } from '../../domain/grid';
-import { SNOW_WINDOW_HOURS, gridObservations } from '../../domain/gridLayers';
+import {
+  SNOW_WINDOW_HOURS,
+  gridObservations,
+  hasSnowfall,
+  withBorrowedSnow,
+} from '../../domain/gridLayers';
 import { MODEL_SPECS } from '../../domain/models';
 import { PHENOMENON_THRESHOLDS } from '../../domain/phenomena';
 import type { RiskLevel } from '../../domain/phenomena';
@@ -14,6 +19,7 @@ import { formatCompact, formatDayHour, formatTemperature } from '../format';
 import { LAYER_ORDER, RAIN_MIN_MM, paintCells } from '../forecastPaint';
 import type { ForecastLayer } from '../forecastPaint';
 import {
+  borrowedSnowNotice,
   lastLayerIndex,
   layerCaption,
   layerLabel,
@@ -85,6 +91,17 @@ interface ForecastMapProps {
    * carte n'en pose aucun et ne dit rien.
    */
   readonly observations?: readonly AerodromeReport[] | null;
+  /**
+   * Le voisin dont lire la neige quand le modele de la carte ne la fournit pas (AROME : toute la serie
+   * est absente). La grille du voisin n'est demandee, par `onRequest`, qu'au choix de la couche Neige :
+   * 81 appels de plus au quota. La neige lue chez lui est nommee a l'ecran ; le reste de la carte reste
+   * celui du modele.
+   */
+  readonly snowDonor?: {
+    readonly model: ModelId;
+    readonly state: DatasetState<ForecastGrid>;
+    readonly onRequest: () => void;
+  };
 }
 
 function currentHourIso(now: Date): LocalIsoHour {
@@ -118,7 +135,15 @@ function frameSummary(
     return `Écart maximal entre les modèles sur la zone : ${formatCompact(Math.round(Math.max(...known) * 10) / 10)} ${unit}.`;
   }
   if (layer === 'vent' || layer === 'rafales' || layer === 'neige') {
-    return layerSummary({ grid, index, layer, windUnit });
+    const snowModelLabel =
+      grid.snowfallFrom === undefined ? undefined : MODEL_LABELS[grid.snowfallFrom];
+    return layerSummary({
+      grid,
+      index,
+      layer,
+      windUnit,
+      ...(snowModelLabel === undefined ? {} : { snowModelLabel }),
+    });
   }
   if (layer === 'orage') {
     const cells = thunderCells(grid, index);
@@ -171,6 +196,7 @@ export function ForecastMap({
   onOpenPoint,
   windUnit = 'kmh',
   observations = null,
+  snowDonor,
 }: ForecastMapProps) {
   const isSpread = spread !== undefined;
   const picker = useMapPicker(onOpenPoint);
@@ -183,7 +209,23 @@ export function ForecastMap({
   const [chosenIndex, setChosenIndex] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
 
-  const grid = state.status === 'ready' ? state.value : null;
+  const mainGrid = state.status === 'ready' ? state.value : null;
+  // Neige : le modele de la carte ne la fournit pas (AROME : toute la serie est absente). La carte la lit
+  // chez son voisin, demandee au choix de la couche, et le dit ; les autres couches restent celles du modele.
+  const lacksSnow = useMemo(
+    () => !isSpread && mainGrid !== null && !hasSnowfall(mainGrid),
+    [isSpread, mainGrid],
+  );
+  const neighbourState = snowDonor?.state;
+  const neighbourGrid = neighbourState?.status === 'ready' ? neighbourState.value : null;
+  const borrowed = useMemo(
+    () =>
+      lacksSnow && mainGrid !== null && neighbourGrid !== null
+        ? withBorrowedSnow(mainGrid, neighbourGrid)
+        : null,
+    [lacksSnow, mainGrid, neighbourGrid],
+  );
+  const grid = borrowed ?? mainGrid;
   const nowHour = currentHourIso(now);
   const covered = grid === null ? -1 : lastCoveredIndex(grid);
   const startIndex = useMemo(() => {
@@ -208,6 +250,14 @@ export function ForecastMap({
   );
   // Par defaut, la pluie s'il en tombe dans les 48 h ; sinon la temperature.
   const layer: MapLayer = chosenLayer ?? (hasRain ? 'pluie' : 'temperature');
+  // La neige du voisin se demande au premier choix de la couche, jamais a l'ouverture de la carte.
+  const requestSnow = snowDonor?.onRequest;
+  const wantsSnow = layer === 'neige' && lacksSnow && neighbourState?.status === 'idle';
+  useEffect(() => {
+    if (wantsSnow && requestSnow !== undefined) {
+      requestSnow();
+    }
+  }, [wantsSnow, requestSnow]);
   // La neige se cumule sur les 24 heures qui suivent : son curseur s'arrete 24 heures avant la fin du modele.
   const lastIndex = lastLayerIndex({ layer, covered, startIndex });
   const index = Math.min(Math.max(chosenIndex ?? startIndex, startIndex), Math.max(lastIndex, 0));
@@ -277,14 +327,18 @@ export function ForecastMap({
     };
   }, [place.latitude, place.longitude, place.alias, place.name, attachPicker]);
 
-  // Cases de la grille, creees une fois par grille.
+  // Cases de la grille, creees une fois par jeu de points. Elles ne dependent que des points et du pas : la
+  // neige d'un voisin, qui change la grille sans les changer, ne les recree pas et ne recadre pas la carte
+  // (le zoom et la position de l'utilisateur restent).
+  const cellPoints = grid?.points ?? null;
+  const cellStepKm = grid?.stepKm ?? null;
   useEffect(() => {
     const map = mapRef.current;
-    if (map === null || grid === null) {
+    if (map === null || cellPoints === null || cellStepKm === null) {
       return;
     }
-    const cells = grid.points.map((point): Cell => {
-      const bounds = cellBounds(point, grid.stepKm);
+    const cells = cellPoints.map((point): Cell => {
+      const bounds = cellBounds(point, cellStepKm);
       const rect = L.rectangle(
         [
           [bounds.south, bounds.west],
@@ -328,7 +382,7 @@ export function ForecastMap({
       frame?.remove();
       cellsRef.current = [];
     };
-  }, [grid]);
+  }, [cellPoints, cellStepKm]);
 
   // Image courante : couleur et valeur de chaque case, decidees par paintCells.
   useEffect(() => {
@@ -413,16 +467,31 @@ export function ForecastMap({
   const coverageEnd = grid === null || covered < 0 ? undefined : grid.times[covered];
   const layers: readonly MapLayer[] = isSpread ? ['pluie', 'temperature'] : LAYER_ORDER;
   const legend = isSpread ? null : layerLegend(layer, windUnit);
+  // La neige lue chez un voisin porte son nom et sa maille, et dit pourquoi ce n'est pas le modele de la carte.
+  const snowLender = layer === 'neige' ? (grid?.snowfallFrom ?? null) : null;
   const layerText =
     grid === null || isSpread
       ? null
       : layerCaption({
           layer,
-          modelLabel,
-          resolutionKm: MODEL_SPECS[model].resolutionKm,
+          modelLabel: snowLender === null ? modelLabel : MODEL_LABELS[snowLender],
+          resolutionKm: MODEL_SPECS[snowLender ?? model].resolutionKm,
           stepKm: grid.stepKm,
           windUnit,
+          ...(snowLender === null ? {} : { mapModelLabel: modelLabel }),
         });
+  // Tant que la neige du voisin n'est pas la, ou si elle ne vient pas : la couche reste vide et le dit.
+  const snowNotice =
+    layer === 'neige' && lacksSnow && borrowed === null && snowDonor !== undefined
+      ? borrowedSnowNotice({
+          status:
+            snowDonor.state.status === 'ready' || snowDonor.state.status === 'error'
+              ? 'unavailable'
+              : 'loading',
+          mapModelLabel: modelLabel,
+          donorLabel: MODEL_LABELS[snowDonor.model],
+        })
+      : null;
   // Sous la carte : ce que sont les etiquettes posees, ou pourquoi elles ne le sont pas a cette echeance.
   const observedLayer = layer === 'temperature' || layer === 'vent' || layer === 'rafales';
   const observationNote =
@@ -531,17 +600,21 @@ export function ForecastMap({
             />
           </div>
 
-          <p className={styles.summary}>{frameSummary(grid, index, layer, isSpread, windUnit)}</p>
+          <p className={styles.summary}>
+            {snowNotice ?? frameSummary(grid, index, layer, isSpread, windUnit)}
+          </p>
 
-          <MapCells
-            grid={grid}
-            index={index}
-            layer={layer}
-            isSpread={isSpread}
-            rainMinMm={RAIN_MIN_MM}
-            spreadMin={SPREAD_THRESHOLDS[layer === 'pluie' ? 'rain' : 'temperature'][0]}
-            windUnit={windUnit}
-          />
+          {snowNotice === null && (
+            <MapCells
+              grid={grid}
+              index={index}
+              layer={layer}
+              isSpread={isSpread}
+              rainMinMm={RAIN_MIN_MM}
+              spreadMin={SPREAD_THRESHOLDS[layer === 'pluie' ? 'rain' : 'temperature'][0]}
+              windUnit={windUnit}
+            />
+          )}
           {placed !== null && (
             <GridObservations
               observations={placed}

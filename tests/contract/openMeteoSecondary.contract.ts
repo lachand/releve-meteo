@@ -8,10 +8,20 @@ import { request } from '../../src/data/clients/http';
 import { buildMarineUrl, mapMarine } from '../../src/data/clients/marine';
 import { buildRainReanalysisUrl, mapRainReanalysis } from '../../src/data/clients/rainReanalysis';
 import { gridPoints } from '../../src/domain/grid';
+import { SNOW_DONORS, hasSnowfall } from '../../src/domain/gridLayers';
 import { seaLevelOutlook } from '../../src/domain/marine';
 import { RAIN_CALIBRATION } from '../../src/domain/rainCalibration';
 import { addLocalDays } from '../../src/domain/time';
-import { DUNKERQUE, LYON, MARSEILLE, check, expectOk, expectSameShape, hasValue } from './support';
+import {
+  DUNKERQUE,
+  LYON,
+  MARSEILLE,
+  check,
+  expectOk,
+  expectSameShape,
+  hasValue,
+  note,
+} from './support';
 import { serviceToday } from './serviceDay';
 
 /** Le type de l'argument d'un mapper dont l'interface brute n'est pas exportee. */
@@ -264,5 +274,42 @@ describe('Open-Meteo : grille de la carte (plusieurs points en une requête)', (
       units.snowfall === undefined || units.snowfall === 'cm',
       `unité de la neige tombée annoncée : ${String(units.snowfall)}`,
     );
+  });
+
+  it('donne la neige à AROME France, le voisin dont la carte la lit quand AROME ne la fournit pas (K5b)', async () => {
+    // AROME HD renvoie `snowfall` entierement a null (reponse du 29 decembre 2026). La carte lit alors la neige
+    // chez le voisin de `SNOW_DONORS` (AROME France). S'il cessait de la donner, la couche Neige serait vide par
+    // defaut en France sans qu'aucun essai ne le voie : c'est ce que ce controle garde.
+    const points = gridPoints(LYON, 3, 12.5);
+    for (const [model, donorModel] of Object.entries(SNOW_DONORS) as ['arome', 'arome_france'][]) {
+      const read = async (id: 'arome' | 'arome_france') =>
+        expectOk(
+          `grille ${id}`,
+          mapForecastGrid({
+            raw: expectOk(
+              `grille ${id}`,
+              await request<unknown>(buildForecastGridUrl({ points, model: id, hours: 12 }), {
+                timeoutMs: 25000,
+              }),
+            ),
+            points,
+            model: id,
+            stepKm: 12.5,
+          }),
+        );
+      const lender = await read(donorModel);
+      check(
+        `grille ${donorModel}`,
+        hasSnowfall(lender),
+        `${donorModel} ne donne plus la neige : la couche Neige de la carte resterait vide avec ${model}`,
+      );
+      // Si le modele de la carte se met a la donner lui-meme, l'emprunt devient inutile : la carte le voit
+      // d'elle-meme (`hasSnowfall`), rien ne casse ; on le dit pour retirer `SNOW_DONORS`.
+      if (hasSnowfall(await read(model))) {
+        note(
+          `${model} donne maintenant la neige : l'emprunt a ${donorModel} (SNOW_DONORS) peut etre retire.`,
+        );
+      }
+    }
   });
 });

@@ -3,10 +3,12 @@
  * (tests/fixtures/live/grid-lyon-arome.json) : ce n'est PAS une capture.
  *
  * Cette capture date d'avant K5 : elle ne porte que quatre variables (temperature, pluie, vent moyen,
- * direction). La requete de la carte en demande desormais huit ; faute de pouvoir relire la vraie
- * reponse (le quota quotidien d'Open-Meteo etait epuise le 28 decembre 2026, voir BACKLOG.md,
- * « Ecarts constates »), les deux series qui manquent sont construites ici, deterministes, aux unites
- * documentees du service (`wind_gusts_10m` en km/h, `snowfall` en cm sur l'heure ecoulee).
+ * direction). La requete de la carte en demande desormais huit. La vraie reponse a ete lue le 29
+ * decembre 2026 (tests/fixtures/live/grid-lyon-arome-8-variables.json, trois points sur trois) : AROME HD
+ * y donne les rafales, mais `snowfall` et `weather_code` y arrivent entierement a null ; AROME France les
+ * donne. Les series construites ici sont donc de la forme du service, pas de ses valeurs : une neige reelle
+ * ne se capture pas en septembre. Deterministes, aux unites documentees du service (`wind_gusts_10m` en
+ * km/h, `snowfall` en cm sur l'heure ecoulee).
  *
  * - Rafales : un peu plus de une fois et demie le vent moyen du point, plus 8 km/h, sauf au point 1 (la
  *   case du nord, deuxieme colonne), ou le modele n'en donne aucune : toute la serie y est null.
@@ -14,7 +16,7 @@
  *   troisieme a la quatorzieme heure, rien ailleurs. Au point 0 (coin nord-ouest) l'heure 6 est null :
  *   le cumul de ce point n'est pas calculable, et la carte doit le dire au lieu de le lire comme zero.
  *   Sur 24 heures depuis la premiere heure : 7,2 cm sur la rangee du nord, 4,8 sur la suivante, 2,4 sur
- *   la troisieme.
+ *   la troisieme. Sans neige (`snow: false`), la serie est entierement null, comme celle d'AROME HD.
  */
 
 export interface RawGridPoint {
@@ -31,7 +33,15 @@ const SNOW_TO = 13;
 /** Cm par heure, par rangee du nord. */
 const SNOW_BY_ROW = [0.6, 0.4, 0.2] as const;
 
-export function withGustsAndSnow(points: readonly RawGridPoint[]): RawGridPoint[] {
+/**
+ * `snow: false` : le modele ne fournit pas la neige, comme AROME HD dans la vraie reponse du 29 decembre
+ * 2026 (`snowfall` entierement a null, l'unite y est). Les rafales restent la.
+ */
+export function withGustsAndSnow(
+  points: readonly RawGridPoint[],
+  options: { readonly snow?: boolean } = {},
+): RawGridPoint[] {
+  const withSnow = options.snow ?? true;
   return points.map((point, index) => {
     const row = Math.floor(index / SIDE);
     const speeds = point.hourly.wind_speed_10m ?? [];
@@ -39,7 +49,7 @@ export function withGustsAndSnow(points: readonly RawGridPoint[]): RawGridPoint[
       index === 1 || typeof speed !== 'number' ? null : Math.round((speed * 1.6 + 8) * 10) / 10,
     );
     const snowfall = (point.hourly.time ?? []).map((_, hour) => {
-      if (index === 0 && hour === 6) {
+      if (!withSnow || (index === 0 && hour === 6)) {
         return null;
       }
       const perHour = SNOW_BY_ROW[row];

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import L from 'leaflet';
 import { describe, expect, it, vi } from 'vitest';
 import type { AerodromeReport } from '../../domain/aerodromes';
 import { gridPoints } from '../../domain/grid';
@@ -535,6 +536,240 @@ describe('ForecastMap, couches du vent, des rafales et de la neige (K5)', () => 
     const slider = screen.getByRole('slider', { name: 'Échéance de la carte' });
     expect(slider).toHaveValue('5');
     expect(slider).toHaveAttribute('aria-valuetext', 'lundi 19h, dans 4 h');
+  });
+});
+
+describe('ForecastMap, la neige lue chez un voisin quand le modèle ne la donne pas (K5b)', () => {
+  // AROME renvoie sa neige entierement a null (reponse reelle du 29 decembre 2026) ; AROME France la donne.
+  const withoutSnow = () => readyLong({ snowfall: longSeries(() => null) });
+  const neighbour = (grid: Partial<ForecastGrid> = {}) =>
+    readyLong({
+      model: 'arome_france',
+      snowfall: longSeries((_, p) => (p === 2 ? 0.5 : 0)),
+      ...grid,
+    });
+  const donor = (
+    state: DatasetState<ForecastGrid>,
+    onRequest: () => void = () => undefined,
+  ): { model: 'arome_france'; state: DatasetState<ForecastGrid>; onRequest: () => void } => ({
+    model: 'arome_france',
+    state,
+    onRequest,
+  });
+
+  it('ne demande la neige du voisin qu’au choix de la couche, une seule fois', async () => {
+    const user = userEvent.setup();
+    const onRequest = vi.fn();
+    render(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={withoutSnow()}
+        now={NOW}
+        snowDonor={donor({ status: 'idle' }, onRequest)}
+      />,
+    );
+    // 81 appels de plus au quota : ni a l'ouverture de la carte, ni sur une autre couche.
+    expect(onRequest).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Température' }));
+    await user.click(screen.getByRole('button', { name: 'Vent' }));
+    expect(onRequest).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Neige' }));
+    expect(onRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('ne demande rien quand le modèle fournit lui-même la neige, même à zéro', async () => {
+    const user = userEvent.setup();
+    const onRequest = vi.fn();
+    render(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={readyLong({ snowfall: longSeries(() => 0) })}
+        now={NOW}
+        snowDonor={donor({ status: 'idle' }, onRequest)}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Neige' }));
+    expect(onRequest).not.toHaveBeenCalled();
+    expect(screen.queryByText(/ne fournit pas la neige/)).not.toBeInTheDocument();
+  });
+
+  it('dit que la neige se charge chez le voisin, sans la lire comme zéro ni dire que personne ne la donne', async () => {
+    const user = userEvent.setup();
+    render(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={withoutSnow()}
+        now={NOW}
+        snowDonor={donor({ status: 'loading' })}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Neige' }));
+    expect(
+      screen.getByText(
+        'AROME ne fournit pas la neige : la carte la lit chez AROME France, elle se charge…',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Neige non fournie par/)).not.toBeInTheDocument();
+    // Pas de liste de cases a lire : aucune n'a encore de cumul, ce n'est pas « sans cumul calculable ».
+    expect(
+      screen.queryByRole('region', { name: 'Cases les plus marquées de la carte' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('lit la neige du voisin quand elle est arrivée, et le dit sous la carte', async () => {
+    const user = userEvent.setup();
+    render(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={withoutSnow()}
+        now={NOW}
+        snowDonor={donor(neighbour())}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Neige' }));
+    expect(
+      screen.getByText('Neige prévue sur 1 case sur 9, de lundi 15h à mardi 15h, jusqu’à 12 cm.'),
+    ).toBeInTheDocument();
+    const caption = plain(
+      screen.getByText(/Neige prévue par AROME France, et non par AROME/).textContent,
+    );
+    expect(caption).toContain(
+      'AROME ne la fournit pas, la carte la lit donc chez son voisin du même producteur',
+    );
+    expect(caption).toContain('(maille 2,5 km)');
+    const region = screen.getByRole('region', { name: 'Cases les plus marquées de la carte' });
+    expect(
+      within(region)
+        .getAllByRole('listitem')
+        .map((item) => plain(item.textContent)),
+    ).toEqual(['À 18 km au nord-est : 12 cm en 24 h']);
+    // La carte reste celle d'AROME : son nom, son curseur (la portee de l'autre modele n'y change rien).
+    expect(screen.getByLabelText('Carte de prévision AROME autour de Lyon')).toBeInTheDocument();
+    const slider = screen.getByRole('slider', { name: 'Échéance de la carte' });
+    expect(slider).toHaveAttribute('max', '5');
+  });
+
+  it('garde les autres couches telles que le modèle de la carte les donne', async () => {
+    const user = userEvent.setup();
+    render(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={withoutSnow()}
+        now={NOW}
+        snowDonor={donor(
+          neighbour({ windSpeed: longSeries(() => 99), temperature: longSeries(() => -40) }),
+        )}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Neige' }));
+    await user.click(screen.getByRole('button', { name: 'Température' }));
+    expect(screen.getByText(/^De 15 à 15 °C sur la zone\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Prévu par AROME \(maille 1,3 km\)/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Vent' }));
+    expect(screen.getByText(/Vent faible partout : au plus 10/)).toBeInTheDocument();
+    expect(screen.queryByText(/et non par AROME/)).not.toBeInTheDocument();
+  });
+
+  it('ne recadre pas la carte à l’arrivée de la neige du voisin : le zoom et la position restent', async () => {
+    const fit = vi.spyOn(L.Map.prototype, 'fitBounds');
+    try {
+      const user = userEvent.setup();
+      const state = withoutSnow();
+      const { rerender } = render(
+        <ForecastMap
+          place={place}
+          model="arome"
+          state={state}
+          now={NOW}
+          snowDonor={donor({ status: 'loading' })}
+        />,
+      );
+      await user.click(screen.getByRole('button', { name: 'Neige' }));
+      const before = fit.mock.calls.length;
+      expect(before).toBeGreaterThan(0);
+      rerender(
+        <ForecastMap
+          place={place}
+          model="arome"
+          state={state}
+          now={NOW}
+          snowDonor={donor(neighbour())}
+        />,
+      );
+      expect(screen.getByText(/^Neige prévue sur 1 case sur 9/)).toBeInTheDocument();
+      // Les cases sont les memes (memes points, meme pas) : rien n'est recree, rien n'est recadre.
+      expect(fit.mock.calls.length).toBe(before);
+    } finally {
+      fit.mockRestore();
+    }
+  });
+
+  it('dit que la couche reste vide quand le voisin n’a pas répondu', async () => {
+    const user = userEvent.setup();
+    render(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={withoutSnow()}
+        now={NOW}
+        snowDonor={donor({ status: 'error', failure: { kind: 'network' } })}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Neige' }));
+    expect(
+      screen.getByText(
+        'AROME ne fournit pas la neige, et AROME France ne l’a pas donnée pour l’instant : la couche reste vide.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Neige prévue sur/)).not.toBeInTheDocument();
+  });
+
+  it('dit la même chose quand la grille du voisin ne se superpose pas à celle de la carte', async () => {
+    const user = userEvent.setup();
+    const elsewhere = gridPoints({ latitude: 46.5, longitude: 5.5 }, 3, 12.5);
+    render(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={withoutSnow()}
+        now={NOW}
+        snowDonor={donor(neighbour({ points: elsewhere }))}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Neige' }));
+    expect(screen.getByText(/AROME France ne l’a pas donnée pour l’instant/)).toBeInTheDocument();
+  });
+
+  it('nomme le voisin quand lui non plus ne donne pas la neige', async () => {
+    const user = userEvent.setup();
+    render(
+      <ForecastMap
+        place={place}
+        model="arome"
+        state={withoutSnow()}
+        now={NOW}
+        snowDonor={donor(neighbour({ snowfall: longSeries(() => null) }))}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Neige' }));
+    expect(
+      screen.getByText('Neige non fournie par AROME France sur ces 24 heures.'),
+    ).toBeInTheDocument();
+  });
+
+  it('dit comme avant que le modèle ne fournit pas la neige quand aucun voisin ne la complète', async () => {
+    const user = userEvent.setup();
+    render(<ForecastMap place={place} model="arome" state={withoutSnow()} now={NOW} />);
+    await user.click(screen.getByRole('button', { name: 'Neige' }));
+    expect(
+      screen.getByText('Neige non fournie par le modèle sur ces 24 heures.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/et non par/)).not.toBeInTheDocument();
   });
 });
 

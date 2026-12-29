@@ -95,9 +95,11 @@ export interface StubOptions {
    * Grille de la carte de prevision : la capture reelle ne porte que quatre variables (sans rafales ni
    * neige). `extras` y ajoute les rafales et la neige CONSTRUITES A LA MAIN de tests/fixtures/gridExtras.ts
    * (pas une capture, voir ce fichier) ; sans elle, ces deux series manquent, comme chez un modele qui ne
-   * les fournit pas.
+   * les fournit pas. Avec `extras`, la grille a la forme que le service a donnee le 29 decembre 2026 :
+   * AROME HD (le modele retenu) donne les rafales mais sa neige est toute a null, AROME France donne la
+   * neige. `neighbourStatus` : AROME France repond ce code a la place (429 pour un quota epuise).
    */
-  readonly grid?: { readonly extras?: boolean };
+  readonly grid?: { readonly extras?: boolean; readonly neighbourStatus?: number };
 }
 
 export async function stubApis(page: Page, options: StubOptions = {}): Promise<void> {
@@ -117,10 +119,20 @@ export async function stubApis(page: Page, options: StubOptions = {}): Promise<v
     // Carte de prevision : une grille de points en listes paralleles.
     if (url.searchParams.get('latitude')?.includes(',') === true) {
       if (options.grid?.extras === true) {
+        // La forme reelle du service (29 decembre 2026) : AROME HD ne donne pas la neige, AROME France la donne.
+        const gives = url.searchParams.get('models') !== 'meteofrance_arome_france_hd';
+        if (gives && options.grid.neighbourStatus !== undefined) {
+          return route.fulfill({
+            status: options.grid.neighbourStatus,
+            headers: { 'access-control-allow-origin': '*' },
+          });
+        }
         const captured = JSON.parse(
           fixture('grid-lyon-arome.json').toString('utf8'),
         ) as RawGridPoint[];
-        return route.fulfill(json(Buffer.from(JSON.stringify(withGustsAndSnow(captured)))));
+        return route.fulfill(
+          json(Buffer.from(JSON.stringify(withGustsAndSnow(captured, { snow: gives })))),
+        );
       }
       return route.fulfill(json(fixture('grid-lyon-arome.json')));
     }

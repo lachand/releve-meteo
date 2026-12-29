@@ -5,6 +5,7 @@ import type { ForecastGrid } from './grid';
 import { compassOfOffset } from './markedCells';
 import type { Compass } from './markedCells';
 import { haversineKm } from './terrain';
+import type { ModelId } from './types';
 
 /*
  * Ce que les couches vent, rafales et neige de la carte de prevision tirent de la grille, et les
@@ -33,6 +34,53 @@ export function windCells(grid: ForecastGrid, index: number): readonly WindCell[
     gust: gusts[point] ?? null,
     direction: directions[point] ?? null,
   }));
+}
+
+/**
+ * Le voisin qui donne la neige a un modele qui ne la donne pas. AROME (1,3 km) renvoie `snowfall` et
+ * `weather_code` entierement a null (reponse reelle d'Open-Meteo du 29 decembre 2026, 81 points sur 81) :
+ * sa fiche le dit (`missingHourly`), AROME France (2,5 km, meme producteur, meme domaine) les fournit.
+ * Un voisin est toujours nomme a l'ecran : la neige n'y est jamais celle du modele de la carte sans le dire.
+ */
+export const SNOW_DONORS: Readonly<Partial<Record<ModelId, ModelId>>> = { arome: 'arome_france' };
+
+/** Le voisin dont lire la neige, ou null : le modele la fournit lui-meme, ou rien ne la complete. */
+export function snowDonorOf(model: ModelId): ModelId | null {
+  return SNOW_DONORS[model] ?? null;
+}
+
+/** Vrai quand la grille porte au moins une valeur de neige tombee : un zero est une valeur, pas une absence. */
+export function hasSnowfall(grid: ForecastGrid): boolean {
+  return grid.snowfall.some((row) => row.some((value) => value !== null));
+}
+
+/**
+ * La grille du modele de la carte, avec la neige du voisin a la place de la sienne et le voisin nomme
+ * (`snowfallFrom`). Tout le reste, temperature, pluie, vent, rafales, orage, reste celui du modele de la
+ * carte. Les heures s'alignent par leur date, jamais par leur rang, et une heure que le voisin ne donne
+ * pas reste null : jamais un zero. Null quand les deux grilles ne se superposent pas (autres points).
+ */
+export function withBorrowedSnow(main: ForecastGrid, donor: ForecastGrid): ForecastGrid | null {
+  const same =
+    main.points.length === donor.points.length &&
+    main.points.every((point, i) => {
+      const other = donor.points[i];
+      return (
+        other !== undefined &&
+        other.latitude === point.latitude &&
+        other.longitude === point.longitude
+      );
+    });
+  if (!same) {
+    return null;
+  }
+  const rowByTime = new Map(donor.times.map((time, row) => [time, row]));
+  const none = main.points.map(() => null);
+  const snowfall = main.times.map((time) => {
+    const row = rowByTime.get(time);
+    return (row === undefined ? undefined : donor.snowfall[row]) ?? none;
+  });
+  return { ...main, snowfall, snowfallFrom: donor.model };
 }
 
 /** Heures du cumul de neige : celles qui suivent l'echeance choisie. */

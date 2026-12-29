@@ -78,8 +78,10 @@ export function layerSummary(input: {
   readonly index: number;
   readonly layer: 'vent' | 'rafales' | 'neige';
   readonly windUnit: WindUnit;
+  /** Modele dont la neige est lue, quand ce n'est pas celui de la carte : c'est lui que la phrase nomme. */
+  readonly snowModelLabel?: string;
 }): string {
-  const { grid, index, layer, windUnit } = input;
+  const { grid, index, layer, windUnit, snowModelLabel } = input;
   const total = grid.points.length;
   if (layer === 'neige') {
     const start = grid.times[index];
@@ -89,7 +91,7 @@ export function layerSummary(input: {
     }
     const totals = known(snowTotals(grid, index));
     if (totals.length === 0) {
-      return `Neige non fournie par le modèle sur ces ${SNOW_WINDOW_HOURS} heures.`;
+      return `Neige non fournie par ${snowModelLabel ?? 'le modèle'} sur ces ${SNOW_WINDOW_HOURS} heures.`;
     }
     const wet = totals.filter((value) => value >= SNOW_MIN_CM);
     if (wet.length === 0) {
@@ -167,12 +169,18 @@ export function layerLegend(layer: ForecastLayer, unit: WindUnit): LayerLegend |
  */
 export function layerCaption(input: {
   readonly layer: ForecastLayer;
+  /** Le modele dont la couche montre les valeurs. */
   readonly modelLabel: string;
   readonly resolutionKm: number;
   readonly stepKm: number;
   readonly windUnit: WindUnit;
+  /**
+   * Le modele des autres couches, quand la neige est lue chez un voisin parce qu'il ne la fournit pas :
+   * le texte de la neige le dit, jamais en silence.
+   */
+  readonly mapModelLabel?: string;
 }): string | null {
-  const { layer, modelLabel, resolutionKm, stepKm, windUnit } = input;
+  const { layer, modelLabel, resolutionKm, stepKm, windUnit, mapModelLabel } = input;
   const grain = `(maille ${formatCompact(resolutionKm)}${NBSP}km), une case tous les ${formatCompact(stepKm)}${NBSP}km`;
   if (layer === 'pluie') {
     return 'La pluie compte tout ce qui tombe, neige comprise en équivalent eau : pour la neige seule, voir la couche Neige.';
@@ -192,9 +200,28 @@ export function layerCaption(input: {
     return `Rafales prévues par ${modelLabel} ${grain} : le maximum de l’heure écoulée à 10 m, valeur calculée au centre de chaque case, sans lissage. Une case pointillée n’a pas de rafale fournie : ce n’est pas une rafale nulle, et le vent moyen ne la remplace pas. Les trois derniers seuils de couleur (${alert} ${windUnitLabel(windUnit)}) sont ceux de l’alerte « vent fort ». Une case de ${formatCompact(stepKm)}${NBSP}km ne résout pas le relief.`;
   }
   if (layer === 'neige') {
-    return `Neige prévue par ${modelLabel} ${grain}, cumulée sur les ${SNOW_WINDOW_HOURS} heures qui suivent l’échéance : la hauteur de neige fraîche que le modèle compte faire tomber, pas l’épaisseur qui restera au sol (elle se tasse et fond). Une case pointillée n’a pas de cumul calculable : il lui manque au moins une heure. Aucune quantité de neige observée n’est affichée : les mesures de neige ne sont pas disponibles gratuitement et sans clé sous forme de carte, et le radar plus haut dit seulement où il neige, jamais combien.`;
+    const lead =
+      mapModelLabel === undefined
+        ? `Neige prévue par ${modelLabel} ${grain}`
+        : `Neige prévue par ${modelLabel}, et non par ${mapModelLabel} : ${mapModelLabel} ne la fournit pas, la carte la lit donc chez son voisin du même producteur ${grain}`;
+    return `${lead}, cumulée sur les ${SNOW_WINDOW_HOURS} heures qui suivent l’échéance : la hauteur de neige fraîche que le modèle compte faire tomber, pas l’épaisseur qui restera au sol (elle se tasse et fond). Une case pointillée n’a pas de cumul calculable : il lui manque au moins une heure. Aucune quantité de neige observée n’est affichée : les mesures de neige ne sont pas disponibles gratuitement et sans clé sous forme de carte, et le radar plus haut dit seulement où il neige, jamais combien.`;
   }
   return null;
+}
+
+/**
+ * Quand la neige est lue chez un voisin : ce que dit la couche tant qu'elle n'est pas arrivee, ou si elle ne
+ * vient pas. La couche reste vide et le dit : jamais une neige a zero.
+ */
+export function borrowedSnowNotice(input: {
+  readonly status: 'loading' | 'unavailable';
+  readonly mapModelLabel: string;
+  readonly donorLabel: string;
+}): string {
+  const { status, mapModelLabel, donorLabel } = input;
+  return status === 'loading'
+    ? `${mapModelLabel} ne fournit pas la neige : la carte la lit chez ${donorLabel}, elle se charge…`
+    : `${mapModelLabel} ne fournit pas la neige, et ${donorLabel} ne l’a pas donnée pour l’instant : la couche reste vide.`;
 }
 
 /** Sous la carte, quand des mesures d'aerodromes y sont posees : ce qu'elles sont et comment les lire. */

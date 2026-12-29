@@ -11,7 +11,9 @@ import { test } from './fixtures';
  * (apiStub.ts) ; la grille est la capture reelle de Lyon (81 points, 48 heures a partir de 17h), a
  * laquelle `grid: { extras: true }` ajoute les rafales et la neige CONSTRUITES A LA MAIN
  * (tests/fixtures/gridExtras.ts, pas une capture : la capture date d'avant ces deux variables). Ce qui
- * s'y lit de la neige et des rafales vient donc de cette construction, pas d'un modele.
+ * s'y lit de la neige et des rafales vient donc de cette construction, pas d'un modele. Leur FORME est
+ * celle du service le 29 decembre 2026 : AROME HD, le modele retenu, donne les rafales mais sa neige est
+ * toute a null ; la carte la lit alors chez AROME France, a la demande, et le dit.
  */
 
 const SECTION_TITLE = /^Pluie, neige, température, vent et orage selon /;
@@ -172,6 +174,91 @@ test('la neige : cumul sur 24 heures, curseur borné, case sans cumul dite, aucu
   // De retour sur la pluie, le curseur retrouve toute sa portee.
   await choose(section, 'Pluie');
   await expect(slider).toHaveAttribute('max', String(rainMax));
+});
+
+/**
+ * Les grilles de la carte de prevision demandees au service (9 x 9 points), par modele. Sans mesure locale
+ * (`failVerification`), le modele retenu est AROME ; avec elle, la verification peut en retenir un autre,
+ * ICON-D2 par exemple, qui donne lui-meme la neige : ce n'est pas le cas que ces essais exercent.
+ */
+function recordGridRequests(page: Page): string[] {
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (
+      url.hostname === 'api.open-meteo.com' &&
+      url.searchParams.get('latitude')?.split(',').length === 81
+    ) {
+      asked.push(url.searchParams.get('models') ?? '');
+    }
+  });
+  return asked;
+}
+
+test('la neige d’AROME est lue chez AROME France, demandée au choix de la couche, et dite', async ({
+  page,
+}) => {
+  const asked = recordGridRequests(page);
+  const section = await openForecast(page, { failVerification: true });
+  // A l'ouverture : AROME seul. Le voisin coute 81 appels de plus au quota, il ne vient qu'a la demande.
+  expect(asked).toEqual(['meteofrance_arome_france_hd']);
+  await choose(section, 'Rafales');
+  expect(asked).toHaveLength(1);
+
+  await choose(section, 'Neige');
+  await expect(
+    section.getByText(
+      'Neige prévue sur 26 cases sur 81, de lundi 17h à mardi 17h, jusqu’à 7,2 cm.',
+    ),
+  ).toBeVisible();
+  expect(asked).toEqual(['meteofrance_arome_france_hd', 'meteofrance_arome_france']);
+  // Le texte dit que la neige est celle d'AROME France, et pourquoi, avec sa maille : jamais en silence.
+  await expect(
+    section.getByText(
+      /Neige prévue par AROME France, et non par AROME : AROME ne la fournit pas, la carte la lit donc chez son voisin du même producteur \(maille 2,5\skm\)/,
+    ),
+  ).toBeVisible();
+  // La carte reste celle d'AROME, et la neige reste prevue.
+  await expect(
+    section.getByRole('heading', { level: 2, name: /selon AROME, 48 heures$/ }),
+  ).toBeVisible();
+  await expect(
+    section.getByRole('heading', { name: 'Cases où il tombe le plus de neige (prévu)' }),
+  ).toBeVisible();
+
+  // Revenir a la neige ne rappelle pas le service, et les autres couches sont celles d'AROME.
+  await choose(section, 'Pluie');
+  await choose(section, 'Neige');
+  await expect(section.getByText(/^Neige prévue sur 26 cases/)).toBeVisible();
+  expect(asked).toHaveLength(2);
+  await choose(section, 'Rafales');
+  await expect(section.getByText(/et non par AROME/)).toHaveCount(0);
+  await expect(
+    section.getByText(/^Prévu par AROME|Rafales prévues par AROME /).first(),
+  ).toBeVisible();
+});
+
+test('si AROME France ne répond pas, la couche Neige reste vide et le dit, le reste de la carte reste lisible', async ({
+  page,
+}) => {
+  const section = await openForecast(page, {
+    failVerification: true,
+    grid: { extras: true, neighbourStatus: 429 },
+  });
+  await choose(section, 'Neige');
+  const notice =
+    'AROME ne fournit pas la neige, et AROME France ne l’a pas donnée pour l’instant : la couche reste vide.';
+  await expect(section.getByText(notice)).toBeVisible();
+  // Ni neige inventee, ni zero, ni liste de cases : la couche est vide.
+  await expect(section.getByText(/^Neige prévue sur /)).toHaveCount(0);
+  await expect(
+    section.getByRole('region', { name: 'Cases les plus marquées de la carte' }),
+  ).toHaveCount(0);
+  expect(await violations(page)).toEqual([]);
+  // Les autres couches ne dependent pas du voisin.
+  await choose(section, 'Température');
+  await expect(section.getByText(/^De -?\d+ à -?\d+ °C sur la zone\.$/)).toBeVisible();
+  await expect(section.getByText(notice)).toHaveCount(0);
 });
 
 test('les mesures des aérodromes se posent à l’heure en cours, datées, à côté de la case prévue', async ({
@@ -335,6 +422,10 @@ for (const theme of ['light', 'dark'] as const) {
     await page.waitForLoadState('networkidle');
     for (const layer of ['Température', 'Vent', 'Rafales', 'Neige']) {
       await choose(section, layer);
+      if (layer === 'Neige') {
+        // La neige se lit chez AROME France : on attend qu'elle soit la, c'est ce que l'axe doit relire.
+        await expect(section.getByText(/^Neige prévue sur /)).toBeVisible();
+      }
       expect(await violations(page), `couche ${layer}`).toEqual([]);
     }
   });

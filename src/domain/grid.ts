@@ -56,6 +56,11 @@ export interface ForecastGrid {
   readonly windGusts: GridSeries;
   /** cm de neige tombee pendant l'heure ecoulee (pas l'epaisseur de la neige au sol). */
   readonly snowfall: GridSeries;
+  /**
+   * Modele voisin qui a donne `snowfall` quand le modele de la grille ne la fournit pas (AROME : sa neige
+   * arrive entierement a null). Absent quand la neige est celle du modele de la grille.
+   */
+  readonly snowfallFrom?: ModelId;
   /** J/kg : energie d'instabilite disponible, base de la carte d'orage. */
   readonly cape: GridSeries;
   /** Code meteo WMO du modele (95, 96, 99 : orage), null si absent. */

@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { getForecastGrid, getSpreadGrid } from '../../data/repository';
+import { snowDonorOf } from '../../domain/gridLayers';
 import type { ModelId } from '../../domain/types';
 import { DisagreementMap } from '../components/DisagreementMap';
 import { FavouritesMap } from '../components/FavouritesMap';
@@ -22,6 +23,22 @@ export function MapView({ vm }: { readonly vm: ForecastViewModel }) {
   const grid = useDataset(model === null ? null : `grid|${vm.place.id}|${model}`, () =>
     // `model` est non nul des que la cle l'est.
     getForecastGrid(vm.place, model as ModelId),
+  );
+
+  // Neige : AROME ne la fournit pas (toute sa serie arrive a null). La carte la lit alors chez son voisin du
+  // meme producteur, AROME France, et seulement quand on choisit la couche : 81 appels de plus au quota.
+  // La demande vaut pour un lieu, pas pour le suivant.
+  const snowDonorModel = model === null ? null : snowDonorOf(model);
+  const placeId = vm.place.id;
+  const [snowRequestedFor, setSnowRequestedFor] = useState<string | null>(null);
+  const requestSnow = useCallback(() => setSnowRequestedFor(placeId), [placeId]);
+  const snowGrid = useDataset(
+    snowDonorModel !== null && snowRequestedFor === placeId
+      ? `grid|${placeId}|${snowDonorModel}`
+      : null,
+    () =>
+      // `snowDonorModel` est non nul des que la cle l'est.
+      getForecastGrid(vm.place, snowDonorModel as ModelId),
   );
 
   // Quatre grilles de 81 points : la carte du desaccord ne se charge qu'a la demande.
@@ -101,6 +118,9 @@ export function MapView({ vm }: { readonly vm: ForecastViewModel }) {
             onOpenPoint={vm.openPoint}
             windUnit={vm.windUnit}
             observations={vm.aerodromeReports}
+            {...(snowDonorModel === null
+              ? {}
+              : { snowDonor: { model: snowDonorModel, state: snowGrid, onRequest: requestSnow } })}
           />
         </Section>
       )}

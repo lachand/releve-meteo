@@ -115,7 +115,8 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   prévision sur 48 h (six couches du modèle retenu : pluie, neige cumulée sur
   24 h, température, vent avec sa flèche, rafales et orage ; une case tous
   les 12,5 km sur 100 km autour du lieu, valeurs écrites dans les cases, une
-  case sans valeur dite vide et jamais zéro) et carte des favoris en
+  case sans valeur dite vide et jamais zéro ; AROME ne donnant pas la neige,
+  la carte la lit chez AROME France, à la demande, et le dit) et carte des favoris en
   étiquettes de station, sur un fond de carte sépia. **Les mesures des
   aérodromes voisins** (relais d'observations) se posent sur la carte de
   prévision à l'heure en cours, en étiquettes datées marquées observées, à

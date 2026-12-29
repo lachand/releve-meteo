@@ -42,6 +42,8 @@ import previousRunsRaw from '../../../tests/fixtures/live/previous-runs-bron.jso
 import relayFrance from '../../../tests/fixtures/live/relay-france.json';
 import releaseRaw from '../../../tests/fixtures/live/github-release-apk-latest.json?raw';
 import { shiftedRelay } from '../../../tests/fixtures/relay';
+import { withGustsAndSnow } from '../../../tests/fixtures/gridExtras';
+import type { RawGridPoint } from '../../../tests/fixtures/gridExtras';
 import { soilResponse } from '../../../tests/fixtures/soil';
 import type { SoilFixtureOptions } from '../../../tests/fixtures/soil';
 import { shiftedAvalancheXml } from '../../../tests/fixtures/avalanche';
@@ -574,6 +576,54 @@ describe('App', { timeout: 30000 }, () => {
     await user.click(screen.getByRole('button', { name: 'Température' }));
     expect(screen.getByText(/^De -?\d+ à -?\d+ °C sur la zone\.$/)).toBeInTheDocument();
     expect(window.location.search).toContain('vue=carte');
+  });
+
+  it('lit la neige chez AROME France quand AROME ne la fournit pas, et seulement au choix de la couche', async () => {
+    // Forme reelle du service (29 decembre 2026) : AROME HD donne ses rafales mais sa neige est toute a null ;
+    // AROME France donne la neige (ici construite a la main, une neige reelle ne se capture pas en septembre).
+    const asked: string[] = [];
+    server.use(
+      http.get('https://api.open-meteo.com/v1/forecast', ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        if (params.get('latitude')?.includes(',') !== true) {
+          return undefined;
+        }
+        const models = params.get('models') ?? '';
+        asked.push(models);
+        const captured = JSON.parse(gridRaw) as RawGridPoint[];
+        return HttpResponse.json(
+          withGustsAndSnow(captured, { snow: models === 'meteofrance_arome_france' }),
+        );
+      }),
+      ...liveHandlers({ failVerification: true }),
+    );
+    const user = await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    await user.click(screen.getByRole('tab', { name: 'Cartes' }));
+    await screen.findByRole('slider', { name: 'Échéance de la carte' });
+    // La carte s'ouvre sur AROME seul : le voisin n'est pas demande tant que la neige n'est pas choisie.
+    expect(asked).toEqual(['meteofrance_arome_france_hd']);
+
+    await user.click(screen.getByRole('button', { name: 'Neige' }));
+    expect(
+      await screen.findByText(
+        /^Neige prévue sur 26 cases sur 81, de lundi 17h à mardi 17h, jusqu’à 7,2\scm\.$/,
+        {},
+        { timeout: 4000 },
+      ),
+    ).toBeInTheDocument();
+    expect(asked).toEqual(['meteofrance_arome_france_hd', 'meteofrance_arome_france']);
+    expect(
+      screen.getByText(/Neige prévue par AROME France, et non par AROME :/),
+    ).toBeInTheDocument();
+
+    // Revenir a la neige ne rappelle pas le service : la grille du voisin est gardee.
+    await user.click(screen.getByRole('button', { name: 'Pluie' }));
+    await user.click(screen.getByRole('button', { name: 'Neige' }));
+    expect(asked).toHaveLength(2);
+    // Les autres couches sont toujours celles d'AROME, jamais celles du voisin.
+    await user.click(screen.getByRole('button', { name: 'Rafales' }));
+    expect(screen.queryByText(/et non par AROME/)).not.toBeInTheDocument();
   });
 
   it('place les favoris sur la carte avec la valeur du modele retenu', async () => {
