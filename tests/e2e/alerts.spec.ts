@@ -38,6 +38,9 @@ const ruleList = (page: Page) => page.getByRole('list', { name: 'Alertes pour Ly
 test('une plage d’heures décale la première heure dite, et la pause fait taire la règle puis la rend', async ({
   page,
 }) => {
+  // Mesure du 2026-12-29 sous WebKit, trois processus en parallele : 29 s pour un delai de 30 s. Le delai est
+  // triple ; aucune assertion n'est retiree.
+  test.slow();
   await openLyonAlerts(page);
 
   // Sans plage, la regle franchit des la premiere heure evaluee : l'heure qui suit l'heure en cours.
@@ -102,6 +105,9 @@ for (const scheme of ['light', 'dark'] as const) {
   test(`l’éditeur d’alertes, plage et pause, passe axe et garde des cibles de 44 px, thème ${scheme}`, async ({
     page,
   }) => {
+    // Mesure du 2026-12-29 sous WebKit, trois processus en parallele : 27 s pour un delai de 30 s. Le delai est
+    // triple ; aucune assertion n'est retiree.
+    test.slow();
     await page.emulateMedia({ colorScheme: scheme });
     await openLyonAlerts(page);
     await addAlwaysTrueRule(page, 'custom');

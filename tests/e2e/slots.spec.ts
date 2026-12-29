@@ -211,6 +211,9 @@ test('une plage d’heures et une température restreignent la liste ; une bascu
 });
 
 test('sauvegarde : les seuils partent dans le fichier et reviennent avec lui', async ({ page }) => {
+  // Mesure du 2026-12-29 sous WebKit, trois processus en parallele : 26 s pour un delai de 30 s. Le delai est
+  // triple ; aucune assertion n'est retiree.
+  test.slow();
   await stubApis(page);
   await page.goto(LYON_URL);
   const sheet = await openSheet(page);
