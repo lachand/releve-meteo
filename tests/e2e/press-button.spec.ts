@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { pressButton, test } from './fixtures';
+import { pressButton, reportStuckClick, test } from './fixtures';
 
 /*
  * `pressButton` (fixtures.ts) est ce que les essais emploient pour un bouton dont le clic est parfois perdu
@@ -128,4 +128,40 @@ test('un bouton qui ne recoit jamais le clic fait echouer l essai apres trois ap
   expect(String(failure)).toContain("n'a pas recu le clic en 3 appuis");
   expect(lines).toHaveLength(3);
   expect(await reached(page)).toBe(3);
+});
+
+test('un clic qui ne part pas est signale par une ligne qui dit ce que la page faisait', async ({
+  page,
+}) => {
+  // Une page qui bouge : le texte d'un paragraphe change toutes les 50 ms, et une animation tourne.
+  await page.setContent(`<button type="button" id="go">Aller</button>
+<p id="tick">0</p>
+<div id="spin" style="width:10px;height:10px;background:#000"></div>
+<script>
+  setInterval(() => { document.getElementById('tick').textContent = String(Date.now()); }, 50);
+  document.getElementById('spin').animate([{ opacity: 1 }, { opacity: 0.2 }], { duration: 2000, iterations: Infinity });
+</script>`);
+  const lines = await warningsDuring(() =>
+    reportStuckClick(page.getByRole('button', { name: 'Aller' })),
+  );
+
+  expect(lines).toHaveLength(1);
+  const match =
+    /^\[clic bloque\] \w+, Aller : (\d+) modifications du DOM en 1 s, (\d+) animations, defilement a 0 px, document (actif|inactif)$/.exec(
+      lines[0] ?? '',
+    );
+  expect(match, lines[0]).not.toBeNull();
+  // La page qui bouge se voit : des modifications (environ vingt par seconde) et l'animation.
+  expect(Number(match?.[1])).toBeGreaterThan(5);
+  expect(Number(match?.[2])).toBeGreaterThanOrEqual(1);
+});
+
+test('le diagnostic d un clic bloque ne masque rien : sans bouton, il se tait', async ({
+  page,
+}) => {
+  await page.setContent('<p>rien</p>');
+  const lines = await warningsDuring(() =>
+    reportStuckClick(page.getByRole('button', { name: 'Absent' })),
+  );
+  expect(lines).toEqual([]);
 });

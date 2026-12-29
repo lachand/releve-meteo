@@ -3,7 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { LYON_URL, stubApis } from './apiStub';
 import type { StubOptions } from './apiStub';
 import AxeBuilder from './axe';
-import { test } from './fixtures';
+import { pressButton, test } from './fixtures';
 
 /*
  * Carte de prevision : six couches (pluie, neige, temperature, vent, rafales, orage) et les mesures des
@@ -39,7 +39,9 @@ async function choose(section: Locator, layer: string): Promise<void> {
   const button = section
     .getByRole('group', { name: 'Grandeur affichée' })
     .getByRole('button', { name: layer, exact: true });
-  await button.click();
+  // Un clic sur ce bouton est parfois bloque sous WebKit en CI (une fois vu sur K5b) : `pressButton` le signale
+  // alors par une ligne qui dit ce que la page faisait, et recommence un clic qui n'a pas atteint le bouton.
+  await pressButton(button);
   await expect(button).toHaveAttribute('aria-pressed', 'true');
 }
 
