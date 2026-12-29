@@ -50,7 +50,9 @@ function hostsInCode(): string[] {
 /**
  * Des liens que l'utilisateur ouvre lui-meme (mentions des cartes, bouton de la carte officielle de
  * vigilance, bulletin officiel d'avalanche et portail ou se cree la cle de l'API, telechargement de
- * l'APK) : l'application ne les lit pas, rien ne part avant le clic.
+ * l'APK) : l'application ne les lit pas, rien ne part avant le clic. S'y ajoutent les adresses que
+ * l'application ECRIT dans un fichier qu'elle fabrique (l'attribution en tete d'un export en tableau) :
+ * elles se lisent dans le fichier, l'application ne les contacte jamais.
  */
 const LINKS_ONLY = new Set([
   'www.rainviewer.com',
@@ -60,6 +62,7 @@ const LINKS_ONLY = new Set([
   'meteofrance.com',
   'portail-api.meteofrance.fr',
   'github.com',
+  'creativecommons.org',
 ]);
 
 describe('public/confidentialite.html', () => {
@@ -93,6 +96,14 @@ describe('public/confidentialite.html', () => {
   it('dit que les explications fermées du premier lancement restent sur l’appareil', () => {
     // La cle `meteo-fr:welcome-closed` (K10) : la page dit tout ce que l'application garde, meme un detail.
     expect(text).toContain('les explications du premier lancement que vous avez fermées');
+  });
+
+  it('dit que le tableau CSV est fabriqué sur l’appareil, porte le lieu, et ne part que par un geste', () => {
+    // L'export en tableau (K11) : rien n'est envoye, mais le fichier dit le lieu et ses coordonnees.
+    expect(text).toContain('l’enregistrement d’un tableau CSV');
+    expect(text).toContain('fabriqué sur l’appareil');
+    expect(text).toContain('ses coordonnées');
+    expect(text).toContain('à vous de choisir à qui le remettre');
   });
 
   it('dit que la purge emporte aussi les cartes téléchargées', () => {

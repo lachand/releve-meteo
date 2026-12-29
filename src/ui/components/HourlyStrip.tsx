@@ -1,5 +1,4 @@
 import type { CSSProperties } from 'react';
-import type { BlendedPoint } from '../../domain/modelCascade';
 import type { ForecastBundle, Preferences } from '../../domain/types';
 import {
   MISSING,
@@ -11,6 +10,7 @@ import {
   formatTemperature,
 } from '../format';
 import type { CascadeView } from '../hooks/useCascadeView';
+import { hourlyColumns } from '../hourlyColumns';
 import { MODEL_LABELS, modelColorVar } from '../modelPresentation';
 import { WeatherSymbol } from '../symbols/WeatherSymbol';
 import { WindArrow } from '../symbols/WindArrow';
@@ -29,49 +29,11 @@ interface HourlyStripProps {
   readonly caption: string;
 }
 
-interface Column {
-  readonly index: number;
-  readonly time: string;
-  readonly point: BlendedPoint;
-  readonly newDay: boolean;
-  readonly transition: boolean;
-}
-
 /** Seuil sous lequel la ligne de probabilite de pluie est omise, %. */
 const PROBABILITY_WORTH_SHOWING = 10;
 
 /** Echelle de la barre de pluie : 8 mm/h remplit la case. */
 const RAIN_FULL_SCALE_MM = 8;
-
-function columnsOf(
-  bundle: ForecastBundle,
-  cascade: CascadeView,
-  hours: number,
-  step: number,
-): Column[] {
-  const start = cascade.nowIndex === -1 ? 0 : cascade.nowIndex;
-  const columns: Column[] = [];
-  let previousDate: string | null = null;
-  let previousModel: string | null = null;
-  for (let i = start; i < Math.min(start + hours, bundle.timeline.length); i += step) {
-    const point = cascade.points[i];
-    const time = bundle.timeline[i];
-    if (point === null || point === undefined || time === undefined) {
-      continue;
-    }
-    const date = time.slice(0, 10);
-    columns.push({
-      index: i,
-      time,
-      point,
-      newDay: previousDate !== null && date !== previousDate,
-      transition: previousModel !== null && point.model !== previousModel,
-    });
-    previousDate = date;
-    previousModel = point.model;
-  }
-  return columns;
-}
 
 export function HourlyStrip({
   bundle,
@@ -81,7 +43,7 @@ export function HourlyStrip({
   step = 1,
   caption,
 }: HourlyStripProps) {
-  const columns = columnsOf(bundle, cascade, hours, step);
+  const columns = hourlyColumns(bundle, cascade, hours, step);
   if (columns.length === 0) {
     return <p className={styles.empty}>Aucune échéance couverte par un modèle.</p>;
   }

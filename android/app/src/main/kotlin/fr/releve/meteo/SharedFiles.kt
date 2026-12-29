@@ -10,9 +10,9 @@ import java.io.IOException
 import java.util.Base64
 
 /**
- * Remettre a l'utilisateur un fichier que la page a fabrique (l'image du bilan, la sauvegarde) : une
- * WebView ne telecharge pas un lien `download` et n'a pas de partage de fichier, rien ne se passe, sans
- * erreur. La page envoie le contenu en base 64 par `ReleveAndroid.shareFile` ; il est range dans le
+ * Remettre a l'utilisateur un fichier que la page a fabrique (l'image du bilan, la sauvegarde, un tableau
+ * CSV) : une WebView ne telecharge pas un lien `download` et n'a pas de partage de fichier, rien ne se
+ * passe, sans erreur. La page envoie le contenu en base 64 par `ReleveAndroid.shareFile` ; il est range dans le
  * cache de l'application et propose par la feuille de partage d'Android (Drive, fichiers, messagerie),
  * sans autorisation de stockage : l'application choisie recoit un acces en lecture a ce seul fichier.
  */
@@ -25,7 +25,7 @@ object SharedFiles {
     /** Au-dela, ce n'est plus ce que la page sait fabriquer (une image : environ 100 Ko, une sauvegarde pleine : environ 2 Mo). */
     internal const val MAX_BYTES = 12 * 1024 * 1024
 
-    private val MIME_TYPES = setOf("image/png", "application/json")
+    private val MIME_TYPES = setOf("image/png", "application/json", "text/csv")
     private const val NEUTRAL_MIME = "application/octet-stream"
     private const val DEFAULT_NAME = "releve"
     private const val MAX_NAME = 80

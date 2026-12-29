@@ -43,6 +43,7 @@ class SharedFilesTest {
     fun onlyTheTypesThePageMakesAreDeclared() {
         assertEquals("image/png", SharedFiles.mimeFor("image/png"))
         assertEquals("application/json", SharedFiles.mimeFor("application/json"))
+        assertEquals("text/csv", SharedFiles.mimeFor("text/csv"))
         assertEquals("application/octet-stream", SharedFiles.mimeFor("text/html"))
         assertEquals("application/octet-stream", SharedFiles.mimeFor(""))
     }

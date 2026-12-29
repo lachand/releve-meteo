@@ -220,3 +220,24 @@ test('a 380 px, le tableau « Comparer mes lieux » a des cibles d’au moins 44
   );
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test('a 380 px, les boutons d’export en CSV des heures et des jours ont une cible d’au moins 44 px', async ({
+  page,
+}) => {
+  test.skip(
+    (page.viewportSize()?.width ?? 0) > 500,
+    'Cibles tactiles : verifiees sur le profil mobile seulement',
+  );
+  await stubApis(page);
+  for (const view of ['heures', 'jours']) {
+    await page.goto(`${LYON_URL}&vue=${view}`);
+    const exports = page.getByRole('button', { name: /^Enregistrer en CSV/ });
+    await expect(exports.first()).toBeVisible({ timeout: 20000 });
+    for (const button of await exports.all()) {
+      const box = await button.boundingBox();
+      expect(box, `bouton d'export de la vue ${view}`).not.toBeNull();
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(MIN_PX - 0.5);
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(MIN_PX - 0.5);
+    }
+  }
+});

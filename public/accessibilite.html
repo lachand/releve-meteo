@@ -408,6 +408,17 @@
             44 px au moins. Contrôlé par axe en thème clair et sombre et par des essais de bout en
             bout au clavier, pas par un lecteur d’écran réel.
           </li>
+          <li>
+            <strong>Enregistrer en CSV</strong> (onglets « Heure par heure » et « 15 jours ») : un
+            bouton par tableau, à droite du titre de sa section. Son nom accessible commence par le
+            texte visible (« Enregistrer en CSV »), puis dit lequel des tableaux c’est (« relevé
+            horaire sur 72 heures », « prévision jour par jour sur 10 jours »), de sorte que deux
+            boutons d’un même onglet ne portent jamais le même nom. L’issue (« Tableau enregistré.
+            », « Choisissez où envoyer le tableau. », ou la phrase d’échec) est annoncée comme un
+            statut, sans prendre le focus. La cible fait 44 pixels au moins. Contrôlé par axe en
+            thème clair et sombre et par des essais de bout en bout, pas par un lecteur d’écran
+            réel.
+          </li>
         </ul>
       </section>
 
@@ -431,6 +442,12 @@
             Voir les valeurs » pour le lire, une étape de plus qu’un tableau toujours présent. Si
             l’essai avec un lecteur d’écran montre qu’elle gêne, le tableau redeviendra toujours
             présent.
+          </li>
+          <li>
+            <strong>Le fichier CSV</strong> s’ouvre dans une autre application (tableur, éditeur de
+            texte) : son accessibilité est celle de cette application, que Relevé ne contrôle pas.
+            Les premières lignes du fichier, qui commencent par « # », sont du texte à sauter pour
+            lire le tableau.
           </li>
           <li>
             <strong>L’image du bilan de fiabilité</strong> (« Enregistrer l’image ») n’a pas de

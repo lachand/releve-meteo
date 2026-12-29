@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { browserDeliveryEnv, deliverBilanImage, renderBilanImage } from '../bilanImage';
+import { renderBilanImage } from '../bilanImage';
 import type { BilanContent } from '../bilanLayout';
+import { browserDeliveryEnv, deliverFile } from '../fileDelivery';
 import { CheckIcon, ImageIcon } from '../tabIcons';
 
 interface BilanImageButtonProps {
@@ -52,7 +53,7 @@ export function BilanImageButton({ content, title, fileName, className }: BilanI
     try {
       const blob = await renderBilanImage(content);
       const file = new File([blob], fileName, { type: 'image/png' });
-      const delivery = await deliverBilanImage(file, title, browserDeliveryEnv());
+      const delivery = await deliverFile(file, title, browserDeliveryEnv());
       setOutcome(delivery === 'cancelled' ? 'idle' : delivery);
     } catch {
       setOutcome('failed');

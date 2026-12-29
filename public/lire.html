@@ -658,6 +658,32 @@
       </section>
 
       <section>
+        <h2>Enregistrer un tableau (CSV)</h2>
+        <p>
+          Dans « Heure par heure » et « 15 jours », « Enregistrer en CSV » fabrique, sur l’appareil,
+          ce que la section montre : le relevé sur 72 heures, le tableau de 3 à 10 jours ou la liste
+          des jours, une ligne chacun. Le fichier commence par des lignes qui débutent par « # » :
+          le lieu, l’heure de la prévision, d’où viennent les données (Open-Meteo, sous licence CC
+          BY 4.0, et les producteurs des modèles avec leur licence) et comment lire les colonnes.
+          Chaque valeur a sa colonne de provenance (<code>forecast</code> : prévision ;
+          <code>estimated</code> : estimation ; <code>observed</code> : observation), vide quand la
+          valeur l’est. La colonne <code>modele</code> dit le modèle retenu à chaque ligne, sans
+          lissage entre deux modèles, et <code>complete_par</code> nomme celui qui a fourni une
+          valeur que le modèle retenu n’avait pas. Une cellule vide veut dire « valeur absente »,
+          jamais zéro. Au pas de 3 heures, la pluie est celle de l’heure indiquée, pas un cumul sur
+          trois heures.
+        </p>
+        <p>
+          Le format est celui des tableurs : séparateur virgule, décimale au point, UTF-8. Excel en
+          français demande son assistant d’import (« Données », « À partir d’un fichier texte/CSV »,
+          séparateur virgule) ; LibreOffice et Google Sheets l’ouvrent directement ; avec pandas,
+          <code>comment='#'</code> saute l’en-tête. Sur le web, le fichier est téléchargé ; dans
+          l’application Android, il est proposé à la feuille de partage d’Android. Rien n’est envoyé
+          : c’est vous qui choisissez à qui le remettre.
+        </p>
+      </section>
+
+      <section>
         <h2>Alertes et notifications</h2>
         <p>
           Sans serveur, Relevé ne peut pas vous prévenir à la seconde : les alertes sont évaluées à

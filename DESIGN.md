@@ -1140,6 +1140,31 @@ Trois cartes disent ce que garantit chaque étiquette de provenance (observé, e
 - **Impression** : les cartes ne s'impriment pas.
 - **Si le code d'un feuillet n'arrive pas** : sans objet, les cartes sont dans le paquet initial.
 
+### 6.25 Heures et jours : « Enregistrer en CSV » (K11)
+
+Un lien en forme de bouton, « Enregistrer en CSV », se tient à droite du titre de chaque section qui montre un tableau de valeurs : « Relevé horaire » (72 heures) et « De 3 à 10 jours, pas de 3 heures » de l'onglet « Heure par heure », « Jour par jour » de l'onglet « 15 jours ». Il fabrique, sur l'appareil, **ce que la section montre** : les mêmes lignes, le même modèle retenu à chaque ligne.
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ 72 HEURES                                                │  petites capitales
+│ Relevé horaire                      Enregistrer en CSV   │  titre serif ; lien souligné, 44 px de haut
+│ ──────────────────────────────────────────────────────── │
+│ HEURE   16h    17h    18h    19h                         │
+│ ...                                                      │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **Où, et où pas.** Dans l'emplacement `aside` de `Section`, avec le style des autres liens de section (`styles.link`, 44 px de haut). Pas sur l'onglet Aujourd'hui : ses 24 heures et ses cinq jours sont des aperçus, et un fichier tiré d'un aperçu ferait croire à un fichier complet. Quand la section est vide, le bouton n'est pas là.
+- **Ce que dit le nom.** Texte visible : « Enregistrer en CSV ». Nom accessible : « Enregistrer en CSV : relevé horaire sur 72 heures » (il **commence par le texte visible**, WCAG 2.5.3, et distingue les deux boutons de l'onglet « Heure par heure »).
+- **L'en-tête du fichier** (lignes qui commencent par « # », sans virgule ni guillemet pour qu'un tableur les range chacune dans une cellule) : le titre, le lieu avec son altitude et ses coordonnées, l'heure à laquelle la prévision a été lue et celle du fichier (heure de Paris), **l'attribution d'Open-Meteo (CC BY 4.0) avant la première donnée**, les modèles présents et la licence de leur producteur (ceux du fichier seulement), l'explication de la provenance, les unités, le format.
+- **Le corps.** Une colonne `provenance_*` **pour chaque valeur** (`forecast`, `estimated`, `observed`), **vide quand la valeur est vide** ; une colonne `modele` qui nomme le modèle retenu à la ligne, **sans lissage entre deux modèles** (règle 6) ; une colonne `complete_par` qui nomme le modèle donneur quand le retenu n'avait pas une valeur. **Une cellule vide dit « valeur absente », jamais 0** (règle 3). Le vent est dans l'unité choisie, et le nom de la colonne la porte (`vent_kmh` ou `vent_kt`).
+- **Ce que le fichier dit de plus que l'écran.** Dans l'export des jours, la ligne du jour en cours dit `estimated` : une valeur journalière devient une estimation une fois midi passé (`provenanceAt(now, date T12:00)` dans le mapper), et le fichier reprend ce que la valeur porte, **même quand l'écran « 15 jours » ne la marque pas d'une pastille** (écart consigné dans BACKLOG). Au pas de 3 heures, la pluie est celle de l'heure indiquée, pas un cumul sur trois heures : une ligne d'en-tête le dit.
+- **Le format** : RFC 4180 (virgule, fin de ligne CRLF), décimale au point, UTF-8 **avec BOM** (sans lui, Excel lit les accents de travers). Excel en français a besoin de son assistant d'import (séparateur virgule) ; LibreOffice et Google Sheets l'ouvrent directement ; pandas saute l'en-tête avec `comment='#'`.
+- **Remise.** Dans l'application Android, le fichier est proposé à la feuille de partage d'Android et la page dit « Choisissez où envoyer le tableau. » (elle ne sait pas ce que l'utilisateur en fera : ni « enregistré » ni « partagé »). Sur le web, c'est un **téléchargement** (« Tableau enregistré. ») et jamais la feuille de partage d'un navigateur, que l'on ne veut pas entre l'utilisateur et son dossier. En cas d'échec : « Impossible de créer le tableau sur cet appareil. »
+- **Annonce.** Une zone `role="status"` toujours présente, hors de l'écran, dit l'issue sans prendre le focus ; la phrase disparaît au bout de 2,5 secondes. Un second appui pendant la fabrication n'en lance pas un second.
+- **Noms de fichier** : `releve-horaire-<lieu>-<date>.csv`, `releve-3-heures-<lieu>-<date>.csv`, `releve-jours-<lieu>-<date>.csv` (le lieu sans accents ni espaces, la date de Paris du moment de la fabrication).
+- **Rien n'est envoyé nulle part.** Le fichier ne contient pas de clé, pas d'identifiant, et ne quitte l'appareil que par le geste de l'utilisateur.
+
 ## 7. Rédaction de l'interface
 
 - Nommer les choses par ce que l'utilisateur reconnaît. « Relevé du 17/08 à 14h », pas « cache hit, TTL expired ».

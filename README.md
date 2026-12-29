@@ -75,6 +75,14 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   jamais présenté comme une mesure), chacune avec un lien « Lire ». Elles ne
   bloquent rien, se ferment une à une ou d'un coup, et la fermeture est
   retenue sur l'appareil (hors sauvegarde ; la purge les remet).
+- **Export en tableau (CSV).** « Enregistrer en CSV », à droite du titre du
+  relevé horaire (72 heures, puis de 3 à 10 jours au pas de 3 heures) et de
+  « Jour par jour » : ce que la section montre, une ligne par heure ou par jour,
+  avec l'attribution d'Open-Meteo et la licence des modèles en tête, une colonne
+  de provenance pour chaque valeur, le modèle retenu à chaque ligne et, quand
+  il en a complété un autre, le modèle donneur. Une valeur absente est une
+  cellule vide, jamais 0. Fabriqué sur l'appareil, téléchargé sur le web, remis
+  à la feuille de partage dans l'application Android ; rien n'est envoyé.
 - **Juger les modèles chez vous.** « Qu'y a-t-il dehors ? », sous
   « Maintenant » : un geste (il pleut, sec, brouillard, neige) fige ce que
   chaque modèle prévoyait pour l'heure, et le dit tout de suite. Dans

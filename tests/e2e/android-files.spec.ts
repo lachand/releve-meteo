@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { stubApis } from './apiStub';
+import { LYON_URL, stubApis } from './apiStub';
 import { expect, openLyon, tabByLabel, test } from './fixtures';
 
 /*
@@ -77,6 +77,40 @@ test('dans l’application Android, l’image du bilan est remise au pont, sans 
   expect([...bytes.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   expect(bytes.readUInt32BE(16)).toBe(1080);
   expect(bytes.readUInt32BE(20)).toBeGreaterThan(500);
+  expect(downloads.count()).toBe(0);
+});
+
+test('dans l’application Android, le tableau CSV est remis au pont, sans téléchargement', async ({
+  page,
+}) => {
+  const downloads = trackDownloads(page);
+  await stubApis(page);
+  await page.goto(`${LYON_URL}&vue=heures`);
+  await expect(
+    page.getByRole('region', { name: 'Prévision heure par heure sur 72 heures' }),
+  ).toBeVisible({ timeout: 20000 });
+
+  await page
+    .getByRole('button', { name: 'Enregistrer en CSV : relevé horaire sur 72 heures' })
+    .click();
+  await expect(page.getByText('Choisissez où envoyer le tableau.')).toBeAttached();
+  // La page ignore ce que l'utilisateur fera dans la feuille : elle ne dit ni enregistré ni partagé.
+  await expect(page.getByText('Tableau enregistré.')).toHaveCount(0);
+  await expect(page.getByText('Tableau partagé.')).toHaveCount(0);
+
+  const files = await sharedFiles(page);
+  expect(files).toHaveLength(1);
+  const [file] = files as readonly [Shared];
+  expect(file.name).toBe('releve-horaire-lyon-2026-09-28.csv');
+  // « text/csv » seul : le pont d'Android reconnait ce type exact et ne le rend pas neutre.
+  expect(file.type).toBe('text/csv');
+  expect(file.title).toBe('Lyon');
+  // Le contenu est bien le tableau : le BOM d'UTF-8, puis l'attribution avant les donnees.
+  const bytes = Buffer.from(file.base64, 'base64');
+  expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+  const text = bytes.toString('utf8');
+  expect(text.indexOf('Open-Meteo.com (https://open-meteo.com/)')).toBeGreaterThan(0);
+  expect(text.indexOf('Open-Meteo.com')).toBeLessThan(text.indexOf('heure,temps,code_wmo,'));
   expect(downloads.count()).toBe(0);
 });
 

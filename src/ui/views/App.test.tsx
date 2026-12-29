@@ -426,6 +426,102 @@ describe('App', { timeout: 30000 }, () => {
     expect(screen.getByRole('tab', { name: 'Cartes' })).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('enregistre en CSV ce que montrent les heures et les jours : mêmes lignes, attribution, provenance', async () => {
+    server.use(...liveHandlers());
+    // Le « téléchargement » : un lien éphémère vers le fichier, cliqué. On garde le fichier qu'il aurait écrit.
+    const written: File[] = [];
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: (file: File) => {
+        written.push(file);
+        return 'blob:fichier';
+      },
+    });
+    // Laissé défini : le lien est libéré 10 s plus tard, et cette minuterie peut tomber dans un autre essai.
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: () => undefined });
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+    const readText = (file: File) =>
+      new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(file);
+      });
+    /** Les lignes de données (hors commentaires et hors en-tête) d'un fichier CSV. */
+    const dataRows = (text: string) =>
+      text
+        .split('\r\n')
+        .filter((line) => line !== '' && !line.startsWith('#'))
+        .slice(1);
+    try {
+      const user = await openLyon();
+      await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+
+      // Les heures : deux tableaux, chacun avec son bouton.
+      await user.click(screen.getByRole('tab', { name: 'Heure par heure' }));
+      const strip = await screen.findByRole('region', {
+        name: 'Prévision heure par heure sur 72 heures',
+      });
+      const shownHours = within(strip)
+        .getAllByRole('columnheader')
+        .filter((cell) => cell.getAttribute('scope') === 'col').length;
+      expect(shownHours).toBeGreaterThan(24);
+      await user.click(
+        screen.getByRole('button', { name: 'Enregistrer en CSV : relevé horaire sur 72 heures' }),
+      );
+      await waitFor(() => expect(written).toHaveLength(1));
+      const hourlyFile = written[0] as File;
+      expect(hourlyFile.name).toBe('releve-horaire-lyon-2026-09-28.csv');
+      expect(hourlyFile.type).toBe('text/csv');
+      const hourly = await readText(hourlyFile);
+      // Le fichier dit d'où viennent les données avant de les donner.
+      expect(hourly.indexOf('Open-Meteo.com (https://open-meteo.com/)')).toBeGreaterThan(-1);
+      expect(hourly.indexOf('Open-Meteo.com')).toBeLessThan(hourly.indexOf('heure,temps,'));
+      expect(hourly).toContain('# Lieu : Lyon (');
+      // Autant de lignes que de colonnes à l'écran : le fichier dit ce que l'écran montre.
+      expect(dataRows(hourly)).toHaveLength(shownHours);
+      // Chaque ligne nomme son modèle et la provenance de sa température.
+      for (const row of dataRows(hourly)) {
+        const cells = row.split(',');
+        expect(cells[9]).toMatch(/^(AROME|AROME France|ARPEGE|ICON-D2|ICON-EU|ECMWF IFS|GFS)$/u);
+        expect(cells[11]).toBe('forecast');
+      }
+      expect(click).toHaveBeenCalledTimes(1);
+
+      // Le second tableau de l'onglet : un autre bouton, un autre fichier, au pas de 3 heures.
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Enregistrer en CSV : prévision de 3 à 10 jours, pas de 3 heures',
+        }),
+      );
+      await waitFor(() => expect(written).toHaveLength(2));
+      expect((written[1] as File).name).toBe('releve-3-heures-lyon-2026-09-28.csv');
+      expect(await readText(written[1] as File)).toContain(
+        "# Pluie : celle de l'heure indiquée (pas un cumul sur 3 heures)",
+      );
+
+      // Les jours : un bouton, un fichier, une ligne par jour de la liste.
+      await user.click(screen.getByRole('tab', { name: '15 jours' }));
+      const list = (await screen.findByText(/jours, modèle retenu chaque jour/)).closest('section');
+      expect(list).not.toBeNull();
+      const shownDays = within(list as HTMLElement).getAllByRole('listitem').length;
+      await user.click(
+        screen.getByRole('button', {
+          name: `Enregistrer en CSV : prévision jour par jour sur ${shownDays} jours`,
+        }),
+      );
+      await waitFor(() => expect(written).toHaveLength(3));
+      expect((written[2] as File).name).toBe('releve-jours-lyon-2026-09-28.csv');
+      const daily = await readText(written[2] as File);
+      expect(dataRows(daily)).toHaveLength(shownDays);
+      expect(daily).toContain('Open-Meteo.com (https://open-meteo.com/)');
+    } finally {
+      click.mockRestore();
+    }
+  });
+
   it('garde la prevision sur l appareil et dit qu elle compare des demain', async () => {
     server.use(...liveHandlers());
     const user = await openLyon();

@@ -234,8 +234,8 @@ class MainActivity : Activity() {
         fun appVersion(): String = AppVersion.read(applicationContext)
 
         /**
-         * Remet un fichier fabrique par la page (l'image du bilan, la sauvegarde) a la feuille de partage
-         * d'Android : une WebView ne telecharge rien. Vrai quand la feuille s'ouvre, faux quand le
+         * Remet un fichier fabrique par la page (l'image du bilan, la sauvegarde, un tableau CSV) a la feuille
+         * de partage d'Android : une WebView ne telecharge rien. Vrai quand la feuille s'ouvre, faux quand le
          * contenu est illisible ou trop gros.
          */
         @JavascriptInterface

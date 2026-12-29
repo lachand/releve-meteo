@@ -2,9 +2,12 @@ import { windowTotal } from '../../domain/derived';
 import { DailyList } from '../components/DailyList';
 import { DriftPanel } from '../components/DriftPanel';
 import { EnsembleChart } from '../components/EnsembleChart';
+import { TableExportButton } from '../components/TableExportButton';
 import { formatCompact } from '../format';
 import type { DriftState } from '../hooks/useForecastDrift';
 import { MODEL_LABELS } from '../modelPresentation';
+import { dailyTable } from '../tableExport';
+import { exportContext } from './exportContext';
 import { Section } from './Section';
 import styles from './Views.module.css';
 import type { ForecastViewModel } from './viewModel';
@@ -46,7 +49,23 @@ export function DaysView({
           <DriftPanel state={drift} />
         </Section>
       )}
-      <Section eyebrow="Jour par jour" title={`${vm.days.length} jours, modèle retenu chaque jour`}>
+      <Section
+        eyebrow="Jour par jour"
+        title={`${vm.days.length} jours, modèle retenu chaque jour`}
+        aside={
+          vm.days.length === 0 ? undefined : (
+            <TableExportButton
+              className={styles.link}
+              label="Enregistrer en CSV"
+              detail={`prévision jour par jour sur ${vm.days.length} jours`}
+              title={vm.place.alias ?? vm.place.name}
+              build={(exportedAt) =>
+                dailyTable(vm.days, vm.ensembleDays, exportContext(vm, exportedAt))
+              }
+            />
+          )
+        }
+      >
         {week !== null && (
           <p className={styles.lede}>Cumul de pluie prévu, aujourd’hui compris : {week}.</p>
         )}

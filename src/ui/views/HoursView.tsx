@@ -4,13 +4,31 @@ import { PrecipitationChart } from '../components/PrecipitationChart';
 import { PressureChart } from '../components/PressureChart';
 import { RainOutlookChart } from '../components/RainOutlookChart';
 import { SymbolLegend } from '../components/SymbolLegend';
+import { TableExportButton } from '../components/TableExportButton';
 import { Timeline48h } from '../components/Timeline48h';
 import { WindRose } from '../components/WindRose';
+import type { HourlyColumn } from '../hourlyColumns';
+import { hourlyColumns } from '../hourlyColumns';
+import { hourlyTable } from '../tableExport';
+import { exportContext } from './exportContext';
 import { Section } from './Section';
 import styles from './Views.module.css';
 import type { ForecastViewModel } from './viewModel';
 
 export function HoursView({ vm }: { readonly vm: ForecastViewModel }) {
+  // Les memes colonnes que celles des deux tableaux : le fichier dit ce que l'ecran montre.
+  const hours72 = hourlyColumns(vm.bundle, vm.cascade, 72, 1);
+  const days10 = hourlyColumns(vm.bundle, vm.cascade, 240, 3);
+  const exportButton = (columns: readonly HourlyColumn[], step: number, detail: string) =>
+    columns.length === 0 ? undefined : (
+      <TableExportButton
+        className={styles.link}
+        label="Enregistrer en CSV"
+        detail={detail}
+        title={vm.place.alias ?? vm.place.name}
+        build={(exportedAt) => hourlyTable(columns, exportContext(vm, exportedAt), step)}
+      />
+    );
   return (
     <div className={styles.stack}>
       <Section eyebrow="48 heures" title="Température et écart entre modèles">
@@ -25,7 +43,11 @@ export function HoursView({ vm }: { readonly vm: ForecastViewModel }) {
       <Section eyebrow="72 heures" title="Probabilité de pluie, heure par heure">
         <RainOutlookChart hours={vm.rainOutlook} memberCount={vm.ensembleMembers} />
       </Section>
-      <Section eyebrow="72 heures" title="Relevé horaire">
+      <Section
+        eyebrow="72 heures"
+        title="Relevé horaire"
+        aside={exportButton(hours72, 1, 'relevé horaire sur 72 heures')}
+      >
         <HourlyStrip
           bundle={vm.bundle}
           cascade={vm.cascade}
@@ -34,7 +56,11 @@ export function HoursView({ vm }: { readonly vm: ForecastViewModel }) {
           caption="Prévision heure par heure sur 72 heures"
         />
       </Section>
-      <Section eyebrow="Au-delà" title="De 3 à 10 jours, pas de 3 heures">
+      <Section
+        eyebrow="Au-delà"
+        title="De 3 à 10 jours, pas de 3 heures"
+        aside={exportButton(days10, 3, 'prévision de 3 à 10 jours, pas de 3 heures')}
+      >
         <HourlyStrip
           bundle={vm.bundle}
           cascade={vm.cascade}

@@ -2,18 +2,23 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as bilanImage from '../bilanImage';
+import type * as fileDelivery from '../fileDelivery';
 import type { BilanContent } from '../bilanLayout';
 import { BilanImageButton } from './BilanImageButton';
 
 const rendering = vi.hoisted(() => ({
   renderBilanImage: vi.fn(),
-  deliverBilanImage: vi.fn(),
+  deliverFile: vi.fn(),
 }));
 
 vi.mock('../bilanImage', async (importOriginal) => ({
   ...(await importOriginal<typeof bilanImage>()),
   renderBilanImage: rendering.renderBilanImage,
-  deliverBilanImage: rendering.deliverBilanImage,
+}));
+
+vi.mock('../fileDelivery', async (importOriginal) => ({
+  ...(await importOriginal<typeof fileDelivery>()),
+  deliverFile: rendering.deliverFile,
 }));
 
 const CONTENT: BilanContent = {
@@ -34,7 +39,7 @@ beforeEach(() => {
   rendering.renderBilanImage
     .mockReset()
     .mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
-  rendering.deliverBilanImage.mockReset().mockResolvedValue('saved');
+  rendering.deliverFile.mockReset().mockResolvedValue('saved');
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -52,7 +57,7 @@ describe('BilanImageButton', () => {
     render(button());
     await user.click(screen.getByRole('button', { name: 'Enregistrer l’image' }));
     expect(rendering.renderBilanImage).toHaveBeenCalledWith(CONTENT);
-    const [file, title] = rendering.deliverBilanImage.mock.calls[0] as [File, string];
+    const [file, title] = rendering.deliverFile.mock.calls[0] as [File, string];
     expect(file.name).toBe(FILE_NAME);
     expect(file.type).toBe('image/png');
     expect(title).toBe('Lyon');
@@ -60,7 +65,7 @@ describe('BilanImageButton', () => {
   });
 
   it('dit « Image partagée. » quand le fichier a été partagé', async () => {
-    rendering.deliverBilanImage.mockResolvedValue('shared');
+    rendering.deliverFile.mockResolvedValue('shared');
     const user = userEvent.setup();
     render(button());
     await user.click(screen.getByRole('button', { name: 'Enregistrer l’image' }));
@@ -68,16 +73,16 @@ describe('BilanImageButton', () => {
   });
 
   it('ne dit rien quand l’utilisateur ferme le partage', async () => {
-    rendering.deliverBilanImage.mockResolvedValue('cancelled');
+    rendering.deliverFile.mockResolvedValue('cancelled');
     const user = userEvent.setup();
     render(button());
     await user.click(screen.getByRole('button', { name: 'Enregistrer l’image' }));
-    expect(rendering.deliverBilanImage).toHaveBeenCalledTimes(1);
+    expect(rendering.deliverFile).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
   });
 
   it('dit que la feuille de partage d’Android est ouverte, sans prétendre que l’image est partie', async () => {
-    rendering.deliverBilanImage.mockResolvedValue('offered');
+    rendering.deliverFile.mockResolvedValue('offered');
     const user = userEvent.setup();
     render(button());
     await user.click(screen.getByRole('button', { name: 'Enregistrer l’image' }));
@@ -95,11 +100,11 @@ describe('BilanImageButton', () => {
     expect(
       await screen.findByText('Impossible de créer l’image sur cet appareil.'),
     ).toBeInTheDocument();
-    expect(rendering.deliverBilanImage).not.toHaveBeenCalled();
+    expect(rendering.deliverFile).not.toHaveBeenCalled();
   });
 
   it('dit aussi l’échec quand la remise échoue', async () => {
-    rendering.deliverBilanImage.mockRejectedValue(new Error('disque plein'));
+    rendering.deliverFile.mockRejectedValue(new Error('disque plein'));
     const user = userEvent.setup();
     render(button());
     await user.click(screen.getByRole('button', { name: 'Enregistrer l’image' }));
@@ -124,7 +129,7 @@ describe('BilanImageButton', () => {
     await act(async () => {
       finish(new Blob(['png'], { type: 'image/png' }));
     });
-    expect(rendering.deliverBilanImage).toHaveBeenCalledTimes(1);
+    expect(rendering.deliverFile).toHaveBeenCalledTimes(1);
     // Une fois finie, une nouvelle image peut etre demandee.
     await user.click(target);
     expect(rendering.renderBilanImage).toHaveBeenCalledTimes(2);
