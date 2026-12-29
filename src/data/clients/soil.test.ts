@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+import soilLyonRaw from '../../../tests/fixtures/live/soil-lyon.json?raw';
 import { soilResponse } from '../../../tests/fixtures/soil';
 import { server } from '../../../tests/msw';
 import { SOIL_HOURLY_VARIABLES, SOIL_MODEL_ID, buildSoilUrl, fetchSoil, mapSoil } from './soil';
@@ -141,5 +142,66 @@ describe('fetchSoil', () => {
       ok: false,
       failure: { kind: 'rate_limited' },
     });
+  });
+});
+
+describe('mapSoil sur la vraie réponse d\u2019Open-Meteo', () => {
+  /*
+   * Capture du 29 decembre 2026 (tests/fixtures/live/soil-lyon.json) : ce que le service repond a l'adresse
+   * exacte que construit `buildSoilUrl`, pour Lyon. Les essais de K3 n'avaient jusque-la que des reponses
+   * fabriquees (le quota du service etait epuise le jour de leur ecriture) : celui-ci prouve que le
+   * rangement colle a la vraie forme (cles sans suffixe avec un modele impose, sept jours d'heures).
+   */
+  const raw = JSON.parse(soilLyonRaw) as Parameters<typeof mapSoil>[0] & {
+    readonly hourly_units: Readonly<Record<string, string>>;
+  };
+
+  it('range les douze variables sur sept jours d heures, sans une seule valeur absente', () => {
+    const result = mapSoil(raw);
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    const { value } = result;
+    expect(value.timeline).toHaveLength(168);
+    expect(value.timeline[0]).toBe('2026-12-29T00:00');
+    expect(value.timeline[167]).toBe('2027-01-04T23:00');
+    expect(value.temperature.map((row) => row.depthCm)).toEqual([0, 6, 18, 54]);
+    expect(value.moisture.map((row) => [row.fromCm, row.toCm])).toEqual([
+      [0, 1],
+      [1, 3],
+      [3, 9],
+      [9, 27],
+      [27, 81],
+    ]);
+    const series = [
+      ...value.temperature.map((row) => row.values),
+      ...value.moisture.map((row) => row.values),
+      value.snowDepth,
+      value.et0,
+      value.precipitation,
+    ];
+    expect(series).toHaveLength(12);
+    for (const values of series) {
+      expect(values).toHaveLength(168);
+      expect(values.every((entry) => entry !== null)).toBe(true);
+    }
+  });
+
+  it('garde les valeurs telles que le service les donne, dans les unites que le code suppose', () => {
+    const result = mapSoil(raw);
+    expect(result.ok).toBe(true);
+    if (!result.ok) {
+      return;
+    }
+    expect(result.value.temperature[1]?.values).toEqual(raw.hourly?.soil_temperature_6cm);
+    expect(result.value.moisture[2]?.values).toEqual(raw.hourly?.soil_moisture_3_to_9cm);
+    expect(result.value.snowDepth).toEqual(raw.hourly?.snow_depth);
+    // Une autre unite (cm pour la neige, % pour l'humidite) fausserait chaque case sans une erreur.
+    expect(raw.hourly_units.soil_temperature_6cm).toBe('\u00b0C');
+    expect(raw.hourly_units.soil_moisture_3_to_9cm).toBe('m\u00b3/m\u00b3');
+    expect(raw.hourly_units.snow_depth).toBe('m');
+    expect(raw.hourly_units.et0_fao_evapotranspiration).toBe('mm');
+    expect(raw.hourly_units.precipitation).toBe('mm');
   });
 });

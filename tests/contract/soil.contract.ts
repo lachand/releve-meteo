@@ -2,7 +2,7 @@ import { describe, it } from 'vitest';
 import { buildSoilUrl, mapSoil } from '../../src/data/clients/soil';
 import { request } from '../../src/data/clients/http';
 import { snowOutlook, soilProfile, waterBalance } from '../../src/domain/soil';
-import { LYON, check, expectOk, hasValue } from './support';
+import { LYON, check, expectOk, expectSameShape, hasValue } from './support';
 
 /** Le type de l'argument d'un mapper dont l'interface brute n'est pas exportee. */
 type RawOf<F extends (raw: never) => unknown> = Parameters<F>[0];
@@ -17,12 +17,11 @@ const EXPECTED_UNITS: Readonly<Record<string, string>> = {
 };
 
 /*
- * Sol, neige et evapotranspiration d'ICON (DWD) par Open-Meteo (K3). La forme de la reponse n'a pas pu
- * etre lue avant d'ecrire le code (quota quotidien du service epuise le 28 decembre 2026, depuis la
- * machine de developpement comme depuis GitHub) : ce controle verifie donc, sur la vraie reponse, ce que
- * l'ecran suppose (series presentes et remplies, sept jours, unites, ordres de grandeur). Quand une
- * capture sera enregistree dans tests/fixtures/live/soil-lyon.json (BACKLOG.md, « Ecarts constates »),
- * y ajouter `expectSameShape('sol', raw, 'soil-lyon.json')`, comme pour la mer.
+ * Sol, neige et evapotranspiration d'ICON (DWD) par Open-Meteo (K3). Le service est interroge avec le vrai
+ * code (`buildSoilUrl`, `mapSoil`) : ce controle verifie sur la vraie reponse ce que l'ecran suppose
+ * (series presentes et remplies, sept jours, unites, ordres de grandeur) et que sa forme est celle de la
+ * capture du 29 decembre 2026 (tests/fixtures/live/soil-lyon.json), la premiere reponse lue : le quota
+ * quotidien du service etait epuise le 28 decembre, jour ou K3 a ete ecrit.
  */
 describe('Open-Meteo : sol, neige et évapotranspiration (ICON, api.open-meteo.com)', () => {
   it('donne le sol, la neige, l’ET0 et la pluie sur sept jours, avec les unités attendues', async () => {
@@ -30,6 +29,7 @@ describe('Open-Meteo : sol, neige et évapotranspiration (ICON, api.open-meteo.c
       'sol',
       await request<unknown>(buildSoilUrl(LYON.latitude, LYON.longitude), { timeoutMs: 25000 }),
     );
+    expectSameShape('sol', raw, 'soil-lyon.json');
     const soil = expectOk('sol (lecture)', mapSoil(raw as RawOf<typeof mapSoil>));
     // Sept jours d'heures : en dessous de six, le bilan sur 7 jours ne pourrait jamais etre donne.
     check('sol', soil.timeline.length >= 6 * 24, `${soil.timeline.length} heures seulement`);

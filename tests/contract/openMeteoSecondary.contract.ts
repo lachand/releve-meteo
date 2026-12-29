@@ -80,12 +80,18 @@ describe('Open-Meteo : pluie de la réanalyse ERA5 (bilan des probabilités anno
     );
     const hoursOf = (date: string): number =>
       [...hourly.keys()].filter((time) => time.startsWith(date)).length;
-    // Le premier jour sûr : un jour assez ancien est publié en entier, sans heure manquante.
-    const settledDay = addLocalDays(`${today}T12:00`, -RAIN_CALIBRATION.reanalysisDelayDays);
+    // Le premier jour sûr : un jour assez ancien est publié en entier, sans heure manquante. On le prend
+    // UN JOUR plus loin que la règle de l'application (six jours) : le service publie ses jours d'un bloc,
+    // une fois par jour, a une heure que l'on ne maitrise pas (le 29 decembre a 0 h 45 UTC, la derniere
+    // heure lue etait encore le 23 a minuit, comme la veille a 16 h). Juste apres minuit UTC, le jour d'il y
+    // a six jours n'est donc pas encore la ; l'application l'attend de toute facon (un jour incomplet reste
+    // « en attente », voir `reanalysisMinHours`). Au-dela de sept jours, le retard a vraiment change.
+    const safeDays = RAIN_CALIBRATION.reanalysisDelayDays + 1;
+    const settledDay = addLocalDays(`${today}T12:00`, -safeDays);
     check(
       'pluie ERA5',
       hoursOf(settledDay.slice(0, 10)) >= RAIN_CALIBRATION.reanalysisMinHours,
-      `le ${settledDay.slice(0, 10)} n'a que ${hoursOf(settledDay.slice(0, 10))} heures : le retard d'ERA5 dépasse ${RAIN_CALIBRATION.reanalysisDelayDays} jours`,
+      `le ${settledDay.slice(0, 10)} n'a que ${hoursOf(settledDay.slice(0, 10))} heures : le retard d'ERA5 dépasse ${safeDays} jours`,
     );
     // Sans `models=era5` le service remplit tout jusqu'à aujourd'hui avec un autre produit : si des
     // heures d'aujourd'hui reviennent, ce n'est plus la réanalyse que le bilan étiquette « ERA5 ».
@@ -220,7 +226,8 @@ describe('Open-Meteo : grille de la carte (plusieurs points en une requête)', (
         timeoutMs: 25000,
       }),
     );
-    expectSameShape('grille', raw, 'grid-lyon-arome.json');
+    // La capture a les huit variables de la requete (AROME HD y donne `snowfall` et `weather_code` a null).
+    expectSameShape('grille', raw, 'grid-lyon-arome-8-variables.json');
     const grid = expectOk(
       'grille (lecture)',
       mapForecastGrid({ raw, points, model: 'arome', stepKm: 12.5 }),

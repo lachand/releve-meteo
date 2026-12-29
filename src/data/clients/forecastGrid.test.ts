@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+import gridHdRaw from '../../../tests/fixtures/live/grid-lyon-arome-8-variables.json?raw';
 import { server } from '../../../tests/msw';
 import { gridPoints } from '../../domain/grid';
 import {
@@ -165,5 +166,57 @@ describe('fetchForecastGrid', () => {
     );
     const result = await fetchForecastGrid({ points: POINTS, model: 'arome', stepKm: 12.5 });
     expect(result.ok).toBe(false);
+  });
+});
+
+describe('mapForecastGrid sur la vraie réponse d\u2019AROME HD', () => {
+  /*
+   * Capture du 29 decembre 2026 (tests/fixtures/live/grid-lyon-arome-8-variables.json) : trois points sur
+   * trois autour de Lyon, douze heures, a l'adresse que construit `buildForecastGridUrl` (huit variables,
+   * un seul modele). Elle montre ce que les essais fabriques ne disaient pas : AROME HD donne les rafales,
+   * mais NI la neige tombee NI le code meteo : les deux series arrivent entierement a null.
+   */
+  const gridPointsOfCapture = gridPoints({ latitude: 45.7578, longitude: 4.832 }, 3, 12.5);
+  const raw = JSON.parse(gridHdRaw) as readonly {
+    readonly hourly_units: Readonly<Record<string, string>>;
+  }[];
+
+  it('range les rafales en km/h, avec une valeur a chaque heure et a chaque point', () => {
+    const result = mapForecastGrid({
+      raw,
+      points: gridPointsOfCapture,
+      model: 'arome',
+      stepKm: 12.5,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const grid = result.value;
+    expect(grid.times).toHaveLength(12);
+    expect(grid.times[0]).toBe('2026-12-29T01:00');
+    expect(grid.windGusts).toHaveLength(12);
+    for (const hour of grid.windGusts) {
+      expect(hour).toHaveLength(9);
+      expect(hour.every((value) => value !== null && value >= 0)).toBe(true);
+    }
+    expect(raw[0]?.hourly_units.wind_gusts_10m).toBe('km/h');
+  });
+
+  it('garde la neige tombee et le code meteo a null : AROME HD ne les fournit pas, ce n est pas zero', () => {
+    const result = mapForecastGrid({
+      raw,
+      points: gridPointsOfCapture,
+      model: 'arome',
+      stepKm: 12.5,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const { snowfall, weatherCode, cape } = result.value;
+    expect(snowfall).toHaveLength(12);
+    expect(snowfall.every((hour) => hour.every((value) => value === null))).toBe(true);
+    expect(weatherCode.every((hour) => hour.every((value) => value === null))).toBe(true);
+    // Le service annonce pourtant l'unite de la neige : la cle est la, ses valeurs ne le sont pas.
+    expect(raw[0]?.hourly_units.snowfall).toBe('cm');
+    // La CAPE, elle, est donnee : la carte d'orage a de quoi se peindre sans le code meteo.
+    expect(cape.some((hour) => hour.some((value) => value !== null))).toBe(true);
   });
 });
