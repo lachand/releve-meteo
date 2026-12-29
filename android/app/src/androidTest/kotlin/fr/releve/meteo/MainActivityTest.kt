@@ -107,6 +107,28 @@ class MainActivityTest {
     private fun loaded(scenario: ActivityScenario<MainActivity>): Snapshot =
         waitUntil("la page se charge", 60_000, scenario) { it.webProgress == 100 && it.webUrl?.startsWith("https://${WebAssets.HOST}/") == true }
 
+    /**
+     * Dit une couleur au pont, et la redit tant que le fond n'est pas peint de cette couleur. La page dit aussi la
+     * sienne, une fois, quand l'application est montee (useAndroidBars) : sur un emulateur lent, cet appel arrive
+     * parfois apres celui de l'essai et le recouvre, le fond redevient clair et l'essai, qui ne parlait qu'une fois,
+     * n'attendait plus que lui (« le fond sombre est peint », delai depasse, execution de f6c5ebd). Redire la couleur
+     * a chaque lecture ne cache aucun defaut du pont : s'il ne peignait jamais, l'essai echouerait toujours.
+     */
+    private fun tellBarsColor(what: String, hex: String, argb: Int, timeoutMs: Long, scenario: ActivityScenario<MainActivity>): Snapshot {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        script(scenario, "ReleveAndroid.setBarsColor('$hex')")
+        var seen = snapshot(scenario)
+        while (seen.rootColor != argb) {
+            if (SystemClock.elapsedRealtime() > deadline) {
+                throw AssertionError("delai depasse : $what (couleur lue=${seen.rootColor}, url=${seen.webUrl}, progression=${seen.webProgress})")
+            }
+            Thread.sleep(250)
+            script(scenario, "ReleveAndroid.setBarsColor('$hex')")
+            seen = snapshot(scenario)
+        }
+        return seen
+    }
+
     /** La touche Retour comme `UiDevice.pressBack()` l'envoie : source clavier, clavier virtuel. */
     private fun pressBack() {
         val automation = instrumentation.uiAutomation
@@ -154,16 +176,14 @@ class MainActivityTest {
     fun theBarsFollowTheColorThePageSays() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             loaded(scenario)
-            script(scenario, "ReleveAndroid.setBarsColor('#131920')")
-            val dark = waitUntil("le fond sombre est peint", 10_000, scenario) { it.rootColor == 0xFF131920.toInt() }
+            val dark = tellBarsColor("le fond sombre est peint", "#131920", 0xFF131920.toInt(), 10_000, scenario)
             if (dark.forced && dark.lightStatusBar != null) {
                 assertEquals("icones claires sur un fond sombre", false, dark.lightStatusBar)
             }
             Thread.sleep(1_000)
             savePicture(instrumentation.uiAutomation.takeScreenshot(), "application-api${Build.VERSION.SDK_INT}-sombre.png")
 
-            script(scenario, "ReleveAndroid.setBarsColor('#F2EDE2')")
-            val light = waitUntil("le fond clair est peint", 10_000, scenario) { it.rootColor == 0xFFF2EDE2.toInt() }
+            val light = tellBarsColor("le fond clair est peint", "#F2EDE2", 0xFFF2EDE2.toInt(), 10_000, scenario)
             if (light.forced && light.lightStatusBar != null) {
                 assertEquals("icones sombres sur un fond clair", true, light.lightStatusBar)
             }
