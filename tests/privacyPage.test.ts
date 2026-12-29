@@ -144,6 +144,14 @@ describe('public/confidentialite.html', () => {
     expect(text).toMatch(/« Purger les données locales » efface[^.]*cartes téléchargées/);
   });
 
+  it('dit que les vignettes de carte regardées sont gardées sur l’appareil, combien de temps, et que la purge les emporte', () => {
+    // Cartes en ligne persistantes (29 decembre) : le fond de carte regarde se garde sept jours (pwa/tileCache.ts), dans
+    // l'application Android comme dans le navigateur ; il dit quelles zones on a regardees, donc la purge l'emporte.
+    expect(text).toMatch(/vignettes[^.]*gardées sur l’appareil/);
+    expect(text).toContain('sept jours');
+    expect(text).toMatch(/« Purger les données locales » efface[^.]*vignettes de carte/);
+  });
+
   it('dit qu’il n’y a ni compte, ni publicité, ni mesure d’audience', () => {
     expect(text).toMatch(/aucun compte/i);
     expect(text).toMatch(/publicité/i);

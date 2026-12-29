@@ -104,6 +104,10 @@ test.describe('Regression du service worker (TESTING.md 6.5)', () => {
     });
     expect(shellBefore).toBeDefined();
 
+    // L'activation ne cree pas de cache de tuiles vide : il naît de la premiere tuile gardee (apres une purge, il
+    // ne revient pas de lui-meme au prochain deploiement).
+    expect(await page.evaluate(() => caches.keys())).not.toContain('meteo-fr-tiles-v1');
+
     // Seme une entree synthetique dans le cache de tuiles : aucune tuile
     // reelle n'est encore recuperee au lot 3 (TILE_HOSTS vide, peuple au
     // lot 6), ce qui permet de verifier isolement que la purge a
@@ -112,6 +116,18 @@ test.describe('Regression du service worker (TESTING.md 6.5)', () => {
     await page.evaluate(async () => {
       const cache = await caches.open('meteo-fr-tiles-v1');
       await cache.put('/synthetic-tile.png', new Response('tuile', { status: 200 }));
+      // Avant la separation des caches, le radar vivait avec le fond de carte : ses images restees la sont
+      // retirees a l'activation, le fond de carte reste. Et le cache du radar, lui, survit au deploiement.
+      await cache.put(
+        'https://tilecache.rainviewer.com/v2/radar/ancien/256/6/33/22/2/1_1.png',
+        new Response('radar', { status: 200 }),
+      );
+      await cache.put(
+        'https://tile.openstreetmap.org/6/33/22.png',
+        new Response('fond', { status: 200 }),
+      );
+      const radar = await caches.open('meteo-fr-radar-v1');
+      await radar.put('/synthetic-radar.png', new Response('radar', { status: 200 }));
     });
     // Sondes : a quelle etape l'entree disparait-elle, le cas echeant ?
     const hasTile = () =>
@@ -174,6 +190,22 @@ test.describe('Regression du service worker (TESTING.md 6.5)', () => {
       return;
     }
     expect(probes.at(-1), `sondes : ${probes.join(' | ')}`).toBe('apres purge : ok');
+
+    // 8. Le cache du radar a survecu aussi (il est dans la liste des caches courants), les images du radar de
+    // l'ancien cache des tuiles ont ete retirees et le fond de carte garde.
+    const afterUpdate = await page.evaluate(async () => {
+      const tiles = await caches.open('meteo-fr-tiles-v1');
+      const radar = await caches.open('meteo-fr-radar-v1');
+      return {
+        radarCache: (await radar.match('/synthetic-radar.png')) !== undefined,
+        oldRadar:
+          (await tiles.match(
+            'https://tilecache.rainviewer.com/v2/radar/ancien/256/6/33/22/2/1_1.png',
+          )) !== undefined,
+        base: (await tiles.match('https://tile.openstreetmap.org/6/33/22.png')) !== undefined,
+      };
+    });
+    expect(afterUpdate).toEqual({ radarCache: true, oldRadar: false, base: true });
   });
 
   test('repli sur offline.html quand le shell precache est incomplet (SERVICE_WORKER.md 13)', async ({

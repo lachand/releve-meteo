@@ -246,6 +246,10 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
 - **Fonctionne hors ligne** (PWA installable), sans backend et sans clé d'API
   obligatoire (une seule est facultative : celle de Météo-France, pour le
   bulletin d'avalanche et la mesure d'une station, que vous créez vous-même).
+- **Cartes persistantes** : le fond de carte regardé est gardé sur l'appareil
+  (sept jours sans retourner au serveur, puis tant que le réseau manque), dans
+  le navigateur comme dans l'application Android, et la purge des données
+  locales l'efface.
 
 Plan de la refonte : [ROADMAP.md](ROADMAP.md). Avancement par lot et écarts
 constatés : [BACKLOG.md](BACKLOG.md).

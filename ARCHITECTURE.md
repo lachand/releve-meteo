@@ -101,7 +101,10 @@ src/
 │       └── base.css
 ├── pwa/
 │   ├── sw.ts
-│   └── install.ts
+│   ├── install.ts
+│   ├── cacheNames.ts      # noms, durées et plafonds des caches de tuiles (§4.27)
+│   ├── tileCache.ts       # garde des tuiles, partagée par le service worker et la page (§4.27)
+│   └── storage.ts         # quota, persistance, purge des tuiles
 └── main.tsx
 
 public/
@@ -1697,6 +1700,43 @@ export function fetchStationObs(stations, latitude, longitude, apiKey, now: Date
 - **Interface** : un **bloc « Mesuré à une station de Météo-France »**, en dernier dans le feuillet « Sol, neige et eau » (`StationObsSheet`, `StationObsPanel`), après les prévisions d'ICON qu'il ne mêle jamais. **Sans clé** : une phrase et le bouton « Régler la clé », aucune requête. **Avec une clé** : la station nommée avec son numéro, sa distance et son altitude (« LYON-BRON (station 69029001), à 9,3 km du lieu, à 198 m d'altitude (28 m plus haut que le lieu). »), l'âge (« Mesure de 14h57, il y a 30 min. »), les quatre températures du sol dans un tableau nommé, l'état du sol **avec les mots du descriptif officiel** et son code, la hauteur de neige (**une neige publiée à 0 est dite « aucune, la station publie 0 cm »** : rien ne la distingue d'un capteur absent), la note de source (licence ouverte 2.0, mesures non mêlées à ICON) et la note des kelvins. Une station plus proche passée est dite, une mesure ancienne est dite, une mesure de plus de trois heures n'est pas montrée. Les erreurs sont des phrases : **403** nomme l'API à souscrire et offre le bouton des Réglages, **401** dit la clé refusée, **429** la limite d'appels (sans le mot « quota »), une réponse inattendue dit que la lecture a été écrite d'après la documentation et **ajoute « Détail : » avec ce qui a été vu**.
 - **Provenance** : `observed` pour chaque mesure (`td[data-donnee]`, paragraphes de l'état du sol et de la neige), jamais `forecast` ni `estimated` (une conversion de kelvins en degrés n'est pas une estimation).
 - **Limites** : jamais vérifié sur une vraie réponse (K3c) ; **la réponse d'un refus porte `Access-Control-Allow-Origin: *`** (mesuré le 29 décembre 2026 sur le 403 de l'adresse sans version : la page lit donc le code du refus, et le feuillet nomme l'API à souscrire au lieu de dire « Le réseau ne répond pas » ; le contrôle préalable de l'adresse avec `/v2` n'a pas été mesuré) ; on ne sait pas combien de stations portent les capteurs de sol et de neige, ni quels quotas s'appliquent ; la station peut être à 50 km et à une autre altitude (les deux sont écrites, sans correction) ; une mesure d'il y a plus de 24 heures n'existe pas (rétention de 24 heures du service).
+
+### 4.27 Fonds de carte persistants : les cartes en ligne se gardent
+
+Demande du 29 décembre 2026 : « Fais aussi en sorte que les cartes en ligne fonctionnent de manière persistantes ». **Interprétation** (la phrase est ambiguë, consignée dans `BACKLOG.md`, « Écarts constatés ») : les cartes regardées en ligne doivent rester disponibles, hors ligne et d'un lancement à l'autre, dans le navigateur **et** dans l'application Android, au lieu de disparaître au bout de 15 minutes ou d'être chassées par le radar.
+
+```ts
+// pwa/cacheNames.ts
+export const TILES_CACHE_NAME: string;        // 'meteo-fr-tiles-v1' : le fond de carte (OpenStreetMap)
+export const BASE_TILE_TTL_MS: number;        // 7 jours
+export const BASE_TILE_MAX_ENTRIES: number;   // 1500
+export const RADAR_CACHE_NAME: string;        // 'meteo-fr-radar-v1' : les images du radar (RainViewer)
+export const RADAR_TILE_TTL_MS: number;       // 15 minutes
+export const RADAR_TILE_MAX_ENTRIES: number;  // 300
+export const BASE_TILE_PRESSURE_ENTRIES: number; // 600 : sous pression de stockage
+
+// pwa/tileCache.ts : sans React ni Leaflet, le fetch, l'horloge et le Cache Storage sont des parametres
+export interface TilePolicy { cacheName: string; ttlMs: number; maxEntries: number }
+export const BASE_TILES: TilePolicy;
+export const RADAR_TILES: TilePolicy;
+export function tilePolicyFor(hostname: string): TilePolicy | null;
+export function cacheFirstWithExpiry(request: Request, policy: TilePolicy, env?: Partial<TileEnv>): Promise<Response>;
+export function loadTileBlob(url: string, policy: TilePolicy, env?: Partial<TileEnv>): Promise<Blob>; // TileHttpError si le serveur refuse
+export function trimCache(cacheName: string, maxEntries: number, cacheStorage?: CacheStorage): Promise<void>;
+
+// ui/mapBase.ts
+export class PersistentTileLayer extends L.TileLayer {}   // lit chaque tuile par tileCache.ts, repli sur l'image directe
+export function addPaperBaseLayer(map: L.Map): L.TileLayer; // le seul point de choix du fond de carte
+```
+
+- **Deux voies, un seul cache.** Quand un **service worker contrôle la page**, c'est lui qui lit et garde les tuiles (règle 7 de `SERVICE_WORKER.md`) et `addPaperBaseLayer` pose le calque ordinaire de Leaflet, inchangé. **Sinon**, la page les garde elle-même, par `PersistentTileLayer`, dans le **même** cache `meteo-fr-tiles-v1`, avec la même politique et le même horodatage (`x-meteo-fr-cached-at`). C'est le cas de l'application Android : la coque est une `WebView` qui sert le site depuis ses ressources (`WebViewAssetLoader`), sans service worker (`WIDGET_ANDROID.md`), et rien ne gardait les tuiles hormis le cache HTTP de la `WebView`. C'est aussi celui de la première visite, d'un navigateur sans service worker et des essais Firefox et WebKit. Un navigateur sans Cache Storage (`caches` absent) garde le calque ordinaire.
+- **Cache d'abord, fraîcheur de sept jours.** Une tuile gardée depuis moins de sept jours est rendue sans retourner au réseau (la politique d'usage des tuiles d'OpenStreetMap demande de les garder localement au moins sept jours) ; plus ancienne, elle est relue, et **la copie périmée est servie** quand le réseau manque ou que le serveur limite ou tombe (429, 5xx) : une carte déjà regardée reste lisible. Une tuile qui n'existe pas (404) est rendue telle quelle, jamais remplacée par une copie (`TileHttpError`). Une tuile jamais vue, hors ligne, reste vide (Leaflet reçoit l'erreur, `tileerror`) : on n'invente pas de fond.
+- **Ce que le cache garde.** Une réponse `ok` **et** de type `image/*` : une page de portail ou d'erreur rendue en 200 resterait sept jours à la place d'une tuile. Un Cache Storage refusé (mode privé) ou plein ne fait jamais perdre la tuile : elle est montrée, simplement pas gardée. Le plafond (1 500 tuiles pour le fond de carte, de l'ordre de vingt à trente mégaoctets) retire d'abord les plus anciennes écrites (le premier entré, pas le moins lu).
+- **Le radar a son cache** (`meteo-fr-radar-v1`, 15 minutes, 300 images) : une image par instant, elle ne sert plus une heure après et chassait le fond de carte dans l'ancien cache unique. Sous pression de stockage (plus de 80 % du quota), le radar est vidé et le fond de carte ramené à 600 tuiles (`storage.ts`). **La purge des données locales efface les deux** (`clearTileCache`).
+- **Jamais pire qu'avant.** Quand la lecture par `fetch` elle-même échoue (hors ligne sans copie, ou une particularité de la plateforme que rien ici ne peut essayer, comme une `WebView`), le calque laisse le navigateur charger l'image tout seul, avec `crossorigin` comme le calque ordinaire : la carte de l'application Android ne peut donc pas rester vide à cause du nouveau chemin. Quand le **serveur a répondu** par une erreur (404, 429, 5xx), il n'est pas sollicité une seconde fois : la tuile reste vide et Leaflet reçoit l'erreur.
+- **Rien de plus ne part.** Les adresses demandées sont celles que `<img>` aurait demandées ; la requête est `fetch(..., { mode: 'cors', credentials: 'omit' })`, sans cookie, avec le `Referer` par défaut du navigateur, comme l'image avec `crossorigin`. Aucun en-tête propre à l'application, rien de la position hors les numéros de tuile (qui disent la zone regardée, comme avant). Le cache dit quelles zones ont été regardées : c'est pourquoi la purge l'emporte et pourquoi `public/confidentialite.html` le dit.
+- **Ce qui ne change pas.** Le téléchargement à l'avance de **Réglages > Cartes hors ligne** (120 tuiles au plus autour de quatre favoris au plus) reste réservé à une page contrôlée par un service worker (`tilesCanBeKept`) : la politique d'OpenStreetMap interdit le pré-téléchargement (`PLAY_STORE.md`, §7), décision du propriétaire (BACKLOG, « Fonds de carte, suite de J10 »). Les images d'EUMETView (satellite, éclairs) restent réseau seulement (règle 8) : une adresse par instant, des dizaines de ko chacune, sans valeur hors ligne.
+- **Limites.** (1) **Jamais essayé dans une vraie WebView Android** : aucun émulateur ne tourne ici et le Cache Storage de la `WebView` n'est pas vérifié ; si `caches` manque ou refuse, la page retombe sur le calque ordinaire ou sur la lecture sans cache, sans erreur. (2) Contrairement à une image ordinaire, une tuile lue par `PersistentTileLayer` n'est pas abandonnée quand la carte change de niveau de zoom avant son arrivée : elle finit de se charger et se garde (Leaflet n'interrompt que les `<img>` sans réponse). (3) Premier entré, premier sorti, pas « moins lu d'abord ».
 
 ## 5. Contrat d'états de l'interface
 

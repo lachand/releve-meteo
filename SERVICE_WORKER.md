@@ -22,7 +22,8 @@ const CACHE_PREFIX = 'meteo-fr';
 const CACHES = {
   shell:  `${CACHE_PREFIX}-shell-${__BUILD_ID__}`,
   assets: `${CACHE_PREFIX}-assets-${__BUILD_ID__}`,
-  tiles:  `${CACHE_PREFIX}-tiles-v1`,   // versionne a la main, survit aux deploiements
+  tiles:  `${CACHE_PREFIX}-tiles-v1`,   // fond de carte, versionne a la main, survit aux deploiements
+  radar:  `${CACHE_PREFIX}-radar-v1`,   // images du radar, idem
 } as const;
 
 const ALL_CURRENT = new Set<string>(Object.values(CACHES));
@@ -30,7 +31,16 @@ const ALL_CURRENT = new Set<string>(Object.values(CACHES));
 
 `__BUILD_ID__` est un horodatage de build ou un hash de commit. Deux déploiements ne produisent jamais le même identifiant. C'est ce qui garantit qu'un nouveau déploiement invalide bien l'ancien shell.
 
-Le cache `tiles` est délibérément hors du versionnement de build : les tuiles de carte ne changent pas d'un déploiement à l'autre et les re-télécharger serait un gaspillage de bande passante chez l'utilisateur.
+Les caches `tiles` et `radar` sont délibérément hors du versionnement de build : les tuiles de carte ne changent pas d'un déploiement à l'autre et les re-télécharger serait un gaspillage de bande passante chez l'utilisateur.
+
+**Deux caches de tuiles, pas un** (demande du 29 décembre, « cartes en ligne persistantes »). Avant, le fond de carte (OpenStreetMap) et les images du radar (RainViewer) partageaient `tiles`, plafonné à 300 entrées avec un renouvellement de 15 minutes : le radar, qui change à chaque image, chassait le fond de carte, et une carte regardée la veille n'était plus là. Ils ont maintenant chacun leur politique (`src/pwa/cacheNames.ts`, `src/pwa/tileCache.ts`) :
+
+| Cache | Contenu | Frais pendant | Plafond | Pression de stockage |
+|---|---|---|---|---|
+| `tiles` | fond de carte, `tile.openstreetmap.org` | **7 jours** | 1 500 tuiles | ramené à 600 |
+| `radar` | images du radar, `tilecache.rainviewer.com` | 15 minutes | 300 images | vidé |
+
+Sept jours, parce que la politique d'usage des tuiles d'OpenStreetMap demande de les garder localement selon l'en-tête d'expiration du serveur, sept jours au moins. Le plafond est de la taille de plusieurs semaines de navigation sur les mêmes zones (de l'ordre de vingt à trente mégaoctets), et le plus ancien part le premier.
 
 ## 3. Précaches à l'installation
 
@@ -96,7 +106,9 @@ self.addEventListener('activate', (event) => {
 });
 ```
 
-La purge ne supprime que les caches préfixés `meteo-fr`. Ne jamais itérer et supprimer aveuglément tous les caches du domaine.
+La purge ne supprime que les caches préfixés `meteo-fr`. Ne jamais itérer et supprimer aveuglément tous les caches du domaine. `radar` figure dans `CACHES` : sans cela, chaque déploiement le supprimerait comme un cache d'une version passée (essai : `service-worker.spec.ts`).
+
+**Migration de l'ancien cache unique.** À l'activation, les images du radar restées dans `tiles` (`dropRadarFromBaseCache`) sont retirées : elles ne serviraient plus jamais (une adresse par image et par instant), et le fond de carte, lui, reste. Idempotent : sans image du radar dans `tiles`, il n'y a rien à faire.
 
 ## 5. Table de routage
 
@@ -110,10 +122,10 @@ Le gestionnaire `fetch` applique la première règle qui correspond, dans cet or
 | 4 | même origine, `/fonts/`, `/icons/`, `/data/` | cache d'abord | `shell` | |
 | 5 | hôte `api.open-meteo.com` | **aucune interception** | aucun | voir section 7 |
 | 6 | hôte `geocoding-api.open-meteo.com` | aucune interception | aucun | |
-| 7 | hôte de tuiles carte ou radar | cache d'abord avec expiration | `tiles` | plafond 300 entrées, 15 min pour le radar |
+| 7 | hôte de tuiles carte ou radar | cache d'abord avec expiration | `tiles` (OpenStreetMap) ou `radar` (RainViewer) | 7 jours et 1 500 tuiles pour le fond de carte, 15 minutes et 300 images pour le radar ; copie périmée servie quand le réseau manque ou que le serveur limite ou tombe (429, 5xx) |
 | 8 | tout le reste | réseau, sans repli | aucun | |
 
-**Les images d'EUMETView** (`view.eumetsat.int` : éclairs et satellite, J6) sont dans la règle 8, par choix : réseau seulement, sans repli. Chaque adresse porte l'instant demandé et le serveur laisse déjà les images sept jours au navigateur (`cache-control: max-age=604800`) ; en garder une copie dans `tiles` ferait entrer des dizaines de ko par image (treize par produit) dans un cache plafonné à 300 entrées, au détriment des tuiles du fond de carte, pour montrer hors ligne un nuage de la veille. Hors ligne, la carte du satellite et celle des éclairs disent qu'elles sont indisponibles.
+**Les images d'EUMETView** (`view.eumetsat.int` : éclairs et satellite, J6) sont dans la règle 8, par choix : réseau seulement, sans repli. Chaque adresse porte l'instant demandé et le serveur laisse déjà les images sept jours au navigateur (`cache-control: max-age=604800`) ; en garder une copie ferait entrer des dizaines de ko par image (treize par produit) dans un cache plafonné, au détriment des tuiles du fond de carte, pour montrer hors ligne un nuage de la veille. Hors ligne, la carte du satellite et celle des éclairs disent qu'elles sont indisponibles.
 
 Squelette :
 
@@ -140,12 +152,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (API_HOSTS.has(url.hostname)) return;      // laisse passer, cf. section 7
-  if (TILE_HOSTS.has(url.hostname)) {
-    event.respondWith(cacheFirstWithExpiry(request, CACHES.tiles, TILE_TTL_MS));
+  const tilePolicy = tilePolicyFor(url.hostname);   // fond de carte -> tiles, radar -> radar
+  if (tilePolicy !== null) {
+    event.respondWith(cacheFirstWithExpiry(request, tilePolicy));
     return;
   }
 });
 ```
+
+`cacheFirstWithExpiry` n'est plus dans `sw.ts` : il vit dans `src/pwa/tileCache.ts`, **le même module que lit la page**. Il horodate chaque copie (`x-meteo-fr-cached-at`), ne garde que ce qui est `ok` **et** une image (une page de portail rendue en 200 resterait sept jours à la place d'une tuile), refuse de perdre une tuile quand le Cache Storage est plein ou refusé (la tuile est rendue quand même), et plafonne le cache par un compte tenu en mémoire (une relecture complète des clés seulement à la première écriture et à chaque plafonnement, qui ramène le cache un dixième sous sa borne).
+
+**La page garde aussi ses tuiles quand le service worker ne tourne pas.** Dans l'application Android (une `WebView`, où il ne tourne pas : voir `WIDGET_ANDROID.md`) et à la première visite, rien ne gardait les tuiles. Le calque du fond de carte (`PersistentTileLayer`, `src/ui/mapBase.ts`) lit alors chaque tuile par `tileCache.ts` dans le **même** `tiles`, avec la même politique et le même horodatage, et la donne à l'image par une adresse `blob:` temporaire. Quand un service worker contrôle la page, c'est le calque ordinaire de Leaflet qui sert (la règle 7 garde déjà tout) ; si le service worker prend la main après le choix du calque, la page continue de lire le cache mais n'y écrit plus (`store: false`) : ses lectures passent par la règle 7, qui écrit déjà.
 
 Navigation :
 
@@ -218,7 +235,7 @@ export async function ensureStorageHeadroom(): Promise<void> {
   if (!navigator.storage?.estimate) return;
   const { usage = 0, quota = 0 } = await navigator.storage.estimate();
   if (quota > 0 && usage / quota > 0.8) {
-    await trimTileCache(150);        // reduit le cache de tuiles
+    await trimTileCaches();          // radar vide, fond de carte ramene a 600 tuiles
     await pruneExpiredForecasts();   // IndexedDB
   }
 }
@@ -226,7 +243,7 @@ export async function ensureStorageHeadroom(): Promise<void> {
 
 Appelé au démarrage de l'application et après chaque écriture importante.
 
-**Purge voulue par l'utilisateur** (Réglages, « Purger les données locales ») : `clearTileCache()` (`src/pwa/storage.ts`) supprime le cache de tuiles, qui dit quelles zones ont été regardées, et lui seul. Le cache du shell reste : ce sont les fichiers du site, rien de personnel, et sans lui la page ne démarrerait plus hors ligne. Le service worker recrée le cache de tuiles à la prochaine tuile.
+**Purge voulue par l'utilisateur** (Réglages, « Purger les données locales ») : `clearTileCache()` (`src/pwa/storage.ts`) supprime les deux caches de tuiles (`tiles` et `radar`), qui disent quelles zones ont été regardées, et eux seuls ; le refus de l'un n'empêche pas l'effacement de l'autre. Le cache du shell reste : ce sont les fichiers du site, rien de personnel, et sans lui la page ne démarrerait plus hors ligne. Le service worker (ou la page, quand il ne tourne pas) recrée le cache de tuiles à la prochaine tuile.
 
 Persistance : demander `navigator.storage.persist()` une seule fois, après que l'utilisateur a enregistré son premier favori. Demander à froid au premier chargement est refusé par la plupart des navigateurs et gaspille l'unique occasion.
 
@@ -326,7 +343,9 @@ Un message `RELEVE_VEILLE` de la page lance une veille immédiate (après activa
 4. Ne pas appeler `event.respondWith()` de façon conditionnelle après un `await` : la décision d'intercepter doit être synchrone.
 5. Ne pas intercepter les requêtes `chrome-extension:` ni les schémas non `http`.
 6. Ne pas supposer que `caches.match()` retourne rapidement, c'est asynchrone et peut être lent sur un stockage saturé.
-7. Ne pas versionner le cache de tuiles sur le build, cela vide la carte à chaque déploiement.
+7. Ne pas versionner les caches de tuiles sur le build, cela vide la carte à chaque déploiement.
+8. Ne pas ranger le radar et le fond de carte dans le même cache : le radar change à chaque image et chasse le fond de carte.
+9. Ne pas faire écrire deux fois la même tuile par la page et par le service worker : la page n'écrit pas quand un service worker la contrôle (`store: false`).
 
 ## 13. Vérifications avant mise en production
 

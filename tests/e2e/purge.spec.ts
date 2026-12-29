@@ -22,6 +22,8 @@ test('la purge efface les cartes téléchargées et les clés de l’application
   await page.evaluate(async () => {
     const tiles = await caches.open('meteo-fr-tiles-v1');
     await tiles.put('/tuile-essai.png', new Response('x'));
+    const radar = await caches.open('meteo-fr-radar-v1');
+    await radar.put('/image-radar-essai.png', new Response('x'));
     const shell = await caches.open('meteo-fr-shell-essai');
     await shell.put('/fichier-essai.js', new Response('x'));
     localStorage.setItem('meteo-fr:une-cle-future', '{"lieu":"Lyon"}');
@@ -39,6 +41,7 @@ test('la purge efface les cartes téléchargées et les clés de l’application
     other: localStorage.getItem('autre-application:cle'),
   }));
   expect(left.caches).not.toContain('meteo-fr-tiles-v1');
+  expect(left.caches).not.toContain('meteo-fr-radar-v1');
   expect(left.caches).toContain('meteo-fr-shell-essai');
   expect(left.own).toEqual(['meteo-fr:prefs']);
   expect(left.other).toBe('a garder');
