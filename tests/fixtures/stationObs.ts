@@ -7,17 +7,22 @@
  * numero OMM, date d'ouverture, colonne Pack). Les nombres sont ecrits sans les zeros de queue du service
  * (43.437 pour 43.437000) : la forme exacte est dans la capture, lue par les essais du client.
  *
- * LA MESURE HORAIRE est la COPIE de deux reponses reelles, une liste d'un enregistrement de 32 champs dans
+ * LA MESURE HORAIRE est la COPIE de trois reponses reelles, une liste d'un enregistrement de 32 champs dans
  * l'ordre du service. `REAL_HOURLY_RECORD` est celle de la station 69029001 (LYON-BRON, qui mesure le sol : lue le
  * 29 decembre 2026 a 11 h 05 UTC, mesure de 10 h UTC, tests/fixtures/live/meteofrance-obs-horaire-lyon-bron.json).
  * `REAL_NO_SENSOR_RECORD` est celle de la station 69123002 (LYON TETE D'OR, qui ne le mesure pas : lue le meme jour
  * a 12 h 56 UTC, mesure de 12 h UTC, tests/fixtures/live/meteofrance-obs-horaire-lyon-tete-d-or.json) : les champs
- * qu'elle ne publie pas sont des `null` explicites, pas des champs absents. Les mesures des essais en sont des
- * copies dont seuls changent la station, les instants et les valeurs de sol et de neige. Ce qui n'a PAS ete vu, et
- * reste une hypothese tiree du descriptif technique (« Descriptif technique des donnees d'Observations du reseau
- * sol de France », version du 30 juin 2026) : une hauteur de neige non nulle (le metre est l'unite du descriptif),
- * un etat du sol autre que 2, ce que publient les autres stations sans capteur (une seule a ete lue), et les
- * valeurs de `ALL_SENSORS` et `WINTER_SENSORS`, plausibles mais inventees.
+ * qu'elle ne publie pas sont des `null` explicites, pas des champs absents. `REAL_SNOW_RECORD` est celle de la
+ * station 74056405 (AIGUILLES ROUGES-NIVOSE, 2 365 m, qui ne mesure que l'air, l'humidite, le vent et la neige : lue
+ * le meme jour a 13 h 28 UTC, mesure de 13 h UTC, tests/fixtures/live/meteofrance-obs-horaire-aiguilles-rouges-
+ * nivose.json), avec une hauteur de neige NON NULLE (`sss` 0.47). Les mesures des essais en sont des copies dont
+ * seuls changent la station, les instants et les valeurs de sol et de neige. Aucune reponse du service ne dit
+ * l'unite de `sss`, mais le proprietaire de l'application a confirme le jour meme que l'enneigement de Nivose
+ * etait de 47 cm : 0.47 est en metres (le descriptif technique le dit aussi). Ce qui n'a PAS ete vu, et reste une
+ * hypothese tiree du descriptif technique (« Descriptif technique des donnees d'Observations du reseau sol de
+ * France », version du 30 juin 2026) : un etat du sol autre que 2, ce que publient les autres stations sans
+ * capteur (trois stations sur plus de 2 000 ont ete lues), et les valeurs de `ALL_SENSORS` et `WINTER_SENSORS`,
+ * plausibles mais inventees.
  */
 
 export interface FixtureStation {
@@ -242,6 +247,68 @@ export const REAL_NO_SENSOR_RECORD = {
 
 /** L'instant de cette mesure reelle : 12 h 00 UTC le 29 decembre 2026 (epoch ms). */
 export const REAL_NO_SENSOR_VALIDITY_MS = Date.UTC(2026, 11, 29, 12, 0, 0);
+
+/**
+ * La station REELLE de neige dont la mesure a ete lue : AIGUILLES ROUGES-NIVOSE (pack ETENDU, 2 365 m, au-dessus de
+ * Chamonix). La ligne est celle de la liste du service (`74056405;;AIGUILLES ROUGES-NIVOSE;45.986333;6.896833;2365;
+ * 1983-01-25;ETENDU` : pas de numero OMM), presente dans la capture tronquee de la liste. Elle n'est pas dans
+ * `FIXTURE_STATIONS`, qui reste la liste des essais d'autour de Lyon.
+ */
+export const REAL_SNOW_STATION: FixtureStation = {
+  id: '74056405',
+  name: 'AIGUILLES ROUGES-NIVOSE',
+  latitude: 45.986333,
+  longitude: 6.896833,
+  altitude: 2365,
+  omm: '',
+  opened: '1983-01-25',
+  pack: 'ETENDU',
+};
+
+/**
+ * L'enregistrement REEL d'AIGUILLES ROUGES-NIVOSE (74056405) du 29 decembre 2026, mesure de 13 h UTC, tel que le
+ * service l'a rendu (mesure lue a 13 h 28 UTC) : 14 champs renseignes sur 32 (la position, les trois instants, l'air
+ * `t` et `td`, l'humidite `u`, le vent `dd`, `ff`, `ddraf`, `raf`, et la NEIGE `sss` 0.47), les 18 autres, le sol
+ * (`t_10` a `t_100`) et `etat_sol` compris, sont des `null` explicites. Pas de pluie de l'heure (`rr1` `null`). Le
+ * service ecrit `3.0` pour `ff`.
+ */
+export const REAL_SNOW_RECORD = {
+  lat: 45.986333,
+  lon: 6.896833,
+  geo_id_insee: '74056405',
+  reference_time: '2026-12-29T13:10:06Z',
+  insert_time: '2026-12-29T13:02:08Z',
+  validity_time: '2026-12-29T13:00:00Z',
+  t: 275.45,
+  td: 255.35,
+  tx: null,
+  tn: null,
+  u: 21,
+  ux: null,
+  un: null,
+  dd: 230,
+  ff: 3,
+  dxy: null,
+  fxy: null,
+  ddraf: 210,
+  raf: 6.1,
+  rr1: null,
+  t_10: null,
+  t_20: null,
+  t_50: null,
+  t_100: null,
+  vv: null,
+  etat_sol: null,
+  sss: 0.47,
+  n: null,
+  insolh: null,
+  ray_glo01: null,
+  pres: null,
+  pmer: null,
+} as const;
+
+/** L'instant de cette mesure reelle : 13 h 00 UTC le 29 decembre 2026 (epoch ms). */
+export const REAL_SNOW_VALIDITY_MS = Date.UTC(2026, 11, 29, 13, 0, 0);
 
 /**
  * Une station qui ne mesure ni le sol ni la neige : tout est `null`, comme LYON TETE D'OR le publie. Une mesure

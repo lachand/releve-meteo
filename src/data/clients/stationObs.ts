@@ -24,7 +24,7 @@ import type { HttpFailure, HttpResult, RequestOptions } from './http';
  * `format` (json, csv ou geojson). Reponses : 200 (« si une liste vide est renvoyee : station absente ou
  * inexistante »), 400 (parametres), 404 (jeu de donnees inexistant).
  *
- * ATTENTION : le swagger ne decrit PAS le contenu des reponses (aucun schema). Les trois lectures ont ete
+ * ATTENTION : le swagger ne decrit PAS le contenu des reponses (aucun schema). Les quatre lectures ont ete
  * VERIFIEES sur de vraies reponses, le 29 decembre 2026, a l'adresse /v2 ci-dessous, avec l'accord du
  * proprietaire de la cle (une lecture chacune) :
  * - LA LISTE DES STATIONS (10 h 37 UTC) : HTTP 200, un fichier texte en piece jointe (`Content-Type: text/
@@ -49,12 +49,24 @@ import type { HttpFailure, HttpResult, RequestOptions } from './http';
  *   (`t_10` a `t_100`), `etat_sol` et `sss` compris, sont des `null` EXPLICITES, pas des champs absents. Ce
  *   client la lit comme une absence, jamais comme un zero, et passe a la station suivante.
  *   Capture : tests/fixtures/live/meteofrance-obs-horaire-lyon-tete-d-or.json.
- *   PAS VU : une hauteur de neige non nulle (le metre est l'unite du descriptif technique, ce que le zero ne
- *   montre pas), un etat du sol autre que 2, ce que publient les autres stations sans capteur (Saint-Genis-
- *   Laval, pack ETENDU aussi, n'a pas ete lue), le controle OPTIONS de `/v2`, les quotas, le sens de `Pack`
- *   (deux stations lues, l'une RADOME qui mesure, l'autre ETENDU qui ne mesure pas : ce n'est pas une regle). Les
- *   formes GeoJSON et objet seul, que ce client lit aussi, n'ont jamais ete rendues par le service : ce sont
- *   des tolerances.
+ * - LA MESURE HORAIRE d'une station DE NEIGE, 74056405 AIGUILLES ROUGES-NIVOSE (13 h 28 UTC, pack ETENDU, 2 365 m) :
+ *   HTTP 200 en une demi-seconde, 469 octets en ASCII, les memes en-tetes, une liste d'un enregistrement des MEMES
+ *   32 champs dans le meme ordre, la mesure de 13 h 00 UTC (`reference_time` 13 h 10 min 6 s). Quatorze champs
+ *   renseignes : l'air (`t` 275,45 K, `td`), l'humidite (`u`), le vent (`dd`, `ff`, `ddraf`, `raf`) et la NEIGE,
+ *   `sss` 0.47, la premiere hauteur NON NULLE vue. Les 18 autres, le sol (`t_10` a `t_100`) et `etat_sol` compris,
+ *   sont des `null` EXPLICITES (`rr1` aussi : pas de pluie de l'heure). Ce client la lit sans changement : 0.47 est
+ *   gardee comme 0,47 m. Aucune reponse du service ne dit l'unite, mais le proprietaire de l'application a
+ *   confirme le jour meme que l'enneigement de Nivose etait de 47 cm : `sss` est en METRES, comme le dit le
+ *   descriptif technique (en centimetres ce serait 4,7 mm de neige sur une station de neige). C'est un seul
+ *   point (une station, un jour) : si le service publiait des centimetres, 47 depasserait `snowMetresMax`
+ *   (20 m) et serait ecarte, jamais affiche en « 4 700 cm ».
+ *   Capture : tests/fixtures/live/meteofrance-obs-horaire-aiguilles-rouges-nivose.json.
+ *   PAS VU : l'unite de la neige dans une reponse du service (aucune des trois lectures ne la donne : elle repose
+ *   sur le descriptif technique et sur les 47 cm confirmes pour Nivose), un etat du sol autre que 2, ce que publient les autres stations (Saint-Genis-Laval, pack ETENDU aussi, Chamonix et
+ *   l'Aiguille du Midi n'ont pas ete lues), le controle OPTIONS de `/v2`, les quotas, le sens de `Pack` (trois
+ *   stations lues : une RADOME qui mesure le sol, deux ETENDU dont l'une ne mesure que l'air et l'autre l'air et
+ *   la neige : ce n'est pas une regle). Les formes GeoJSON et objet seul, que ce client lit aussi, n'ont jamais
+ *   ete rendues par le service : ce sont des tolerances.
  * Voir « Ecarts constates » du BACKLOG (2026-12-29) et tests/fixtures/README.md.
  *
  * La cle ne part que dans l'en-tete `apikey` de ces requetes, vers ce seul service : jamais dans l'adresse,

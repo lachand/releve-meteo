@@ -1,6 +1,12 @@
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { isOld, isUsable, nearbyStations, readingAgeMinutes } from '../../domain/stationObs';
+import {
+  hasSoilOrSnow,
+  isOld,
+  isUsable,
+  nearbyStations,
+  readingAgeMinutes,
+} from '../../domain/stationObs';
 import type { ObsStation } from '../../domain/stationObs';
 import {
   ALL_SENSORS,
@@ -12,6 +18,9 @@ import {
   REAL_NO_SENSOR_RECORD,
   REAL_NO_SENSOR_STATION,
   REAL_NO_SENSOR_VALIDITY_MS,
+  REAL_SNOW_RECORD,
+  REAL_SNOW_STATION,
+  REAL_SNOW_VALIDITY_MS,
   WINTER_SENSORS,
   hourlyGeoJson,
   hourlyJson,
@@ -19,6 +28,7 @@ import {
   stationListCsv,
 } from '../../../tests/fixtures/stationObs';
 import hourlyRaw from '../../../tests/fixtures/live/meteofrance-obs-horaire-lyon-bron.json?raw';
+import snowRaw from '../../../tests/fixtures/live/meteofrance-obs-horaire-aiguilles-rouges-nivose.json?raw';
 import noSensorRaw from '../../../tests/fixtures/live/meteofrance-obs-horaire-lyon-tete-d-or.json?raw';
 import stationListRaw from '../../../tests/fixtures/live/meteofrance-obs-liste-stations.csv?raw';
 import { server } from '../../../tests/msw';
@@ -37,10 +47,12 @@ import {
 /*
  * LA LISTE DES STATIONS est lue sur une VRAIE capture (tests/fixtures/live/meteofrance-obs-liste-stations.csv,
  * lue le 29 decembre 2026 a 10 h 37 UTC a l'adresse /v2, tronquee a 43 stations sur 2 146). LA MESURE HORAIRE
- * l'est aussi, pour DEUX stations : LYON-BRON, qui mesure le sol (tests/fixtures/live/meteofrance-obs-horaire-
- * lyon-bron.json, lue a 11 h 05 UTC), et LYON TETE D'OR, qui ne le mesure pas (tests/fixtures/live/meteofrance-
- * obs-horaire-lyon-tete-d-or.json, lue a 12 h 56 UTC, ses champs absents sont des `null` explicites) ; chacune
- * est une liste d'un enregistrement. Les autres mesures des essais sont des copies de l'un de ces enregistrements
+ * l'est aussi, pour TROIS stations : LYON-BRON, qui mesure le sol (tests/fixtures/live/meteofrance-obs-horaire-
+ * lyon-bron.json, lue a 11 h 05 UTC), LYON TETE D'OR, qui ne le mesure pas (tests/fixtures/live/meteofrance-
+ * obs-horaire-lyon-tete-d-or.json, lue a 12 h 56 UTC, ses champs absents sont des `null` explicites), et
+ * AIGUILLES ROUGES-NIVOSE, qui ne mesure que l'air, le vent et la neige (tests/fixtures/live/meteofrance-obs-
+ * horaire-aiguilles-rouges-nivose.json, lue a 13 h 28 UTC, une hauteur de neige de 0.47) ; chacune est une
+ * liste d'un enregistrement. Les autres mesures des essais sont des copies de l'un de ces enregistrements
  * dont seuls changent la station, les instants et les valeurs (tests/fixtures/stationObs.ts). Ces essais disent
  * ce que le client comprend, pas ce que le service repond, sauf ceux des captures reelles, qui disent ce que le
  * service a repondu. Un champ absent (au lieu d'un `null`) est lu de la meme facon : les essais l'ecrivent aussi.
@@ -691,6 +703,161 @@ describe('mapHourly : la mesure horaire reelle d’une station sans capteur de s
     expect(await fetchHourlyReading('69123002', KEY, { retries: 0 })).toEqual({
       ok: true,
       value: EMPTY,
+    });
+  });
+});
+
+describe('mapHourly : la mesure horaire reelle d’une station de neige en altitude (capture du 29 decembre 2026)', () => {
+  // Lue a 13 h 28 min 59 s UTC pour la station 74056405 (AIGUILLES ROUGES-NIVOSE, pack ETENDU, 2 365 m) a l'adresse
+  // /v2, avec l'accord du proprietaire de la cle : HTTP 200 en une demi-seconde, 469 octets en ASCII, une liste d'un
+  // enregistrement des memes 32 champs que celui de Bron, la mesure de 13 h UTC. La station publie l'air (`t`, `td`),
+  // l'humidite (`u`), le vent (`dd`, `ff`, `ddraf`, `raf`) et la NEIGE (`sss` 0.47), la premiere hauteur non nulle
+  // vue ; le sol (`t_10` a `t_100`) et `etat_sol` sont des `null` explicites. Aucune reponse du service ne dit
+  // l'unite, mais le proprietaire de l'application a confirme le meme jour que l'enneigement de Nivose etait de
+  // 47 cm : 0.47 est en metres, comme le dit le descriptif technique (en centimetres ce serait 4,7 mm de neige).
+  const HORAIRE = 'https://public-api.meteofrance.fr/public/DPObs/v2/station/horaire';
+  const SOIL_KEYS = ['t_10', 't_20', 't_50', 't_100', 'etat_sol'];
+  const captured: unknown = JSON.parse(snowRaw);
+  const [record] = captured as readonly Record<string, unknown>[];
+  const SNOW = {
+    validityMs: Date.parse('2026-12-29T13:00:00Z'),
+    soil: { cm10: null, cm20: null, cm50: null, cm100: null },
+    groundState: null,
+    snowDepthMetres: 0.47,
+  };
+  const CHAMONIX_TOWN = { latitude: 45.9237, longitude: 6.8694 };
+
+  it('est une liste d’un seul enregistrement, des memes champs que celui d’une station qui mesure, avec une hauteur de neige non nulle et des null explicites pour le sol', () => {
+    expect(Array.isArray(captured)).toBe(true);
+    expect(captured as readonly unknown[]).toHaveLength(1);
+    const measuring = (JSON.parse(hourlyRaw) as readonly Record<string, unknown>[])[0];
+    expect(record?.geo_id_insee).toBe('74056405');
+    expect(record?.validity_time).toBe('2026-12-29T13:00:00Z');
+    expect(Object.keys(record ?? {})).toEqual(Object.keys(measuring ?? {}));
+    for (const key of SOIL_KEYS) {
+      expect(record, key).toHaveProperty(key, null);
+    }
+    expect(record?.sss).toBe(0.47);
+    // Pas de pluie de l'heure ici, et 14 champs renseignes sur 32 : tout le reste est un `null` explicite.
+    expect(record?.rr1).toBeNull();
+    expect(Object.values(record ?? {}).filter((value) => value !== null)).toHaveLength(14);
+  });
+
+  it('se lit en metres, comme la station le publie : la neige est gardee telle quelle, le sol reste null, jamais un zero', () => {
+    const measured = reading(snowRaw);
+    expect(measured).toEqual(SNOW);
+    expect(measured.snowDepthMetres).toBe(0.47);
+    // L'air de la station (275,45 K) n'est pas la temperature de son sol.
+    expect(measured.soil.cm10).toBeNull();
+    expect(measured.groundState).toBeNull();
+  });
+
+  it('suffit par la neige seule : utilisable tant qu’elle est recente, ancienne apres 90 minutes, perimee apres 180', () => {
+    const measured = reading(snowRaw);
+    expect(hasSoilOrSnow(measured)).toBe(true);
+    const readAt = new Date('2026-12-29T13:28:59Z');
+    expect(readingAgeMinutes(measured, readAt)).toBe(28);
+    expect(isOld(measured, readAt)).toBe(false);
+    expect(isUsable(measured, readAt)).toBe(true);
+    const late = new Date('2026-12-29T14:31:00Z');
+    expect(isOld(measured, late)).toBe(true);
+    expect(isUsable(measured, late)).toBe(true);
+    expect(isUsable(measured, new Date('2026-12-29T16:01:00Z'))).toBe(false);
+  });
+
+  it('lit de la meme facon un champ absent et un null : retirer les 18 champs null de la capture ne change rien', () => {
+    const present = Object.fromEntries(
+      Object.entries(record ?? {}).filter(([, value]) => value !== null),
+    );
+    expect(Object.keys(present)).toHaveLength(14);
+    expect(reading(JSON.stringify([present]))).toEqual(SNOW);
+  });
+
+  it('n’affiche pas une hauteur absurde : 47 publie a la place de 0.47 (des centimetres lus comme des metres) depasse 20 m et est ecarte', () => {
+    // Si le service publiait des centimetres, la hauteur reelle serait ecrite 47 : lue en metres elle depasse ce
+    // qu'un manteau peut etre (STATION_OBS.snowMetresMax), donc elle n'est pas montree, au lieu de s'afficher en
+    // « 4 700 cm ». La station passe alors pour sans mesure, ce que corrigerait la lecture de l'unite du service.
+    const asCentimetres = reading(JSON.stringify([{ ...record, sss: 47 }]));
+    expect(asCentimetres.snowDepthMetres).toBeNull();
+    expect(hasSoilOrSnow(asCentimetres)).toBe(false);
+    expect(isUsable(asCentimetres, new Date('2026-12-29T13:28:59Z'))).toBe(false);
+  });
+
+  it('est reproduite champ pour champ par la fixture des essais, et sa station est celle de la liste reelle', () => {
+    expect(captured).toEqual([REAL_SNOW_RECORD]);
+    expect(REAL_SNOW_VALIDITY_MS).toBe(SNOW.validityMs);
+    const listed = stations(stationListRaw).find((station) => station.id === REAL_SNOW_STATION.id);
+    expect(listed).toMatchObject({
+      id: REAL_SNOW_RECORD.geo_id_insee,
+      name: 'AIGUILLES ROUGES-NIVOSE',
+      latitude: REAL_SNOW_RECORD.lat,
+      longitude: REAL_SNOW_RECORD.lon,
+      altitude: 2365,
+    });
+  });
+
+  it('arrive par le reseau avec les en-tetes reels : du JSON en UTF-8, en piece jointe', async () => {
+    server.use(
+      http.get(
+        HORAIRE,
+        () =>
+          new HttpResponse(snowRaw, {
+            headers: {
+              'content-type': 'application/json; charset=UTF-8',
+              'content-disposition':
+                'attachment; filename="obs-horaire_74056405_2026-12-29T13:28:59Z.json"',
+            },
+          }),
+      ),
+    );
+    expect(await fetchHourlyReading('74056405', KEY, { retries: 0 })).toEqual({
+      ok: true,
+      value: SNOW,
+    });
+  });
+
+  it('donne a Chamonix, avec la vraie liste, la neige d’Aiguilles Rouges-Nivose quand les deux stations plus proches ne publient rien', async () => {
+    // Chamonix (RADOME) et l'Aiguille du Midi (ETENDU) n'ont PAS ete lues : leur mesure est SUPPOSEE sans capteur,
+    // l'essai dit ce que fait le client, pas ce que ces stations publient. Nivose est servie par sa VRAIE reponse.
+    const realList = stations(stationListRaw);
+    const near = nearbyStations(realList, CHAMONIX_TOWN.latitude, CHAMONIX_TOWN.longitude);
+    expect(near.slice(0, 3).map((station) => station.id)).toEqual([
+      '74056001',
+      '74056006',
+      '74056405',
+    ]);
+    const read: string[] = [];
+    const bodyOf = (id: string): string =>
+      id === '74056405'
+        ? snowRaw
+        : hourlyJson({ ...CHAMONIX, id }, REAL_SNOW_VALIDITY_MS, NO_SENSORS);
+    server.use(
+      http.get(HORAIRE, ({ request }) => {
+        const id = new URL(request.url).searchParams.get('id_station') ?? '';
+        read.push(id);
+        return new HttpResponse(bodyOf(id));
+      }),
+    );
+    const result = await fetchStationObs(
+      realList,
+      CHAMONIX_TOWN.latitude,
+      CHAMONIX_TOWN.longitude,
+      KEY,
+      new Date('2026-12-29T13:28:59Z'),
+      { retries: 0 },
+    );
+    expect(read).toEqual(['74056001', '74056006', '74056405']);
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        radiusKm: 50,
+        nearby: near.length,
+        passedOver: 2,
+        found: {
+          station: { id: '74056405', name: 'AIGUILLES ROUGES-NIVOSE', altitude: 2365 },
+          reading: SNOW,
+        },
+      },
     });
   });
 });

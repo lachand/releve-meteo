@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { REAL_SNOW_RECORD } from '../../tests/fixtures/stationObs';
 import type { HttpFailure } from '../data/clients/http';
 import type { ObsCandidate, StationObsData, StationReading } from '../domain/stationObs';
 import { MISSING } from './format';
@@ -191,6 +192,10 @@ describe('snowSentence', () => {
     expect(snowSentence(0.42)).toBe(`Neige au sol : 42${NBSP}cm.`);
     expect(snowSentence(0.005)).toBe(`Neige au sol : 0,5${NBSP}cm.`);
     expect(snowSentence(1.2)).toBe(`Neige au sol : 120${NBSP}cm.`);
+    // La hauteur publiee par Aiguilles Rouges-Nivose (2 365 m) le 29 decembre 2026 a 13 h UTC (`sss` 0.47, lue
+    // dans l'enregistrement reel) : le proprietaire a confirme le jour meme 47 cm de neige a cette station.
+    expect(REAL_SNOW_RECORD.sss).toBe(0.47);
+    expect(snowSentence(REAL_SNOW_RECORD.sss)).toBe(`Neige au sol : 47${NBSP}cm.`);
   });
 
   it('cite un zero publie comme tel, sans le traduire de lui-meme en mesure de « pas de neige »', () => {
@@ -286,15 +291,17 @@ describe('failureSentence et refusesKey', () => {
     );
   });
 
-  it('dit, pour une mesure horaire inattendue, qu’elle a ete verifiee sur les reponses reelles de deux stations : le service, ou cette station, a peut-etre change', () => {
-    // Lue pour de vrai le 29 decembre 2026 pour DEUX stations (Lyon-Bron, qui mesure le sol, et Lyon Tete d'Or,
-    // qui ne le mesure pas : une liste d'une mesure, HTTP 200 chaque fois). On ne dit plus « sans reponse reelle »,
-    // mais on ne pretend pas que toutes les stations publient pareil : deux sur plus de 2 000 ont ete lues.
+  it('dit, pour une mesure horaire inattendue, qu’elle a ete verifiee sur les reponses reelles de trois stations : le service, ou cette station, a peut-etre change', () => {
+    // Lue pour de vrai le 29 decembre 2026 pour TROIS stations (Lyon-Bron, qui mesure le sol, Lyon Tete d'Or, qui
+    // ne mesure rien d'autre que l'air, et Aiguilles Rouges-Nivose, qui ne mesure que la neige : une liste d'une
+    // mesure, HTTP 200 chaque fois). On ne dit plus « sans reponse reelle », mais on ne pretend pas que toutes les
+    // stations publient pareil : trois sur plus de 2 000 ont ete lues.
     const sentence = failureSentence(malformed('réponse sans mesure datée'));
     expect(sentence).toContain('autrement que Relevé ne l’attend');
     expect(sentence).toContain(
-      'La mesure horaire a été vérifiée sur de vraies réponses de deux stations le 29 décembre 2026',
+      'La mesure horaire a été vérifiée sur de vraies réponses de trois stations le 29 décembre 2026',
     );
+    expect(sentence).not.toContain('de deux stations');
     expect(sentence).toContain('cette station publie autrement');
     expect(sentence).not.toContain('d’une station le 29 décembre 2026');
     expect(sentence).not.toContain('sans réponse réelle');

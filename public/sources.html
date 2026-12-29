@@ -443,15 +443,19 @@
             températures sont publiées en kelvins : Relevé les convertit en degrés Celsius et le
             dit.
             <strong
-              >La liste des stations et la mesure horaire de deux stations ont été vérifiées sur de
+              >La liste des stations et la mesure horaire de trois stations ont été vérifiées sur de
               vraies réponses</strong
             >
             de l’API (lues le 29 décembre 2026 : plus de deux mille stations et les colonnes
-            attendues ; pour la mesure, celle de Lyon-Bron, qui mesure le sol, et celle de Lyon-Tête
-            d’Or, qui ne le mesure pas : ses capteurs absents y sont des valeurs vides, lues comme
-            telles, jamais comme un zéro). Le contrôle hebdomadaire des sources les compare à une
-            vraie réponse dès que le dépôt dispose d’une clé, et le journal de diagnostic dit quand
-            une réponse n’a pas pu être lue.
+            attendues ; pour la mesure, celle de Lyon-Bron, qui mesure le sol, celle de Lyon-Tête
+            d’Or, qui ne mesure que l’air, et celle d’Aiguilles Rouges-Nivose, à 2 365 m, qui mesure
+            la neige : les capteurs absents y sont des valeurs vides, lues comme telles, jamais
+            comme un zéro). La hauteur de neige est lue en mètres, l’unité du descriptif technique,
+            que la réponse ne répète pas : à Aiguilles Rouges-Nivose, la valeur lue le 29 décembre
+            2026 (0,47) correspondait aux 47 cm de neige indiqués ce jour-là par le propriétaire de
+            Relevé. Le contrôle hebdomadaire des sources les compare à une vraie réponse dès que le
+            dépôt dispose d’une clé, et le journal de diagnostic dit quand une réponse n’a pas pu
+            être lue.
           </dd>
           <dt>Hub’Eau : stations de mesure des cours d’eau</dt>
           <dd>
