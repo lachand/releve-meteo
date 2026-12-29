@@ -249,7 +249,10 @@ npm run visual:accept   # accepter un changement de rendu voulu (captures de ré
 Les tests e2e ne font aucun appel réseau : ils rejouent des réponses
 réelles enregistrées (`tests/fixtures/live/`) avec une horloge figée. Si
 le Chromium attendu par Playwright n'est pas installé, indiquer le binaire
-disponible par `PW_CHROMIUM_PATH`.
+disponible par `PW_CHROMIUM_PATH`. Firefox et WebKit
+(joués en CI) s'installent en local avec `npx playwright install --with-deps
+webkit` (ou `firefox`), puis `--project=webkit` ; pour retrouver un essai trop
+juste, ajouter `--workers=3 --repeat-each=3 --retries=0`.
 
 Les captures de régression visuelle (étiquette `@visual`) sont comparées à des
 références **produites par la CI, jamais sur un poste** (les polices et le lissage

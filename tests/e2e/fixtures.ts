@@ -285,57 +285,6 @@ async function readPressLog(page: Page): Promise<readonly string[]> {
 
 const PRESS_ATTEMPTS = 3;
 
-/** Au-dela, un clic qui ne part pas est signale : le delai d'un essai est de 30 secondes, le diagnostic en tient trois. */
-const PRESS_TIMEOUT_MS = 15_000;
-
-/**
- * Une ligne de journal pour un clic qui ne part pas : sous WebKit en CI, Playwright est resté bloqué 30 secondes a
- * « scrolling into view if needed » sur un bouton visible, stable et actif (une fois vue, sur K5b). Un clic qui
- * ne part pas n'est pas un clic perdu : on ne le recommence pas, on dit ce que la page faisait : repond-elle
- * encore, y a-t-il une boucle de rendu (modifications du DOM en une seconde), des animations, ou en est le
- * defilement. Le diagnostic ne masque jamais l'echec qu'il accompagne.
- */
-export async function reportStuckClick(button: Locator): Promise<void> {
-  const page = button.page();
-  try {
-    const engine = page.context().browser()?.browserType().name() ?? '?';
-    const label = await button.evaluate(
-      (element) => element.getAttribute('aria-label') ?? element.textContent ?? '?',
-      undefined,
-      { timeout: 2000 },
-    );
-    const seen = await Promise.race([
-      page.evaluate(
-        () =>
-          new Promise<string>((resolve) => {
-            let mutations = 0;
-            const observer = new MutationObserver((records) => {
-              mutations += records.length;
-            });
-            observer.observe(document.body, {
-              subtree: true,
-              childList: true,
-              attributes: true,
-              characterData: true,
-            });
-            window.setTimeout(() => {
-              observer.disconnect();
-              resolve(
-                `${String(mutations)} modifications du DOM en 1 s, ${String(document.getAnimations().length)} animations, defilement a ${String(Math.round(window.scrollY))} px, document ${document.hasFocus() ? 'actif' : 'inactif'}`,
-              );
-            }, 1000);
-          }),
-      ),
-      new Promise<string>((resolve) =>
-        setTimeout(() => resolve('la page ne repond pas en 3 s'), 3000),
-      ),
-    ]);
-    console.warn(`[clic bloque] ${engine}, ${label} : ${seen}`);
-  } catch {
-    // Pas de diagnostic possible : l'echec d'origine reste le seul message.
-  }
-}
-
 /**
  * Presse un bouton et ne rend la main que lorsque le document a bien recu le clic SUR LUI. Sous Firefox en CI,
  * un clic tombe parfois ailleurs (une CI l'a vu arriver sur un `div`, la page ayant bouge sous le pointeur) ou
@@ -349,12 +298,7 @@ export async function pressButton(button: Locator): Promise<void> {
   const page = button.page();
   for (let press = 1; press <= PRESS_ATTEMPTS; press += 1) {
     const label = await armPressLog(button);
-    try {
-      await button.click({ timeout: PRESS_TIMEOUT_MS });
-    } catch (error) {
-      await reportStuckClick(button);
-      throw error;
-    }
+    await button.click();
     const seen = await readPressLog(page);
     if (seen.includes('bouton')) {
       return;

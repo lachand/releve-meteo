@@ -3,7 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { LYON_URL, stubApis } from './apiStub';
 import type { StubOptions } from './apiStub';
 import AxeBuilder from './axe';
-import { pressButton, test } from './fixtures';
+import { test } from './fixtures';
 
 /*
  * Carte de prevision : six couches (pluie, neige, temperature, vent, rafales, orage) et les mesures des
@@ -39,9 +39,7 @@ async function choose(section: Locator, layer: string): Promise<void> {
   const button = section
     .getByRole('group', { name: 'Grandeur affichée' })
     .getByRole('button', { name: layer, exact: true });
-  // Un clic sur ce bouton est parfois bloque sous WebKit en CI (une fois vu sur K5b) : `pressButton` le signale
-  // alors par une ligne qui dit ce que la page faisait, et recommence un clic qui n'a pas atteint le bouton.
-  await pressButton(button);
+  await button.click();
   await expect(button).toHaveAttribute('aria-pressed', 'true');
 }
 
@@ -200,6 +198,11 @@ function recordGridRequests(page: Page): string[] {
 test('la neige d’AROME est lue chez AROME France, demandée au choix de la couche, et dite', async ({
   page,
 }) => {
+  // Cinq choix de couche et une dizaine de lectures sur une page qui porte quatre cartes : 12 s sous WebKit seul,
+  // 29 a 30 s avec trois processus en parallele (la CI en lance deux), pour un delai de 30 s. Le dernier clic
+  // arrivait alors apres le delai (CI de a8d4042 et ace3d77, premier essai seulement, reprise verte). Le delai est
+  // triple ; aucune assertion n'est retiree.
+  test.slow();
   const asked = recordGridRequests(page);
   const section = await openForecast(page, { failVerification: true });
   // A l'ouverture : AROME seul. Le voisin coute 81 appels de plus au quota, il ne vient qu'a la demande.
