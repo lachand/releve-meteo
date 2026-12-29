@@ -57,6 +57,7 @@ import { soilResponse } from '../../tests/fixtures/soil';
 import {
   ALL_SENSORS,
   FIXTURE_STATIONS,
+  NO_SENSORS,
   hourlyJson,
   stationListCsv,
 } from '../../tests/fixtures/stationObs';
@@ -1822,15 +1823,7 @@ describe('getObsStations et getStationObs (K3b : sol et neige mesures a une stat
   it('passe a la deuxieme station quand la premiere ne mesure rien', async () => {
     atCapture();
     const counts = serve({
-      '69029001': hourlyJson(BRON, recent, {
-        ...ALL_SENSORS,
-        t10: null,
-        t20: null,
-        t50: null,
-        t100: null,
-        etatSol: null,
-        sss: null,
-      }),
+      '69029001': hourlyJson(BRON, recent, NO_SENSORS),
       '69299001': hourlyJson(EXUPERY, recent, ALL_SENSORS),
     });
     const result = await getStationObs(lyon, KEY);

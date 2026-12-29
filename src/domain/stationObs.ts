@@ -16,7 +16,12 @@ import { haversineKm } from './terrain';
 export const STATION_OBS = {
   /** Au-dela, une station n'est plus « pres » du lieu : le sol et la neige changent vite avec le lieu. */
   radiusKm: 50,
-  /** Stations lues l'une apres l'autre, de la plus proche, pour en trouver une qui mesure le sol ou la neige. */
+  /**
+   * Stations lues l'une apres l'autre, de la plus proche, pour en trouver une qui mesure le sol ou la neige. Trois
+   * est le minimum pour Lyon (Tete d'Or et Saint-Genis-Laval, pack ETENDU, passent avant Bron, pack RADOME, qui
+   * mesure) ; trois stations sans capteur plus proches qu'une qui en a un la cacheraient (la fiche dit alors, en
+   * toutes lettres, que seules les plus proches sont lues).
+   */
   probeCount: 3,
   /** Une mesure horaire a normalement moins d'une heure, plus un delai de transmission : au-dela de 90 minutes, elle est dite ancienne (un choix de l'application). */
   oldAfterMinutes: 90,

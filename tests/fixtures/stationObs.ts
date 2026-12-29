@@ -7,15 +7,17 @@
  * numero OMM, date d'ouverture, colonne Pack). Les nombres sont ecrits sans les zeros de queue du service
  * (43.437 pour 43.437000) : la forme exacte est dans la capture, lue par les essais du client.
  *
- * LA MESURE HORAIRE est la COPIE d'une reponse reelle : `REAL_HOURLY_RECORD` est l'enregistrement que le service
- * a rendu le 29 decembre 2026 a 11 h 05 UTC pour la station 69029001 (LYON-BRON, mesure de 10 h UTC : une liste
- * d'un enregistrement, tests/fixtures/live/meteofrance-obs-horaire-lyon-bron.json), avec tous ses champs dans
- * l'ordre du service. Les mesures des essais en sont des copies dont seuls changent la station, les instants et
- * les valeurs de sol et de neige. Ce qui n'a PAS ete vu, et reste une hypothese tiree du descriptif technique
- * (« Descriptif technique des donnees d'Observations du reseau sol de France », version du 30 juin 2026) :
- * ce que publie une station sans capteur de sol (`NO_SENSORS` : des `null` ; un champ absent est lu de la meme
- * facon), une hauteur de neige non nulle (le metre est l'unite du descriptif), un etat du sol autre que 2, et
- * les valeurs de `ALL_SENSORS` et `WINTER_SENSORS`, plausibles mais inventees.
+ * LA MESURE HORAIRE est la COPIE de deux reponses reelles, une liste d'un enregistrement de 32 champs dans
+ * l'ordre du service. `REAL_HOURLY_RECORD` est celle de la station 69029001 (LYON-BRON, qui mesure le sol : lue le
+ * 29 decembre 2026 a 11 h 05 UTC, mesure de 10 h UTC, tests/fixtures/live/meteofrance-obs-horaire-lyon-bron.json).
+ * `REAL_NO_SENSOR_RECORD` est celle de la station 69123002 (LYON TETE D'OR, qui ne le mesure pas : lue le meme jour
+ * a 12 h 56 UTC, mesure de 12 h UTC, tests/fixtures/live/meteofrance-obs-horaire-lyon-tete-d-or.json) : les champs
+ * qu'elle ne publie pas sont des `null` explicites, pas des champs absents. Les mesures des essais en sont des
+ * copies dont seuls changent la station, les instants et les valeurs de sol et de neige. Ce qui n'a PAS ete vu, et
+ * reste une hypothese tiree du descriptif technique (« Descriptif technique des donnees d'Observations du reseau
+ * sol de France », version du 30 juin 2026) : une hauteur de neige non nulle (le metre est l'unite du descriptif),
+ * un etat du sol autre que 2, ce que publient les autres stations sans capteur (une seule a ete lue), et les
+ * valeurs de `ALL_SENSORS` et `WINTER_SENSORS`, plausibles mais inventees.
  */
 
 export interface FixtureStation {
@@ -181,7 +183,71 @@ export const WINTER_SENSORS: HourlyValues = {
   sss: 0.42,
 };
 
-/** Une station qui ne mesure ni le sol ni la neige : tout est `null`, comme le service dit une valeur absente. */
+/**
+ * La station REELLE sans capteur de sol dont la mesure a ete lue : LYON TETE D'OR (pack ETENDU), la plus proche de
+ * Lyon. La ligne est celle de la liste du service (`69123002;;LYON TETE D'OR;45.772833;4.855167;170;1961-01-01;ETENDU` :
+ * pas de numero OMM). Elle n'est pas dans `FIXTURE_STATIONS`, qui reste la liste des essais d'autour de Lyon.
+ */
+export const REAL_NO_SENSOR_STATION: FixtureStation = {
+  id: '69123002',
+  name: "LYON TETE D'OR",
+  latitude: 45.772833,
+  longitude: 4.855167,
+  altitude: 170,
+  omm: '',
+  opened: '1961-01-01',
+  pack: 'ETENDU',
+};
+
+/**
+ * L'enregistrement REEL de LYON TETE D'OR (69123002) du 29 decembre 2026, mesure de 12 h UTC, tel que le service
+ * l'a rendu (mesure lue a 12 h 56 UTC). La station ne publie que la temperature de l'air (`t`, `tx`, `tn`) et la
+ * pluie de l'heure (`rr1`) : tout le reste, le sol et la neige compris, est un `null` explicite, et les 32 champs
+ * sont les memes que ceux d'une station qui mesure, dans le meme ordre. Le service ecrit `0.0` pour `rr1`.
+ */
+export const REAL_NO_SENSOR_RECORD = {
+  lat: 45.772833,
+  lon: 4.855167,
+  geo_id_insee: '69123002',
+  reference_time: '2026-12-29T12:10:09Z',
+  insert_time: '2026-12-29T12:02:12Z',
+  validity_time: '2026-12-29T12:00:00Z',
+  t: 283.35,
+  td: null,
+  tx: 283.45,
+  tn: 283.35,
+  u: null,
+  ux: null,
+  un: null,
+  dd: null,
+  ff: null,
+  dxy: null,
+  fxy: null,
+  ddraf: null,
+  raf: null,
+  rr1: 0,
+  t_10: null,
+  t_20: null,
+  t_50: null,
+  t_100: null,
+  vv: null,
+  etat_sol: null,
+  sss: null,
+  n: null,
+  insolh: null,
+  ray_glo01: null,
+  pres: null,
+  pmer: null,
+} as const;
+
+/** L'instant de cette mesure reelle : 12 h 00 UTC le 29 decembre 2026 (epoch ms). */
+export const REAL_NO_SENSOR_VALIDITY_MS = Date.UTC(2026, 11, 29, 12, 0, 0);
+
+/**
+ * Une station qui ne mesure ni le sol ni la neige : tout est `null`, comme LYON TETE D'OR le publie. Une mesure
+ * construite avec ces valeurs prend la forme de son enregistrement reel (`REAL_NO_SENSOR_RECORD`) : l'air et la
+ * pluie seuls, le reste `null`.
+ */
 export const NO_SENSORS: HourlyValues = {
   t10: null,
   t20: null,
@@ -195,23 +261,31 @@ function iso(ms: number): string {
   return new Date(ms).toISOString().replace('.000Z', 'Z');
 }
 
+function hasNoValue(values: HourlyValues): boolean {
+  return Object.values(values).every((value) => value === null);
+}
+
 /**
- * Une mesure horaire : la copie de l'enregistrement reel, avec la station (le service met son numero dans
- * `geo_id_insee`), les instants (le service publie 2 min 12 s apres l'heure dans `insert_time` et 10 min 7 s
- * dans `reference_time`) et les valeurs de sol et de neige donnes.
+ * Une mesure horaire : la copie d'un enregistrement reel, avec la station (le service met son numero dans
+ * `geo_id_insee`), les instants et les valeurs de sol et de neige donnes. Sans aucune valeur de sol ni de neige,
+ * l'enregistrement copie est celui de la station sans capteur (Tete d'Or) ; sinon, celui de la station qui mesure
+ * (Bron). Les instants gardent l'ecart du modele : le service publie 2 min 12 s apres l'heure dans `insert_time`
+ * et un peu plus de 10 min dans `reference_time` (10 min 7 s pour Bron, 10 min 9 s pour Tete d'Or).
  */
 export function hourlyRecord(
   station: FixtureStation,
   validityMs: number,
   values: HourlyValues,
 ): Record<string, unknown> {
+  const template = hasNoValue(values) ? REAL_NO_SENSOR_RECORD : REAL_HOURLY_RECORD;
+  const base = Date.parse(template.validity_time);
   return {
-    ...REAL_HOURLY_RECORD,
+    ...template,
     lat: station.latitude,
     lon: station.longitude,
     geo_id_insee: station.id,
-    reference_time: iso(validityMs + 607_000),
-    insert_time: iso(validityMs + 132_000),
+    reference_time: iso(validityMs + (Date.parse(template.reference_time) - base)),
+    insert_time: iso(validityMs + (Date.parse(template.insert_time) - base)),
     validity_time: iso(validityMs),
     t_10: values.t10,
     t_20: values.t20,

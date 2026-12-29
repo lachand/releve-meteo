@@ -156,9 +156,9 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   des mesures, marquées observées, jamais mêlées aux prévisions d'ICON ; le bloc
   ne lit la station que quand le feuillet est ouvert, et un capteur que la
   station ne publie pas est dit, jamais remplacé par un zéro. **La liste des
-  stations et la mesure horaire d'une station ont été vérifiées sur de vraies
-  réponses** (29 décembre 2026 ; la mesure horaire pour Lyon-Bron seulement :
-  voir BACKLOG.md, tâche K3c).
+  stations et la mesure horaire de deux stations ont été vérifiées sur de
+  vraies réponses** (29 décembre 2026 ; Lyon-Bron, qui mesure le sol, et
+  Lyon-Tête d'Or, qui ne le mesure pas : voir BACKLOG.md, tâche K3c).
 - **Actualisation automatique des prévisions** (Réglages) : toutes les heures
   (par défaut), toutes les 2 heures ou jamais. Relevé ouvert, la prévision du
   lieu affiché est relue à l'échéance, sans quitter l'écran, seulement quand la

@@ -223,11 +223,12 @@ export function failureSentence(failure: HttpFailure): string {
   // pas quoi corriger. Il ne porte ni la cle ni la position (voir `clients/stationObs.ts`).
   const detail = failure.kind === 'malformed' ? ` Détail : ${failure.detail}.` : '';
   // La liste des stations et la mesure horaire ont toutes deux ete lues pour de vrai le 29 decembre 2026 : si
-  // l'une change, c'est le service. La mesure horaire, elle, n'a ete lue que pour UNE station (Lyon-Bron) :
-  // une autre peut la publier autrement, on ne pretend pas le contraire.
+  // l'une change, c'est le service. La mesure horaire, elle, n'a ete lue que pour DEUX stations (Lyon-Bron, qui
+  // mesure le sol, et Lyon Tete d'Or, qui ne le mesure pas) : une autre peut la publier autrement, on ne
+  // pretend pas le contraire.
   const basis =
     failure.kind === 'malformed' && failure.detail.startsWith(STATION_LIST_DETAIL)
       ? 'La liste des stations a été vérifiée sur une vraie réponse le 29 décembre 2026 : le service a peut-être changé. Signalez-le au projet.'
-      : 'La mesure horaire a été vérifiée sur une vraie réponse d’une station le 29 décembre 2026 : le service a peut-être changé, ou cette station publie autrement. Signalez-le au projet.';
+      : 'La mesure horaire a été vérifiée sur de vraies réponses de deux stations le 29 décembre 2026 : le service a peut-être changé, ou cette station publie autrement. Signalez-le au projet.';
   return `Météo-France a répondu autrement que Relevé ne l’attend : la mesure n’a pas pu être lue. ${basis}${detail}`;
 }

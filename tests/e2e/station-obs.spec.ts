@@ -11,9 +11,9 @@ import { NO_SENSORS, WINTER_SENSORS } from '../fixtures/stationObs';
  * eau » : lus seulement quand l'utilisateur ouvre le feuillet, et seulement avec sa cle personnelle. Le service
  * est bouche (tests/e2e/apiStub.ts) par des reponses a la forme de celles du service : les lignes de la liste et
  * l'enregistrement horaire sont des COPIES de reponses reelles lues le 29 decembre 2026 (tests/fixtures/
- * stationObs.ts), dont seuls changent la station, les instants et les valeurs de sol et de neige. Ces essais
- * disent ce que l'application fait d'une reponse de cette forme ; ce qu'une station sans capteur publie n'a pas
- * ete lu. Depuis le centre de Lyon 6e, Bron (ligne reelle de la liste du service) est a 10 km, Saint-Exupery a
+ * stationObs.ts : celle de Lyon-Bron, qui mesure le sol, et celle de Lyon Tete d'Or, qui ne le mesure pas), dont
+ * seuls changent la station, les instants et les valeurs de sol et de neige. Ces essais disent ce que
+ * l'application fait d'une reponse de cette forme. Depuis le centre de Lyon 6e, Bron (ligne reelle de la liste du service) est a 10 km, Saint-Exupery a
  * 19,4 km (calcule a part, rayon de 6371 km) ; l'instant fige est 15h27 a Paris.
  */
 

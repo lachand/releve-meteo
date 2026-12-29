@@ -24,7 +24,7 @@ import type { HttpFailure, HttpResult, RequestOptions } from './http';
  * `format` (json, csv ou geojson). Reponses : 200 (« si une liste vide est renvoyee : station absente ou
  * inexistante »), 400 (parametres), 404 (jeu de donnees inexistant).
  *
- * ATTENTION : le swagger ne decrit PAS le contenu des reponses (aucun schema). Les deux lectures ont ete
+ * ATTENTION : le swagger ne decrit PAS le contenu des reponses (aucun schema). Les trois lectures ont ete
  * VERIFIEES sur de vraies reponses, le 29 decembre 2026, a l'adresse /v2 ci-dessous, avec l'accord du
  * proprietaire de la cle (une lecture chacune) :
  * - LA LISTE DES STATIONS (10 h 37 UTC) : HTTP 200, un fichier texte en piece jointe (`Content-Type: text/
@@ -34,18 +34,27 @@ import type { HttpFailure, HttpResult, RequestOptions } from './http';
  *   stations (metropole et outre-mer), tous les noms en ASCII pur (le charset annonce n'a donc aucun effet).
  *   La colonne `Pack` (ETENDU ou RADOME) n'est pas lue : on ne sait pas si elle dit quels capteurs une station
  *   porte. Capture tronquee : tests/fixtures/live/meteofrance-obs-liste-stations.csv.
- * - LA MESURE HORAIRE d'UNE station, 69029001 LYON-BRON (11 h 05 UTC) : HTTP 200, 471 octets en ASCII,
+ * - LA MESURE HORAIRE d'une station QUI MESURE LE SOL, 69029001 LYON-BRON (11 h 05 UTC) : HTTP 200, 471 octets en ASCII,
  *   `Content-Type: application/json; charset=UTF-8`, une piece jointe `obs-horaire_<station>_<instant de la
  *   demande>.json`, `Cache-Control: private`. Le corps est une LISTE D'UN ENREGISTREMENT (la forme que ce
  *   client lit en premier), de 32 champs dont `validity_time` (ISO 8601 UTC avec Z : 10 h 00, l'heure pleine ;
  *   `reference_time` 10 h 10 min 7 s, `insert_time` 10 h 02 min 12 s), `geo_id_insee` (le numero de la
  *   station), les temperatures du sol `t_10`, `t_20`, `t_50`, `t_100` en KELVINS (281,25 a 283,05 : 8,1 a 9,9
  *   degres), `etat_sol` (2.0 : sol mouille) et `sss` (0 : pas de neige). Ce client la lit sans changement.
- *   PAS VU : ce qu'une station SANS capteur de sol publie (des `null` ou des champs absents : le client lit les
- *   deux comme une absence), une hauteur de neige non nulle (le metre est l'unite du descriptif technique, ce
- *   que le zero ne montre pas), un etat du sol autre que 2, le controle OPTIONS de `/v2`, les quotas. Les
+ *   Capture : tests/fixtures/live/meteofrance-obs-horaire-lyon-bron.json.
+ * - LA MESURE HORAIRE d'une station SANS CAPTEUR DE SOL, 69123002 LYON TETE D'OR (12 h 56 UTC, pack ETENDU, la
+ *   plus proche de Lyon) : HTTP 200 en une demi-seconde, 476 octets en ASCII, les memes en-tetes, une liste d'un
+ *   enregistrement des MEMES 32 champs dans le meme ordre, la mesure de 12 h 00 UTC. La station ne publie que
+ *   l'air (`t` 283,35 K, `tx`, `tn`) et la pluie de l'heure (`rr1` 0.0) : les 22 autres champs, le sol
+ *   (`t_10` a `t_100`), `etat_sol` et `sss` compris, sont des `null` EXPLICITES, pas des champs absents. Ce
+ *   client la lit comme une absence, jamais comme un zero, et passe a la station suivante.
+ *   Capture : tests/fixtures/live/meteofrance-obs-horaire-lyon-tete-d-or.json.
+ *   PAS VU : une hauteur de neige non nulle (le metre est l'unite du descriptif technique, ce que le zero ne
+ *   montre pas), un etat du sol autre que 2, ce que publient les autres stations sans capteur (Saint-Genis-
+ *   Laval, pack ETENDU aussi, n'a pas ete lue), le controle OPTIONS de `/v2`, les quotas, le sens de `Pack`
+ *   (deux stations lues, l'une RADOME qui mesure, l'autre ETENDU qui ne mesure pas : ce n'est pas une regle). Les
  *   formes GeoJSON et objet seul, que ce client lit aussi, n'ont jamais ete rendues par le service : ce sont
- *   des tolerances. Capture : tests/fixtures/live/meteofrance-obs-horaire-lyon-bron.json.
+ *   des tolerances.
  * Voir « Ecarts constates » du BACKLOG (2026-12-29) et tests/fixtures/README.md.
  *
  * La cle ne part que dans l'en-tete `apikey` de ces requetes, vers ce seul service : jamais dans l'adresse,

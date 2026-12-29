@@ -9,6 +9,9 @@ import {
   REAL_HOURLY_RECORD,
   REAL_HOURLY_VALIDITY_MS,
   REAL_HOURLY_VALUES,
+  REAL_NO_SENSOR_RECORD,
+  REAL_NO_SENSOR_STATION,
+  REAL_NO_SENSOR_VALIDITY_MS,
   WINTER_SENSORS,
   hourlyGeoJson,
   hourlyJson,
@@ -16,6 +19,7 @@ import {
   stationListCsv,
 } from '../../../tests/fixtures/stationObs';
 import hourlyRaw from '../../../tests/fixtures/live/meteofrance-obs-horaire-lyon-bron.json?raw';
+import noSensorRaw from '../../../tests/fixtures/live/meteofrance-obs-horaire-lyon-tete-d-or.json?raw';
 import stationListRaw from '../../../tests/fixtures/live/meteofrance-obs-liste-stations.csv?raw';
 import { server } from '../../../tests/msw';
 import { httpStatusOf } from './http';
@@ -33,12 +37,13 @@ import {
 /*
  * LA LISTE DES STATIONS est lue sur une VRAIE capture (tests/fixtures/live/meteofrance-obs-liste-stations.csv,
  * lue le 29 decembre 2026 a 10 h 37 UTC a l'adresse /v2, tronquee a 43 stations sur 2 146). LA MESURE HORAIRE
- * l'est aussi, pour UNE station (tests/fixtures/live/meteofrance-obs-horaire-lyon-bron.json : LYON-BRON, lue le
- * 29 decembre 2026 a 11 h 05 UTC, une liste d'un enregistrement) ; les autres mesures des essais sont des
- * copies de cet enregistrement dont seuls changent la station, les instants et les valeurs (tests/fixtures/
- * stationObs.ts). Ces essais disent ce que le client comprend, pas ce que le service repond, sauf ceux des
- * deux captures reelles, qui disent ce que le service a repondu. Ce qu'une station sans capteur de sol publie
- * (des `null` ? un champ absent ?) n'a pas ete lu : les essais l'ecrivent des deux facons.
+ * l'est aussi, pour DEUX stations : LYON-BRON, qui mesure le sol (tests/fixtures/live/meteofrance-obs-horaire-
+ * lyon-bron.json, lue a 11 h 05 UTC), et LYON TETE D'OR, qui ne le mesure pas (tests/fixtures/live/meteofrance-
+ * obs-horaire-lyon-tete-d-or.json, lue a 12 h 56 UTC, ses champs absents sont des `null` explicites) ; chacune
+ * est une liste d'un enregistrement. Les autres mesures des essais sont des copies de l'un de ces enregistrements
+ * dont seuls changent la station, les instants et les valeurs (tests/fixtures/stationObs.ts). Ces essais disent
+ * ce que le client comprend, pas ce que le service repond, sauf ceux des captures reelles, qui disent ce que le
+ * service a repondu. Un champ absent (au lieu d'un `null`) est lu de la meme facon : les essais l'ecrivent aussi.
  */
 
 const KEY = 'cle-de-test-meteofrance-123456';
@@ -535,8 +540,9 @@ describe('mapHourly : la mesure horaire reelle du service (capture du 29 decembr
   });
 
   it('donne a Lyon, avec la vraie liste, la mesure de Bron quand les deux stations plus proches n’ont aucun capteur : trois lectures, pas moins', async () => {
-    // HYPOTHESE : Tete d'Or et Saint-Genis-Laval (pack ETENDU) n'ont pas de capteur de sol ; leur mesure n'a pas
-    // ete lue. Si c'est le cas, STATION_OBS.probeCount = 3 est le minimum qui donne a Lyon une mesure du sol.
+    // Tete d'Or (pack ETENDU) est servie par sa VRAIE reponse : aucun capteur de sol. Saint-Genis-Laval (ETENDU
+    // aussi) n'a pas ete lue : sa mesure est SUPPOSEE sans capteur. Dans ce cas, STATION_OBS.probeCount = 3 est
+    // le minimum qui donne a Lyon une mesure du sol.
     const realList = stations(stationListRaw);
     const near = nearbyStations(realList, LYON.latitude, LYON.longitude);
     expect(near.slice(0, 3).map((station) => station.id)).toEqual([
@@ -545,15 +551,20 @@ describe('mapHourly : la mesure horaire reelle du service (capture du 29 decembr
       '69029001',
     ]);
     const read: string[] = [];
+    const bodyOf = (id: string): string => {
+      if (id === '69029001') {
+        return hourlyRaw;
+      }
+      if (id === '69123002') {
+        return noSensorRaw;
+      }
+      return hourlyJson({ ...BRON, id }, REAL_HOURLY_VALIDITY_MS, NO_SENSORS);
+    };
     server.use(
       http.get(HORAIRE, ({ request }) => {
         const id = new URL(request.url).searchParams.get('id_station') ?? '';
         read.push(id);
-        return new HttpResponse(
-          id === '69029001'
-            ? hourlyRaw
-            : hourlyJson({ ...BRON, id }, REAL_HOURLY_VALIDITY_MS, NO_SENSORS),
-        );
+        return new HttpResponse(bodyOf(id));
       }),
     );
     const result = await fetchStationObs(
@@ -583,6 +594,103 @@ describe('mapHourly : la mesure horaire reelle du service (capture du 29 decembr
           reading: EXPECTED,
         },
       },
+    });
+  });
+});
+
+describe('mapHourly : la mesure horaire reelle d’une station sans capteur de sol (capture du 29 decembre 2026)', () => {
+  // Lue a 12 h 56 min 54 s UTC pour la station 69123002 (LYON TETE D'OR, pack ETENDU) a l'adresse /v2, avec
+  // l'accord du proprietaire de la cle : HTTP 200, 476 octets en ASCII, une liste d'un enregistrement des memes 32
+  // champs que celui de Bron, la mesure de 12 h UTC. La station ne publie que l'air (t, tx, tn) et la pluie de
+  // l'heure (rr1) ; tout le reste, le sol et la neige compris, est un `null` explicite, pas un champ absent.
+  const HORAIRE = 'https://public-api.meteofrance.fr/public/DPObs/v2/station/horaire';
+  const SOIL_KEYS = ['t_10', 't_20', 't_50', 't_100', 'etat_sol', 'sss'];
+  const captured: unknown = JSON.parse(noSensorRaw);
+  const EMPTY = {
+    validityMs: Date.parse('2026-12-29T12:00:00Z'),
+    soil: { cm10: null, cm20: null, cm50: null, cm100: null },
+    groundState: null,
+    snowDepthMetres: null,
+  };
+
+  it('est une liste d’un seul enregistrement, des memes champs que celui d’une station qui mesure, avec des null explicites pour le sol et la neige', () => {
+    expect(Array.isArray(captured)).toBe(true);
+    const records = captured as readonly Record<string, unknown>[];
+    expect(records).toHaveLength(1);
+    const record = records[0];
+    const measuring = (JSON.parse(hourlyRaw) as readonly Record<string, unknown>[])[0];
+    expect(record?.geo_id_insee).toBe('69123002');
+    expect(record?.validity_time).toBe('2026-12-29T12:00:00Z');
+    expect(Object.keys(record ?? {})).toEqual(Object.keys(measuring ?? {}));
+    for (const key of SOIL_KEYS) {
+      expect(record, key).toHaveProperty(key, null);
+    }
+    // Ce que la station publie : la temperature de l'air et la pluie de l'heure.
+    for (const key of ['t', 'tx', 'tn', 'rr1']) {
+      expect(typeof record?.[key], key).toBe('number');
+    }
+  });
+
+  it('se lit sans capteur : chaque valeur reste null, jamais un zero, et la temperature de l’air publiee ne devient pas celle du sol', () => {
+    const measured = reading(noSensorRaw);
+    expect(measured).toEqual(EMPTY);
+    expect(measured.soil.cm10).toBeNull();
+  });
+
+  it('lit de la meme facon un champ absent et un null : retirer les six champs de la capture ne change rien', () => {
+    const [record] = captured as readonly Record<string, unknown>[];
+    const withoutSoil = Object.fromEntries(
+      Object.entries(record ?? {}).filter(([key]) => !SOIL_KEYS.includes(key)),
+    );
+    expect(Object.keys(withoutSoil)).toHaveLength(26);
+    expect(reading(JSON.stringify([withoutSoil]))).toEqual(EMPTY);
+  });
+
+  it('n’est pas utilisable, meme toute fraiche : la station est passee, pas montree avec des valeurs nulles', () => {
+    const measured = reading(noSensorRaw);
+    const readAt = new Date('2026-12-29T12:56:54Z');
+    expect(readingAgeMinutes(measured, readAt)).toBe(56);
+    expect(isOld(measured, readAt)).toBe(false);
+    expect(isUsable(measured, readAt)).toBe(false);
+  });
+
+  it('est reproduite champ pour champ par la fixture des essais, qui copie sa forme pour toute station sans valeur', () => {
+    expect(captured).toEqual([REAL_NO_SENSOR_RECORD]);
+    expect(REAL_NO_SENSOR_VALIDITY_MS).toBe(EMPTY.validityMs);
+    expect(
+      JSON.parse(hourlyJson(REAL_NO_SENSOR_STATION, REAL_NO_SENSOR_VALIDITY_MS, NO_SENSORS)),
+    ).toEqual(captured);
+    // Une autre station sans valeur, une heure plus tard : seuls la station et les instants changent.
+    const other = hourlyRecord(EXUPERY, REAL_NO_SENSOR_VALIDITY_MS + 3_600_000, NO_SENSORS);
+    expect(other.geo_id_insee).toBe('69299001');
+    expect(other.validity_time).toBe('2026-12-29T13:00:00Z');
+    expect(other.reference_time).toBe('2026-12-29T13:10:09Z');
+    expect(other.insert_time).toBe('2026-12-29T13:02:12Z');
+    expect(other.t).toBe(283.35);
+    expect(other.td).toBeNull();
+    // Une station qui mesure garde la forme de celle de Bron, avec son decalage de publication.
+    const measuring = hourlyRecord(EXUPERY, REAL_NO_SENSOR_VALIDITY_MS, ALL_SENSORS);
+    expect(measuring.td).toBe(REAL_HOURLY_RECORD.td);
+    expect(measuring.reference_time).toBe('2026-12-29T12:10:07Z');
+  });
+
+  it('arrive par le reseau avec les en-tetes reels : du JSON en UTF-8, en piece jointe', async () => {
+    server.use(
+      http.get(
+        HORAIRE,
+        () =>
+          new HttpResponse(noSensorRaw, {
+            headers: {
+              'content-type': 'application/json; charset=UTF-8',
+              'content-disposition':
+                'attachment; filename="obs-horaire_69123002_2026-12-29T12:56:54Z.json"',
+            },
+          }),
+      ),
+    );
+    expect(await fetchHourlyReading('69123002', KEY, { retries: 0 })).toEqual({
+      ok: true,
+      value: EMPTY,
     });
   });
 });

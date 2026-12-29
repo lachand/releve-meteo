@@ -8,17 +8,19 @@ import { LYON, UNREACHABLE, check, expectOk, note } from './support';
 
 /*
  * Observations des stations de Meteo-France (K3b), lues avec une vraie cle : la seule facon de voir si la
- * liste des stations et la mesure horaire gardent la forme que le code attend. Les DEUX ont ete lues pour de
+ * liste des stations et la mesure horaire gardent la forme que le code attend. Elles ont ete lues pour de
  * vrai le 29 decembre 2026, avec l'accord du proprietaire de la cle : la liste (HTTP 200, 2 146 stations,
- * colonnes attendues : tests/fixtures/live/meteofrance-obs-liste-stations.csv) et la mesure horaire de LYON-BRON
- * (HTTP 200, une liste d'un enregistrement : tests/fixtures/live/meteofrance-obs-horaire-lyon-bron.json). Ce
- * controle veille chaque semaine sur les deux ; il n'a encore jamais tourne avec la cle du depot (un secret
- * facultatif), ses seuils viennent de ces deux lectures. Comme celui du bulletin d'avalanche, il n'est lu QUE
+ * colonnes attendues : tests/fixtures/live/meteofrance-obs-liste-stations.csv), la mesure horaire de LYON-BRON
+ * (HTTP 200, une liste d'un enregistrement : tests/fixtures/live/meteofrance-obs-horaire-lyon-bron.json) et
+ * celle de LYON TETE D'OR, la plus proche de Lyon, qui ne publie aucun capteur de sol (HTTP 200, les memes 32
+ * champs, le sol et la neige en `null` : tests/fixtures/live/meteofrance-obs-horaire-lyon-tete-d-or.json). Ce
+ * controle veille chaque semaine sur elles ; il n'a encore jamais tourne avec la cle du depot (un secret
+ * facultatif), ses seuils viennent de ces lectures. Comme celui du bulletin d'avalanche, il n'est lu QUE
  * dans la variable d'environnement METEOFRANCE_API_KEY : sans elle ce controle est ignore, et jamais rouge ; il
  * n'ecrit jamais la cle, et ne part jamais sur une PR (le quota de la cle est celui de son proprietaire). Trois
  * appels par essai : la liste, la mesure de la station la plus proche de Lyon, puis celle de LYON-BRON, la
  * station de REFERENCE : le 29 decembre 2026 elle donnait quatre temperatures du sol, un etat du sol et une
- * hauteur de neige, alors que la plus proche peut n'avoir aucun capteur et qu'un champ renomme y passerait
+ * hauteur de neige, alors que la plus proche (Tete d'Or) n'a aucun capteur et qu'un champ renomme y passerait
  * pour une absence.
  *
  * Une station qui ne mesure ni le sol ni la neige n'est pas une rupture : le controle le dit. Il ne casse que

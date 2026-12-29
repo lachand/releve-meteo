@@ -120,8 +120,9 @@ export interface StubOptions {
    * Observations des stations de Meteo-France (API « Donnees d'observation », `public-api.meteofrance.fr/public/DPObs/v2`) :
    * la liste des stations (quatre lignes REELLES du service, servie comme il la sert : fichier texte annonce en
    * ISO-8859-1, en piece jointe) puis la mesure horaire de chacune, COPIE de l'enregistrement reel de Lyon-Bron
-   * lu le 29 decembre 2026 (tests/fixtures/stationObs.ts : seuls changent la station, les instants et les valeurs
-   * de sol et de neige ; une station sans capteur n'a pas ete lue, ses `null` sont une hypothese). `values` : les
+   * (une station qui mesure le sol) ou, sans aucune valeur de sol ni de neige, de celui de Lyon Tete d'Or (une
+   * station qui ne le mesure pas : ses champs absents sont des `null`), lus le 29 decembre 2026 (tests/fixtures/
+   * stationObs.ts : seuls changent la station, les instants et les valeurs de sol et de neige). `values` : les
    * valeurs de la mesure (une station qui mesure tout, par defaut) ; `ageMinutes` : l'age de la mesure a
    * l'instant fige (30 par defaut) ; `silent` : numeros de stations qui n'ont rien publie (404) ; `listStatus` et
    * `status` : repondent ce code a la place, pour la liste et pour la mesure. Sans cette option, l'API repond 403,

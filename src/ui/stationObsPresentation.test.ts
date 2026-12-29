@@ -286,15 +286,17 @@ describe('failureSentence et refusesKey', () => {
     );
   });
 
-  it('dit, pour une mesure horaire inattendue, qu’elle a ete verifiee sur la reponse reelle d’une station : le service, ou cette station, a peut-etre change', () => {
-    // Lue pour de vrai le 29 decembre 2026 (Lyon-Bron : une liste d'une mesure, HTTP 200). On ne dit plus « sans
-    // reponse reelle », mais on ne pretend pas que toutes les stations publient pareil : une seule a ete lue.
+  it('dit, pour une mesure horaire inattendue, qu’elle a ete verifiee sur les reponses reelles de deux stations : le service, ou cette station, a peut-etre change', () => {
+    // Lue pour de vrai le 29 decembre 2026 pour DEUX stations (Lyon-Bron, qui mesure le sol, et Lyon Tete d'Or,
+    // qui ne le mesure pas : une liste d'une mesure, HTTP 200 chaque fois). On ne dit plus « sans reponse reelle »,
+    // mais on ne pretend pas que toutes les stations publient pareil : deux sur plus de 2 000 ont ete lues.
     const sentence = failureSentence(malformed('réponse sans mesure datée'));
     expect(sentence).toContain('autrement que Relevé ne l’attend');
     expect(sentence).toContain(
-      'La mesure horaire a été vérifiée sur une vraie réponse d’une station le 29 décembre 2026',
+      'La mesure horaire a été vérifiée sur de vraies réponses de deux stations le 29 décembre 2026',
     );
     expect(sentence).toContain('cette station publie autrement');
+    expect(sentence).not.toContain('d’une station le 29 décembre 2026');
     expect(sentence).not.toContain('sans réponse réelle');
     expect(sentence).not.toContain('La liste des stations');
     for (const detail of ['réponse illisible (JSON)', 'réponse inattendue : ni liste de mesures']) {
