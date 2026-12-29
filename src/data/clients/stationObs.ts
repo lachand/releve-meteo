@@ -5,15 +5,28 @@ import type { HttpFailure, HttpResult, RequestOptions } from './http';
 
 /*
  * Observations des stations de Meteo-France (K3b) : le sol et la neige MESURES a la station la plus proche,
- * lus dans l'API « Donnees d'observation » (`public-api.meteofrance.fr/public/DPObs`) avec la cle personnelle
- * et gratuite que l'utilisateur a saisie dans les reglages. C'est la meme passerelle et le meme en-tete que
- * le bulletin d'avalanche (K2), et l'API autorise le navigateur : son controle prealable repond 200 avec
- * `Access-Control-Allow-Headers: apikey` (mesure le 29 decembre 2026).
+ * lus dans l'API « Donnees d'observation » (`public-api.meteofrance.fr/public/DPObs/v2`) avec la cle
+ * personnelle et gratuite que l'utilisateur a saisie dans les reglages. C'est la meme passerelle et le meme
+ * en-tete que le bulletin d'avalanche (K2), et l'API autorise le navigateur : son controle prealable repond
+ * 200 avec `Access-Control-Allow-Headers: apikey`, et un refus (403) porte lui aussi `Access-Control-Allow-
+ * Origin: *`, donc la page lit le code du refus (mesure le 29 decembre 2026).
  *
- * ATTENTION : ce client est ecrit d'apres la documentation de Meteo-France (descriptif technique de juin 2026
- * et page de l'API), SANS reponse reelle : la liste des stations (en-tetes du CSV) et la forme de la mesure
- * horaire sont lues avec tolerance, et une forme inconnue est dite `malformed`, jamais devinee. Voir
- * « Ecarts constates » du BACKLOG (2026-12-29) et tests/fixtures/README.md.
+ * LA VERSION FAIT PARTIE DE L'ADRESSE. Le swagger de l'API (fourni par l'utilisateur le 29 decembre 2026) donne
+ * le serveur `.../public/DPObs/v2` ; les trois premieres lectures visaient `.../public/DPObs`, sans version,
+ * et ont toutes recu 403 (code 900908) : la passerelle ne reconnait pas cette adresse pour l'abonnement. Le
+ * bulletin d'avalanche porte de meme sa version (`DPBRA/v1`). Un essai garde l'adresse (stationObs.test.ts).
+ *
+ * Les routes et parametres viennent du swagger : `GET /liste-stations` (CSV, sans parametre), `GET /station/
+ * horaire` avec `id_station` (8 chiffres, DDCCCNNN : numero INSEE de la commune puis numero de la station),
+ * `date` (facultative, ISO 8601 UTC, par defaut maintenant : la mesure la plus proche de cette date) et
+ * `format` (json, csv ou geojson). Reponses : 200 (« si une liste vide est renvoyee : station absente ou
+ * inexistante »), 400 (parametres), 404 (jeu de donnees inexistant).
+ *
+ * ATTENTION : le swagger ne decrit PAS le contenu des reponses (aucun schema). La liste des stations (en-tetes
+ * du CSV) et la forme de la mesure horaire restent ecrites d'apres la documentation de Meteo-France
+ * (descriptif technique de juin 2026), SANS reponse reelle : elles sont lues avec tolerance, et une forme
+ * inconnue est dite `malformed`, jamais devinee. Voir « Ecarts constates » du BACKLOG (2026-12-29) et
+ * tests/fixtures/README.md.
  *
  * La cle ne part que dans l'en-tete `apikey` de ces requetes, vers ce seul service : jamais dans l'adresse,
  * jamais dans un echec renvoye, jamais dans une cle de cache. Aucune requete ne porte la position du lieu :
@@ -21,7 +34,7 @@ import type { HttpFailure, HttpResult, RequestOptions } from './http';
  * par le numero de la station.
  */
 
-export const OBS_API_URL = 'https://public-api.meteofrance.fr/public/DPObs';
+export const OBS_API_URL = 'https://public-api.meteofrance.fr/public/DPObs/v2';
 
 export function buildStationListUrl(): string {
   return `${OBS_API_URL}/liste-stations`;
@@ -252,13 +265,19 @@ function numberOf(value: unknown): number | null {
  * Lit la reponse horaire d'une station et en garde la mesure la plus recente. La forme (liste, GeoJSON,
  * objet seul) se reconnait ; une reponse sans mesure datee est `malformed`. Les valeurs sont rangees par
  * le domaine (kelvins en degres, neige en metres, etat du sol en code, valeur implausible ecartee).
+ *
+ * `null` : la liste vide que le swagger documente (200, « station absente ou inexistante »). C'est une
+ * reponse du service, pas une reponse illisible : il dit n'avoir rien pour cette station.
  */
-export function mapHourly(text: string): HttpResult<StationReading> {
+export function mapHourly(text: string): HttpResult<StationReading | null> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
     return malformed('réponse illisible (JSON)');
+  }
+  if (Array.isArray(parsed) && parsed.length === 0) {
+    return { ok: true, value: null };
   }
   const records = recordsOf(parsed);
   if (records === null) {
@@ -307,12 +326,15 @@ export async function fetchStationList(
   return result.ok ? mapStationList(result.value) : result;
 }
 
-/** La derniere mesure horaire d'une station, par son numero. Un 404 : la station n'a rien publie. */
+/**
+ * La derniere mesure horaire d'une station, par son numero. Un 404 : la station n'a rien publie ; `null` : la
+ * liste vide documentee (station absente ou inexistante).
+ */
 export async function fetchHourlyReading(
   stationId: string,
   apiKey: string,
   options: KeyedOptions = {},
-): Promise<HttpResult<StationReading>> {
+): Promise<HttpResult<StationReading | null>> {
   const result = await requestText(buildHourlyUrl(stationId), {
     ...options,
     headers: { apikey: apiKey },
@@ -332,7 +354,8 @@ function isStationLocal(failure: HttpFailure): boolean {
  * moins de trois heures et dit quelque chose du sol ou de la neige. Une cle refusee, un quota, un service en
  * panne ou un reseau coupe arretent tout (les stations suivantes recevraient la meme reponse) ; une station
  * qui n'a rien publie (404) ou dont la reponse est illisible laisse passer a la suivante, mais si AUCUNE
- * reponse n'a ete lue, l'echec est rendu : on ne dit pas « aucune mesure » quand on n'a rien pu lire.
+ * reponse n'a ete lue, l'echec est rendu : on ne dit pas « aucune mesure » quand on n'a rien pu lire. Une
+ * liste vide (la reponse documentee pour une station absente) est une reponse lue.
  */
 export async function fetchStationObs(
   stations: readonly ObsStation[],
@@ -357,6 +380,11 @@ export async function fetchStationObs(
       continue;
     }
     answered += 1;
+    // La liste vide documentee : le service a repondu qu'il n'a rien pour cette station, on passe a la suivante.
+    if (result.value === null) {
+      passedOver += 1;
+      continue;
+    }
     if (isUsable(result.value, now)) {
       return {
         ok: true,

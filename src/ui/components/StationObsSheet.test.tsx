@@ -26,7 +26,7 @@ import { StationObsSheet } from './StationObsSheet';
  */
 
 const KEY = 'cle-secrete-abcdef-123456';
-const HORAIRE = 'https://public-api.meteofrance.fr/public/DPObs/station/horaire';
+const HORAIRE = 'https://public-api.meteofrance.fr/public/DPObs/v2/station/horaire';
 const CAPTURED_AT = new Date('2026-09-28T13:27:00Z');
 const recent = CAPTURED_AT.getTime() - 30 * 60_000;
 const [BRON] = FIXTURE_STATIONS as readonly [(typeof FIXTURE_STATIONS)[number]];
@@ -122,7 +122,9 @@ describe('StationObsSheet', () => {
     for (const request of seen) {
       expect(request.apikey).toBe(KEY);
       expect(request.url).not.toContain(KEY);
-      expect(request.url.startsWith('https://public-api.meteofrance.fr/public/DPObs/')).toBe(true);
+      expect(request.url.startsWith('https://public-api.meteofrance.fr/public/DPObs/v2/')).toBe(
+        true,
+      );
       expect(request.url).not.toMatch(/45\.75|4\.83/);
     }
   });

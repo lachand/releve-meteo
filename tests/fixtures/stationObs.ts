@@ -3,9 +3,10 @@
  * technique (« Descriptif technique des donnees d'Observations du reseau sol de France », version du 30 juin
  * 2026 : kelvins, hauteur de neige en metres, `null` pour une valeur absente, codes de l'etat du sol de 0 a 9)
  * et l'exemple de sa documentation. Ce ne sont PAS des captures : aucune lecture reelle n'a pu etre faite
- * (l'API refusait la cle : 403, code 900908, voir « Ecarts constates » du BACKLOG, 2026-12-29). La liste des
+ * (l'API refusait la cle : 403, code 900908, a une adresse sans la version /v2 que son swagger donne ; voir
+ * « Ecarts constates » du BACKLOG, 2026-12-29). Le swagger ne decrit aucun contenu de reponse : la liste des
  * stations (en-tetes du CSV), la forme exacte de la reponse horaire et les stations qui ont des capteurs de
- * sol sont des HYPOTHESES, a remplacer par des captures des que la cle de l'utilisateur sera abonnee.
+ * sol sont des HYPOTHESES, a remplacer par des captures (K3c) des qu'une lecture a la bonne adresse aura reussi.
  * Les numeros de station sont plausibles (departement, commune), pas verifies.
  */
 

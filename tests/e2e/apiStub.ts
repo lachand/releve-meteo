@@ -117,7 +117,7 @@ export interface StubOptions {
     readonly status?: number;
   };
   /**
-   * Observations des stations de Meteo-France (API « Donnees d'observation », `public-api.meteofrance.fr/public/DPObs`) :
+   * Observations des stations de Meteo-France (API « Donnees d'observation », `public-api.meteofrance.fr/public/DPObs/v2`) :
    * des reponses CONSTRUITES A LA MAIN de tests/fixtures/stationObs.ts (pas des captures : aucune lecture reelle
    * n'a pu etre faite), la liste des stations autour de Lyon puis la mesure horaire de chacune. `values` : les
    * valeurs de la mesure (une station qui mesure tout, par defaut) ; `ageMinutes` : l'age de la mesure a
@@ -348,8 +348,19 @@ export async function stubApis(page: Page, options: StubOptions = {}): Promise<v
       return route.fulfill({ status: 200, headers: cors });
     }
     const requested = new URL(route.request().url());
-    if (requested.pathname.startsWith('/public/DPObs/')) {
+    if (requested.pathname.startsWith('/public/DPObs/v2/')) {
       return fulfillStationObs(route, requested, options.stationObs, cors);
+    }
+    if (requested.pathname.startsWith('/public/DPObs/')) {
+      // Une adresse sans la version de l'API (/v2, donnee par son swagger) : la passerelle refuse (403,
+      // 900908), comme elle l'a fait le 29 decembre 2026 pour une adresse sans version. Un essai qui lit
+      // une autre adresse que celle du swagger echoue donc ici, et non pas en production.
+      return route.fulfill({
+        status: 403,
+        contentType: 'application/json',
+        headers: cors,
+        body: '{"code":"900908","message":"Resource forbidden ","description":"Resource forbidden "}',
+      });
     }
     const stub = options.avalanche;
     if (stub === undefined || stub.status !== undefined) {

@@ -1687,7 +1687,7 @@ describe('testAvalancheKey', () => {
 
 describe('getObsStations et getStationObs (K3b : sol et neige mesures a une station)', () => {
   const KEY = 'cle-secrete-abcdef-123456';
-  const HORAIRE = 'https://public-api.meteofrance.fr/public/DPObs/station/horaire';
+  const HORAIRE = 'https://public-api.meteofrance.fr/public/DPObs/v2/station/horaire';
   const CAPTURED_AT = new Date('2026-09-28T13:27:00Z');
   const recent = CAPTURED_AT.getTime() - 30 * 60_000;
   const [BRON, EXUPERY] = FIXTURE_STATIONS as readonly [

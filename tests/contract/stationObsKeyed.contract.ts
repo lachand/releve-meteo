@@ -68,6 +68,13 @@ describe.skipIf(KEY.trim() === '' || ON_PULL_REQUEST)(
         }
       }
       const reading = expectOk(SOURCE, hourly);
+      if (reading === null) {
+        // La liste vide que le swagger documente (« station absente ou inexistante ») : rien a comparer.
+        note(
+          `${SOURCE} : la station ${nearest.id} répond par une liste vide (station absente), rien à comparer.`,
+        );
+        return;
+      }
       const ageMinutes = Math.round((Date.now() - reading.validityMs) / 60_000);
       check(
         SOURCE,

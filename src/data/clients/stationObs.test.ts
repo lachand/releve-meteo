@@ -51,20 +51,28 @@ function stations(csv: string): readonly ObsStation[] {
 
 function reading(text: string) {
   const result = mapHourly(text);
-  if (!result.ok) {
-    throw new Error(`mesure refusee : ${JSON.stringify(result.failure)}`);
+  if (!result.ok || result.value === null) {
+    throw new Error(`mesure refusee : ${JSON.stringify(result)}`);
   }
   return result.value;
 }
 
 describe('adresses', () => {
+  it('porte la version de l’API donnee par son swagger : sans /v2, la passerelle refuse (403, 900908)', () => {
+    // Le serveur du swagger de Meteo-France (« Donnees d'observation ») est .../public/DPObs/v2. Les trois
+    // premieres lectures du 29 decembre 2026 visaient .../public/DPObs, sans version, et ont toutes recu 403.
+    expect(OBS_API_URL).toMatch(/\/public\/DPObs\/v2$/);
+    expect(buildStationListUrl().startsWith(`${OBS_API_URL}/`)).toBe(true);
+    expect(buildHourlyUrl('69029001').startsWith(`${OBS_API_URL}/`)).toBe(true);
+  });
+
   it('lit la liste et la mesure horaire sur l’API d’observations, sans jamais mettre la cle dans l’adresse', () => {
-    expect(OBS_API_URL).toBe('https://public-api.meteofrance.fr/public/DPObs');
+    expect(OBS_API_URL).toBe('https://public-api.meteofrance.fr/public/DPObs/v2');
     expect(buildStationListUrl()).toBe(
-      'https://public-api.meteofrance.fr/public/DPObs/liste-stations',
+      'https://public-api.meteofrance.fr/public/DPObs/v2/liste-stations',
     );
     expect(buildHourlyUrl('69029001')).toBe(
-      'https://public-api.meteofrance.fr/public/DPObs/station/horaire?id_station=69029001&format=json',
+      'https://public-api.meteofrance.fr/public/DPObs/v2/station/horaire?id_station=69029001&format=json',
     );
     expect(buildHourlyUrl('69029001')).not.toContain(KEY);
   });
@@ -320,7 +328,6 @@ describe('mapHourly : la mesure horaire', () => {
   it('refuse une reponse sans mesure datee : liste vide, element qui n’est pas un objet, heure sans fuseau ou illisible', () => {
     const noDate = (record: unknown) => mapHourly(JSON.stringify([record]));
     for (const result of [
-      mapHourly('[]'),
       mapHourly('[1, "a", null]'),
       noDate({ t_10: 288.75 }),
       noDate({ validity_time: '2026-09-28T12:57:00', t_10: 288.75 }),
@@ -333,6 +340,16 @@ describe('mapHourly : la mesure horaire', () => {
         failure: { kind: 'malformed', detail: 'réponse sans mesure datée' },
       });
     }
+  });
+
+  it('lit une liste vide comme la reponse documentee « station absente ou inexistante » : ni une mesure, ni une erreur', () => {
+    // Swagger, GET /station/horaire, reponse 200 : « Si une liste vide est renvoyee : station absente ou
+    // inexistante ». Ce n'est pas une reponse illisible : le service a repondu qu'il n'a rien pour cette station.
+    expect(mapHourly('[]')).toEqual({ ok: true, value: null });
+    expect(mapHourly(' [ ] \n')).toEqual({ ok: true, value: null });
+    // Un objet vide ou une liste de vides n'est pas cette reponse : on ne devine pas.
+    expect(mapHourly('{}').ok).toBe(false);
+    expect(mapHourly('[{}]').ok).toBe(false);
   });
 
   it('ignore les elements sans date d’une liste qui en contient une', () => {
@@ -350,10 +367,13 @@ describe('fetchStationList et fetchHourlyReading', () => {
         seen.push({ url: request.url, apikey: request.headers.get('apikey') });
         return new HttpResponse(stationListCsv());
       }),
-      http.get('https://public-api.meteofrance.fr/public/DPObs/station/horaire', ({ request }) => {
-        seen.push({ url: request.url, apikey: request.headers.get('apikey') });
-        return new HttpResponse(hourlyJson(BRON, NOW.getTime() - 30 * MINUTE, ALL_SENSORS));
-      }),
+      http.get(
+        'https://public-api.meteofrance.fr/public/DPObs/v2/station/horaire',
+        ({ request }) => {
+          seen.push({ url: request.url, apikey: request.headers.get('apikey') });
+          return new HttpResponse(hourlyJson(BRON, NOW.getTime() - 30 * MINUTE, ALL_SENSORS));
+        },
+      ),
     );
     expect((await fetchStationList(KEY)).ok).toBe(true);
     expect((await fetchHourlyReading('69029001', KEY)).ok).toBe(true);
@@ -397,7 +417,7 @@ describe('fetchStationList et fetchHourlyReading', () => {
 
     server.use(
       http.get(
-        'https://public-api.meteofrance.fr/public/DPObs/station/horaire',
+        'https://public-api.meteofrance.fr/public/DPObs/v2/station/horaire',
         () => new HttpResponse('{"code":"900908"}'),
       ),
     );
@@ -407,7 +427,7 @@ describe('fetchStationList et fetchHourlyReading', () => {
 });
 
 describe('fetchStationObs : la station la plus proche qui mesure le sol ou la neige', () => {
-  const HORAIRE = 'https://public-api.meteofrance.fr/public/DPObs/station/horaire';
+  const HORAIRE = 'https://public-api.meteofrance.fr/public/DPObs/v2/station/horaire';
   const list = stations(stationListCsv());
   const recent = NOW.getTime() - 30 * MINUTE;
 
@@ -535,15 +555,40 @@ describe('fetchStationObs : la station la plus proche qui mesure le sol ou la ne
     expect(result.ok && result.value.found?.station.id).toBe('69299001');
   });
 
+  it('passe a la suivante quand une station repond par la liste vide documentee (station absente ou inexistante)', async () => {
+    const calls = serve({ '69029001': '[]', '69299001': hourlyJson(EXUPERY, recent, ALL_SENSORS) });
+    const result = await observe();
+    expect(result.ok && result.value.found?.station.id).toBe('69299001');
+    expect(result.ok && result.value.passedOver).toBe(1);
+    expect(calls.read).toEqual(['69029001', '69299001']);
+  });
+
+  it('dit « aucune mesure » (et non une erreur) quand toutes les stations proches repondent par la liste vide', async () => {
+    const calls = serve({ '69029001': '[]', '69299001': '[]' });
+    const result = await observe();
+    // Le service a repondu, deux fois, qu'il n'a rien pour ces stations : c'est une reponse lue.
+    expect(result).toEqual({
+      ok: true,
+      value: { radiusKm: 50, nearby: 2, passedOver: 2, found: null },
+    });
+    expect(calls.read).toEqual(['69029001', '69299001']);
+  });
+
   it('rend l’echec quand aucune reponse n’a pu etre lue : on ne dit pas « aucune mesure » sans rien avoir lu', async () => {
     serve({ '69029001': 404, '69299001': 404 });
     const result = await observe();
     expect(result.ok).toBe(false);
     expect(!result.ok && httpStatusOf(result.failure)).toBe(404);
 
-    serve({ '69029001': '[]', '69299001': 'pas du json' });
+    serve({ '69029001': '<html>Portail</html>', '69299001': 'pas du json' });
     const unreadable = await observe();
     expect(!unreadable.ok && unreadable.failure.kind).toBe('malformed');
+  });
+
+  it('une seule reponse lue (liste vide) suffit a dire « aucune mesure », meme si l’autre station est illisible', async () => {
+    serve({ '69029001': '[]', '69299001': 'pas du json' });
+    const result = await observe();
+    expect(result.ok && result.value.found).toBeNull();
   });
 
   it('s’arrete a une cle refusee, a un abonnement absent, a un quota, a une panne ou a un reseau coupe', async () => {

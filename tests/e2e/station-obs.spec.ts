@@ -156,7 +156,7 @@ test('avec une cle : replie, rien n’est lu ; ouvert, la station la plus proche
   for (const request of seen) {
     expect(request.apikey).toBe(KEY);
     expect(request.url).not.toContain(KEY);
-    expect(request.url.startsWith('https://public-api.meteofrance.fr/public/DPObs/')).toBe(true);
+    expect(request.url.startsWith('https://public-api.meteofrance.fr/public/DPObs/v2/')).toBe(true);
     expect(request.url).not.toMatch(/45\.75|4\.83|Lyon/i);
   }
   expect(seen[1]?.url).toContain('id_station=69029001');
