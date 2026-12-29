@@ -1,9 +1,11 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { installFakeResizeObserver, lastResizeObserver } from '../../../tests/fakeResizeObserver';
 import {
   PENDING_SECTION_MAX_AGE_MS,
   openSection,
+  resetAlignmentForTests,
   resetPendingSectionForTests,
   sectionAnchor,
 } from '../sectionNav';
@@ -12,6 +14,11 @@ import { Collapsible } from './Collapsible';
 beforeEach(() => {
   localStorage.clear();
   resetPendingSectionForTests();
+});
+
+afterEach(() => {
+  resetAlignmentForTests();
+  vi.unstubAllGlobals();
 });
 
 describe('Collapsible', () => {
@@ -173,32 +180,66 @@ describe('Collapsible', () => {
       // Une ouverture par lien n'est pas un choix : rien n'est retenu sur l'appareil.
       expect(localStorage.getItem('meteo-fr:section:audit')).toBeNull();
       expect(detailsOf('Journal')).not.toHaveAttribute('open');
-      expect(scroll).toHaveBeenCalledWith({
-        behavior: expect.stringMatching(/auto|smooth/),
-        block: 'start',
-      });
+      // D'un coup : un défilement doux resterait en vol quand des données arrivent.
+      expect(scroll).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' });
     });
 
-    it('défile sans animation quand le système demande de réduire les animations', async () => {
-      const scroll = vi.fn();
-      Element.prototype.scrollIntoView = scroll;
-      const original = window.matchMedia;
-      window.matchMedia = ((query: string) => ({
-        matches: query.includes('prefers-reduced-motion'),
-        media: query,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-      })) as unknown as typeof window.matchMedia;
+    it('le focus ne déplace pas la page : le défilement demandé reste le seul', async () => {
+      Element.prototype.scrollIntoView = vi.fn();
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
       try {
         renderTwo();
-        act(() => openSection('journal'));
-        await waitFor(() =>
-          expect(scroll).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' }),
-        );
+        act(() => openSection('audit'));
+        // Par défaut, donner le focus recentre la page sur la cible : le défilement doux vers le
+        // haut du feuillet était alors annulé, et le titre atterrissait au milieu de l'écran.
+        await waitFor(() => expect(focus).toHaveBeenCalledWith({ preventScroll: true }));
       } finally {
-        window.matchMedia = original;
+        focus.mockRestore();
       }
     });
+
+    it('garde le feuillet en place quand la page change encore au-dessus de lui', async () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      installFakeResizeObserver();
+      renderTwo();
+      const section = detailsOf('Le choix était-il le bon ?').closest('section') as HTMLElement;
+      let top = 0;
+      section.getBoundingClientRect = () => ({ top }) as DOMRect;
+      act(() => openSection('audit'));
+      await waitFor(() => expect(scroll).toHaveBeenCalledOnce());
+      const observer = lastResizeObserver();
+      observer.notify(5937);
+      // Des données arrivent et allongent la page au-dessus du feuillet.
+      top = 821;
+      observer.notify(6758);
+      expect(scroll).toHaveBeenCalledTimes(2);
+      expect(scroll).toHaveBeenLastCalledWith({ behavior: 'instant', block: 'start' });
+    });
+
+    it.each([true, false])(
+      'défile sans animation, que le système demande de réduire les animations (%s) ou non',
+      async (reduced) => {
+        const scroll = vi.fn();
+        Element.prototype.scrollIntoView = scroll;
+        const original = window.matchMedia;
+        window.matchMedia = ((query: string) => ({
+          matches: reduced && query.includes('prefers-reduced-motion'),
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        })) as unknown as typeof window.matchMedia;
+        try {
+          renderTwo();
+          act(() => openSection('journal'));
+          await waitFor(() =>
+            expect(scroll).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' }),
+          );
+        } finally {
+          window.matchMedia = original;
+        }
+      },
+    );
 
     it('ignore la demande d’une autre section', () => {
       renderTwo();

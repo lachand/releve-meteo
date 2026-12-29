@@ -3,6 +3,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import {
   OPEN_SECTION_EVENT,
+  keepSectionAligned,
   peekPendingSection,
   sectionAnchor,
   takePendingSection,
@@ -27,13 +28,6 @@ function readOpen(id: string, fallback: boolean): boolean {
   } catch {
     return fallback;
   }
-}
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
 }
 
 function writeOpen(id: string, open: boolean): void {
@@ -67,16 +61,19 @@ export function Collapsible({
   // l'utilisateur : rien n'est retenu. Le defilement part apres le rendu suivant (le contenu doit
   // exister) ; il n'est pas annule au demontage, car en developpement React monte puis demonte une
   // premiere fois : la demande est deja servie, la reference nulle suffit a ne rien faire a tort.
+  // Le saut est instantane, que le systeme demande de reduire les animations ou non : un defilement
+  // doux resterait en vol quand des donnees arrivent et ecraserait le replacement (essai sous
+  // charge : un sur neuf). Le focus ne defile pas non plus : par defaut il recentre la page sur la
+  // cible (le titre atterrissait au milieu de l'ecran). Et la page bouge encore apres le saut (des
+  // donnees arrivent au-dessus) : le feuillet est ramene en place tant que rien n'est touche.
   const scrollToSheet = useCallback(() => {
     window.setTimeout(() => {
       const section = sectionRef.current;
       if (section !== null && typeof section.scrollIntoView === 'function') {
-        section.scrollIntoView({
-          behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-          block: 'start',
-        });
+        section.scrollIntoView({ behavior: 'instant', block: 'start' });
+        keepSectionAligned(section);
       }
-      summaryRef.current?.focus();
+      summaryRef.current?.focus({ preventScroll: true });
     }, 0);
   }, []);
 

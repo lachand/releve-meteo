@@ -11,7 +11,7 @@
   border-radius: var(--rayon);
   box-shadow: var(--ombre-feuillet);
   min-width: 0;
-  /* Un lien de la page y défile : le titre ne se colle pas au bord. */
+  /* Un lien de la page y saute : le titre ne se colle pas au bord. */
   scroll-margin-top: var(--esp-4);
 }
 
@@ -23,6 +23,13 @@
 @media (min-width: 640px) {
   .sheet {
     padding: var(--esp-6);
+    /*
+     * Des 640 px, la barre d'onglets colle en haut de l'écran (Tabs.module.css : marge de 8 px,
+     * onglet de 44 px, filet de 1 px) : un lien doit poser le feuillet sous elle, jamais derrière
+     * elle. Un essai de bout en bout mesure les deux (divergence.spec.ts) : si la barre change de
+     * hauteur, il échoue.
+     */
+    scroll-margin-top: calc(var(--esp-2) + 44px + 1px + var(--esp-4));
   }
 }
 
