@@ -7,12 +7,15 @@
  * numero OMM, date d'ouverture, colonne Pack). Les nombres sont ecrits sans les zeros de queue du service
  * (43.437 pour 43.437000) : la forme exacte est dans la capture, lue par les essais du client.
  *
- * LA MESURE HORAIRE est CONSTRUITE A LA MAIN, d'apres le descriptif technique (« Descriptif technique des
- * donnees d'Observations du reseau sol de France », version du 30 juin 2026 : kelvins, hauteur de neige en
- * metres, `null` pour une valeur absente, codes de l'etat du sol de 0 a 9) et l'exemple de sa documentation.
- * Ce n'est PAS une capture : aucune mesure horaire reelle n'a encore ete lue (le swagger ne decrit aucun
- * contenu de reponse). La forme exacte, les unites et les stations qui ont des capteurs de sol sont des
- * HYPOTHESES, a remplacer par une capture des qu'une lecture horaire aura reussi (K3c).
+ * LA MESURE HORAIRE est la COPIE d'une reponse reelle : `REAL_HOURLY_RECORD` est l'enregistrement que le service
+ * a rendu le 29 decembre 2026 a 11 h 05 UTC pour la station 69029001 (LYON-BRON, mesure de 10 h UTC : une liste
+ * d'un enregistrement, tests/fixtures/live/meteofrance-obs-horaire-lyon-bron.json), avec tous ses champs dans
+ * l'ordre du service. Les mesures des essais en sont des copies dont seuls changent la station, les instants et
+ * les valeurs de sol et de neige. Ce qui n'a PAS ete vu, et reste une hypothese tiree du descriptif technique
+ * (« Descriptif technique des donnees d'Observations du reseau sol de France », version du 30 juin 2026) :
+ * ce que publie une station sans capteur de sol (`NO_SENSORS` : des `null` ; un champ absent est lu de la meme
+ * facon), une hauteur de neige non nulle (le metre est l'unite du descriptif), un etat du sol autre que 2, et
+ * les valeurs de `ALL_SENSORS` et `WINTER_SENSORS`, plausibles mais inventees.
  */
 
 export interface FixtureStation {
@@ -105,6 +108,59 @@ export interface HourlyValues {
   readonly sss: number | null;
 }
 
+/**
+ * L'enregistrement REEL de LYON-BRON (69029001) du 29 decembre 2026, mesure de 10 h UTC, tel que le service l'a
+ * rendu (mesure lue a 11 h 05 UTC). Le service ecrit `0.0`, `2.0` et `8.0` pour `rr1`, `etat_sol` et `n` ;
+ * `JSON.stringify` ecrit `0`, `2` et `8` : ce sont les memes nombres une fois lus.
+ */
+export const REAL_HOURLY_RECORD = {
+  lat: 45.721333,
+  lon: 4.949167,
+  geo_id_insee: '69029001',
+  reference_time: '2026-12-29T10:10:07Z',
+  insert_time: '2026-12-29T10:02:12Z',
+  validity_time: '2026-12-29T10:00:00Z',
+  t: 281.75,
+  td: 280.25,
+  tx: 281.75,
+  tn: 280.85,
+  u: 90,
+  ux: 98,
+  un: 90,
+  dd: 290,
+  ff: 1.3,
+  dxy: 40,
+  fxy: 1.7,
+  ddraf: 50,
+  raf: 2.5,
+  rr1: 0,
+  t_10: 281.25,
+  t_20: 281.55,
+  t_50: 282.05,
+  t_100: 283.05,
+  vv: 60000,
+  etat_sol: 2,
+  sss: 0,
+  n: 8,
+  insolh: 0,
+  ray_glo01: 257000,
+  pres: 100400,
+  pmer: 102870,
+} as const;
+
+/** L'instant de cette mesure reelle : 10 h 00 UTC le 29 decembre 2026 (epoch ms). */
+export const REAL_HOURLY_VALIDITY_MS = Date.UTC(2026, 11, 29, 10, 0, 0);
+
+/** Ses valeurs de sol et de neige : 8,1 / 8,4 / 8,9 / 9,9 degres, sol mouille (code 2), neige 0 m. */
+export const REAL_HOURLY_VALUES: HourlyValues = {
+  t10: 281.25,
+  t20: 281.55,
+  t50: 282.05,
+  t100: 283.05,
+  etatSol: 2,
+  sss: 0,
+};
+
 /** Une station avec tous ses capteurs : 15,6 / 15,1 / 14,9 / 14,2 degres, sol humide, pas de neige. */
 export const ALL_SENSORS: HourlyValues = {
   t10: 288.75,
@@ -139,38 +195,34 @@ function iso(ms: number): string {
   return new Date(ms).toISOString().replace('.000Z', 'Z');
 }
 
-/** Une mesure horaire telle que le descriptif technique la decrit (les champs utiles et quelques autres). */
+/**
+ * Une mesure horaire : la copie de l'enregistrement reel, avec la station (le service met son numero dans
+ * `geo_id_insee`), les instants (le service publie 2 min 12 s apres l'heure dans `insert_time` et 10 min 7 s
+ * dans `reference_time`) et les valeurs de sol et de neige donnes.
+ */
 export function hourlyRecord(
   station: FixtureStation,
   validityMs: number,
   values: HourlyValues,
 ): Record<string, unknown> {
   return {
+    ...REAL_HOURLY_RECORD,
     lat: station.latitude,
     lon: station.longitude,
-    geo_id_insee: station.id.slice(0, 5) + '00',
-    reference_time: iso(validityMs + 10 * 60_000),
-    insert_time: iso(validityMs + 8 * 60_000),
+    geo_id_insee: station.id,
+    reference_time: iso(validityMs + 607_000),
+    insert_time: iso(validityMs + 132_000),
     validity_time: iso(validityMs),
-    t: 288.15,
-    td: 283.95,
-    u: 70,
-    dd: 240,
-    ff: 3.1,
-    rr1: 0,
     t_10: values.t10,
     t_20: values.t20,
     t_50: values.t50,
     t_100: values.t100,
-    vv: 9000,
     etat_sol: values.etatSol,
     sss: values.sss,
-    pres: 99500,
-    pmer: 101300,
   };
 }
 
-/** La reponse horaire en JSON : une liste d'une mesure (une des trois formes que le client sait lire). */
+/** La reponse horaire en JSON : une liste d'une mesure, la forme que le service a rendue (le client en lit deux autres). */
 export function hourlyJson(
   station: FixtureStation,
   validityMs: number,
@@ -179,7 +231,7 @@ export function hourlyJson(
   return JSON.stringify([hourlyRecord(station, validityMs, values)]);
 }
 
-/** La meme mesure en GeoJSON, comme l'exemple de la documentation pour les mesures a six minutes. */
+/** La meme mesure en GeoJSON, comme l'exemple de la documentation pour les mesures a six minutes (le service n'a pas rendu cette forme). */
 export function hourlyGeoJson(
   station: FixtureStation,
   validityMs: number,

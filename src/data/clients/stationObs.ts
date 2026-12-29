@@ -7,14 +7,16 @@ import type { HttpFailure, HttpResult, RequestOptions } from './http';
  * Observations des stations de Meteo-France (K3b) : le sol et la neige MESURES a la station la plus proche,
  * lus dans l'API « Donnees d'observation » (`public-api.meteofrance.fr/public/DPObs/v2`) avec la cle
  * personnelle et gratuite que l'utilisateur a saisie dans les reglages. C'est la meme passerelle et le meme
- * en-tete que le bulletin d'avalanche (K2), et l'API autorise le navigateur : son controle prealable repond
- * 200 avec `Access-Control-Allow-Headers: apikey`, et un refus (403) porte lui aussi `Access-Control-Allow-
- * Origin: *`, donc la page lit le code du refus (mesure le 29 decembre 2026).
+ * en-tete que le bulletin d'avalanche (K2), et l'API autorise le navigateur : a l'adresse SANS version, son
+ * controle prealable repondait 200 avec `Access-Control-Allow-Headers: apikey`, et un refus (403) portait lui
+ * aussi `Access-Control-Allow-Origin: *`, donc la page lit le code du refus (mesure le 29 decembre 2026). Les
+ * reponses 200 de `/v2` portent les memes en-tetes ; le controle OPTIONS de `/v2` n'a pas ete lu.
  *
  * LA VERSION FAIT PARTIE DE L'ADRESSE. Le swagger de l'API (fourni par l'utilisateur le 29 decembre 2026) donne
- * le serveur `.../public/DPObs/v2` ; les trois premieres lectures visaient `.../public/DPObs`, sans version,
- * et ont toutes recu 403 (code 900908) : la passerelle ne reconnait pas cette adresse pour l'abonnement. Le
- * bulletin d'avalanche porte de meme sa version (`DPBRA/v1`). Un essai garde l'adresse (stationObs.test.ts).
+ * le serveur `.../public/DPObs/v2` ; les lectures qui visaient `.../public/DPObs`, sans version, ont toutes
+ * recu 403 (code 900908), dont deux apres l'abonnement de l'utilisateur, et la meme cle a repondu 200 a `/v2` :
+ * la passerelle ne reconnait pas l'adresse sans version pour l'abonnement. Le bulletin d'avalanche porte de
+ * meme sa version (`DPBRA/v1`). Un essai garde l'adresse (stationObs.test.ts).
  *
  * Les routes et parametres viennent du swagger : `GET /liste-stations` (CSV, sans parametre), `GET /station/
  * horaire` avec `id_station` (8 chiffres, DDCCCNNN : numero INSEE de la commune puis numero de la station),
@@ -22,20 +24,28 @@ import type { HttpFailure, HttpResult, RequestOptions } from './http';
  * `format` (json, csv ou geojson). Reponses : 200 (« si une liste vide est renvoyee : station absente ou
  * inexistante »), 400 (parametres), 404 (jeu de donnees inexistant).
  *
- * ATTENTION : le swagger ne decrit PAS le contenu des reponses (aucun schema). Deux choses distinctes :
- * - LA LISTE DES STATIONS est VERIFIEE sur une vraie reponse (lue le 29 decembre 2026, avec l'accord du
- *   proprietaire de la cle, a l'adresse /v2 ci-dessous) : HTTP 200, un fichier texte en piece jointe
- *   (`Content-Type: text/plain; charset=ISO-8859-1`, nom `liste-stations-obs-metropole-om.csv`, 139 551
- *   octets, `Last-Modified` a 00 h 10 UTC le jour de la lecture), des points-virgules, un point decimal, des fins de ligne `\n`, sans BOM,
- *   l'en-tete `Id_station;Id_omm;Nom_usuel;Latitude;Longitude;Altitude;Date_ouverture;Pack`, 2 146 stations
- *   (metropole et outre-mer), tous les noms en ASCII pur (le charset annonce n'a donc aucun effet). La reponse
- *   porte `Access-Control-Allow-Origin: *` et `apikey` parmi les en-tetes permis ; le pre-controle OPTIONS
- *   d'un navigateur n'a pas ete lu. La colonne `Pack` (ETENDU ou RADOME) n'est pas lue : on ne sait pas si
- *   elle dit quels capteurs une station porte. La capture tronquee est tests/fixtures/live/meteofrance-obs-
- *   liste-stations.csv.
- * - LA MESURE HORAIRE reste ecrite d'apres la documentation de Meteo-France (descriptif technique de juin
- *   2026), SANS reponse reelle : elle est lue avec tolerance, et une forme inconnue est dite `malformed`,
- *   jamais devinee.
+ * ATTENTION : le swagger ne decrit PAS le contenu des reponses (aucun schema). Les deux lectures ont ete
+ * VERIFIEES sur de vraies reponses, le 29 decembre 2026, a l'adresse /v2 ci-dessous, avec l'accord du
+ * proprietaire de la cle (une lecture chacune) :
+ * - LA LISTE DES STATIONS (10 h 37 UTC) : HTTP 200, un fichier texte en piece jointe (`Content-Type: text/
+ *   plain; charset=ISO-8859-1`, nom `liste-stations-obs-metropole-om.csv`, 139 551 octets, `Last-Modified` a
+ *   00 h 10 UTC le jour de la lecture), des points-virgules, un point decimal, des fins de ligne `\n`, sans
+ *   BOM, l'en-tete `Id_station;Id_omm;Nom_usuel;Latitude;Longitude;Altitude;Date_ouverture;Pack`, 2 146
+ *   stations (metropole et outre-mer), tous les noms en ASCII pur (le charset annonce n'a donc aucun effet).
+ *   La colonne `Pack` (ETENDU ou RADOME) n'est pas lue : on ne sait pas si elle dit quels capteurs une station
+ *   porte. Capture tronquee : tests/fixtures/live/meteofrance-obs-liste-stations.csv.
+ * - LA MESURE HORAIRE d'UNE station, 69029001 LYON-BRON (11 h 05 UTC) : HTTP 200, 471 octets en ASCII,
+ *   `Content-Type: application/json; charset=UTF-8`, une piece jointe `obs-horaire_<station>_<instant de la
+ *   demande>.json`, `Cache-Control: private`. Le corps est une LISTE D'UN ENREGISTREMENT (la forme que ce
+ *   client lit en premier), de 32 champs dont `validity_time` (ISO 8601 UTC avec Z : 10 h 00, l'heure pleine ;
+ *   `reference_time` 10 h 10 min 7 s, `insert_time` 10 h 02 min 12 s), `geo_id_insee` (le numero de la
+ *   station), les temperatures du sol `t_10`, `t_20`, `t_50`, `t_100` en KELVINS (281,25 a 283,05 : 8,1 a 9,9
+ *   degres), `etat_sol` (2.0 : sol mouille) et `sss` (0 : pas de neige). Ce client la lit sans changement.
+ *   PAS VU : ce qu'une station SANS capteur de sol publie (des `null` ou des champs absents : le client lit les
+ *   deux comme une absence), une hauteur de neige non nulle (le metre est l'unite du descriptif technique, ce
+ *   que le zero ne montre pas), un etat du sol autre que 2, le controle OPTIONS de `/v2`, les quotas. Les
+ *   formes GeoJSON et objet seul, que ce client lit aussi, n'ont jamais ete rendues par le service : ce sont
+ *   des tolerances. Capture : tests/fixtures/live/meteofrance-obs-horaire-lyon-bron.json.
  * Voir « Ecarts constates » du BACKLOG (2026-12-29) et tests/fixtures/README.md.
  *
  * La cle ne part que dans l'en-tete `apikey` de ces requetes, vers ce seul service : jamais dans l'adresse,
@@ -62,8 +72,9 @@ function malformed(detail: string): HttpResult<never> {
 }
 
 /**
- * Debut du detail d'un echec de la LISTE des stations (verifiee sur une vraie reponse), par opposition a celui
- * de la mesure horaire (pas encore lue en vrai) : la phrase montree a l'utilisateur ne dit pas la meme chose.
+ * Debut du detail d'un echec de la LISTE des stations (verifiee sur une vraie reponse nationale), par opposition
+ * a celui de la mesure horaire (verifiee sur la reponse d'UNE station seulement) : la phrase montree a
+ * l'utilisateur ne dit pas la meme chose.
  */
 export const STATION_LIST_DETAIL = 'liste de stations';
 

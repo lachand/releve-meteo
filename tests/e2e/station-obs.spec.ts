@@ -9,11 +9,12 @@ import { NO_SENSORS, WINTER_SENSORS } from '../fixtures/stationObs';
 /*
  * Sol et neige mesures a la station de Meteo-France la plus proche (K3b), dans le feuillet « Sol, neige et
  * eau » : lus seulement quand l'utilisateur ouvre le feuillet, et seulement avec sa cle personnelle. Le service
- * est bouche (tests/e2e/apiStub.ts) par des reponses CONSTRUITES A LA MAIN d'apres la documentation de
- * Meteo-France (tests/fixtures/stationObs.ts) : ces essais disent ce que l'application fait d'une reponse de
- * cette forme, pas ce que le service repond en vrai. Depuis le centre de Lyon 6e, Bron (ligne reelle de la liste
- * du service) est a 10 km, Saint-Exupery a 19,4 km (calcule a part, rayon de 6371 km) ; l'instant fige est
- * 15h27 a Paris.
+ * est bouche (tests/e2e/apiStub.ts) par des reponses a la forme de celles du service : les lignes de la liste et
+ * l'enregistrement horaire sont des COPIES de reponses reelles lues le 29 decembre 2026 (tests/fixtures/
+ * stationObs.ts), dont seuls changent la station, les instants et les valeurs de sol et de neige. Ces essais
+ * disent ce que l'application fait d'une reponse de cette forme ; ce qu'une station sans capteur publie n'a pas
+ * ete lu. Depuis le centre de Lyon 6e, Bron (ligne reelle de la liste du service) est a 10 km, Saint-Exupery a
+ * 19,4 km (calcule a part, rayon de 6371 km) ; l'instant fige est 15h27 a Paris.
  */
 
 const SHEET = 'Sol, neige et eau';

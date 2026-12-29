@@ -119,8 +119,9 @@ export interface StubOptions {
   /**
    * Observations des stations de Meteo-France (API « Donnees d'observation », `public-api.meteofrance.fr/public/DPObs/v2`) :
    * la liste des stations (quatre lignes REELLES du service, servie comme il la sert : fichier texte annonce en
-   * ISO-8859-1, en piece jointe) puis la mesure horaire de chacune, CONSTRUITE A LA MAIN d'apres la documentation
-   * (tests/fixtures/stationObs.ts : aucune mesure horaire reelle n'a encore ete lue). `values` : les
+   * ISO-8859-1, en piece jointe) puis la mesure horaire de chacune, COPIE de l'enregistrement reel de Lyon-Bron
+   * lu le 29 decembre 2026 (tests/fixtures/stationObs.ts : seuls changent la station, les instants et les valeurs
+   * de sol et de neige ; une station sans capteur n'a pas ete lue, ses `null` sont une hypothese). `values` : les
    * valeurs de la mesure (une station qui mesure tout, par defaut) ; `ageMinutes` : l'age de la mesure a
    * l'instant fige (30 par defaut) ; `silent` : numeros de stations qui n'ont rien publie (404) ; `listStatus` et
    * `status` : repondent ce code a la place, pour la liste et pour la mesure. Sans cette option, l'API repond 403,
@@ -186,10 +187,16 @@ function fulfillStationObs(
     });
   }
   const validityMs = FIXTURE_NOW.getTime() - (stub.ageMinutes ?? 30) * 60_000;
+  const requestedAt = FIXTURE_NOW.toISOString().replace('.000Z', 'Z');
   return route.fulfill({
     status: 200,
-    contentType: 'application/json',
-    headers: cors,
+    // Les en-tetes reels de la reponse du 29 decembre 2026 : du JSON en UTF-8, en piece jointe dont le nom
+    // porte le numero de la station et l'instant de la demande.
+    contentType: 'application/json; charset=UTF-8',
+    headers: {
+      ...cors,
+      'content-disposition': `attachment; filename="obs-horaire_${id}_${requestedAt}.json"`,
+    },
     body: hourlyJson(station, validityMs, stub.values ?? ALL_SENSORS),
   });
 }

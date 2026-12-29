@@ -280,16 +280,26 @@ describe('failureSentence et refusesKey', () => {
     expect(sentence).toContain('vérifiée sur une vraie réponse le 29 décembre 2026');
     expect(sentence).toContain('le service a peut-être changé');
     expect(sentence).not.toContain('sans réponse réelle');
+    expect(sentence).not.toContain('La mesure horaire');
     expect(failureSentence(malformed('liste de stations : aucune ligne lisible'))).toContain(
       'vérifiée sur une vraie réponse',
     );
   });
 
-  it('dit, pour une mesure horaire inattendue, que la lecture suit la documentation et non une reponse reelle (pas encore lue)', () => {
+  it('dit, pour une mesure horaire inattendue, qu’elle a ete verifiee sur la reponse reelle d’une station : le service, ou cette station, a peut-etre change', () => {
+    // Lue pour de vrai le 29 decembre 2026 (Lyon-Bron : une liste d'une mesure, HTTP 200). On ne dit plus « sans
+    // reponse reelle », mais on ne pretend pas que toutes les stations publient pareil : une seule a ete lue.
     const sentence = failureSentence(malformed('réponse sans mesure datée'));
     expect(sentence).toContain('autrement que Relevé ne l’attend');
-    expect(sentence).toContain('sans réponse réelle');
-    expect(sentence).not.toContain('vérifiée sur une vraie réponse');
+    expect(sentence).toContain(
+      'La mesure horaire a été vérifiée sur une vraie réponse d’une station le 29 décembre 2026',
+    );
+    expect(sentence).toContain('cette station publie autrement');
+    expect(sentence).not.toContain('sans réponse réelle');
+    expect(sentence).not.toContain('La liste des stations');
+    for (const detail of ['réponse illisible (JSON)', 'réponse inattendue : ni liste de mesures']) {
+      expect(failureSentence(malformed(detail))).toContain('La mesure horaire a été vérifiée');
+    }
   });
 
   it('ajoute ce que le client a vu (les intitulés), pour qu’un signalement dise quoi corriger', () => {

@@ -3,27 +3,34 @@ import { describe, it } from 'vitest';
 import { httpStatusOf } from '../../src/data/clients/http';
 import { fetchHourlyReading, fetchStationList } from '../../src/data/clients/stationObs';
 import { nearbyStations } from '../../src/domain/stationObs';
+import type { StationReading } from '../../src/domain/stationObs';
 import { LYON, UNREACHABLE, check, expectOk, note } from './support';
 
 /*
  * Observations des stations de Meteo-France (K3b), lues avec une vraie cle : la seule facon de voir si la
- * liste des stations et la mesure horaire ont la forme que le code attend. La LISTE a ete lue pour de vrai le
- * 29 decembre 2026 (HTTP 200, 2 146 stations, colonnes attendues : tests/fixtures/live/meteofrance-obs-liste-
- * stations.csv) ; la MESURE HORAIRE, elle, a ete ecrite d'apres la documentation, SANS reponse reelle (voir
- * « Ecarts constates » du BACKLOG, 29 decembre 2026) : ce controle est la premiere occasion de la verifier, et
- * veillera chaque semaine sur les deux. Comme celui du bulletin d'avalanche, il
- * n'est lu QUE dans la variable d'environnement METEOFRANCE_API_KEY (un secret du depot, facultatif : sans lui
- * ce controle est ignore, et jamais rouge), n'ecrit jamais la cle, et ne part jamais sur une PR (le quota de la
- * cle est celui de son proprietaire). Deux appels par essai : la liste, puis la mesure de la station la plus
- * proche de Lyon.
+ * liste des stations et la mesure horaire gardent la forme que le code attend. Les DEUX ont ete lues pour de
+ * vrai le 29 decembre 2026, avec l'accord du proprietaire de la cle : la liste (HTTP 200, 2 146 stations,
+ * colonnes attendues : tests/fixtures/live/meteofrance-obs-liste-stations.csv) et la mesure horaire de LYON-BRON
+ * (HTTP 200, une liste d'un enregistrement : tests/fixtures/live/meteofrance-obs-horaire-lyon-bron.json). Ce
+ * controle veille chaque semaine sur les deux ; il n'a encore jamais tourne avec la cle du depot (un secret
+ * facultatif), ses seuils viennent de ces deux lectures. Comme celui du bulletin d'avalanche, il n'est lu QUE
+ * dans la variable d'environnement METEOFRANCE_API_KEY : sans elle ce controle est ignore, et jamais rouge ; il
+ * n'ecrit jamais la cle, et ne part jamais sur une PR (le quota de la cle est celui de son proprietaire). Trois
+ * appels par essai : la liste, la mesure de la station la plus proche de Lyon, puis celle de LYON-BRON, la
+ * station de REFERENCE : le 29 decembre 2026 elle donnait quatre temperatures du sol, un etat du sol et une
+ * hauteur de neige, alors que la plus proche peut n'avoir aucun capteur et qu'un champ renomme y passerait
+ * pour une absence.
  *
  * Une station qui ne mesure ni le sol ni la neige n'est pas une rupture : le controle le dit. Il ne casse que
- * sur une forme que le code de l'application ne sait plus (ou ne sait pas encore) lire.
+ * sur une forme que le code de l'application ne sait plus lire, ou si la station de reference ne donne plus
+ * aucune temperature du sol lisible (un champ renomme, une unite changee, ou des capteurs arretes).
  */
 
 const SOURCE = 'observations des stations (API de Météo-France, avec clé)';
 const KEY = process.env.METEOFRANCE_API_KEY ?? '';
 const ON_PULL_REQUEST = process.env.GITHUB_EVENT_NAME === 'pull_request';
+/** LYON-BRON : sa mesure horaire du 29 decembre 2026 donnait le sol (8,1 a 9,9 degres, etat du sol 2, neige 0 m). */
+const REFERENCE_STATION = { id: '69029001', name: 'LYON-BRON' } as const;
 
 function refused(status: number | null): string | null {
   if (status === 401) {
@@ -33,6 +40,49 @@ function refused(status: number | null): string | null {
     return 'accès refusé (HTTP 403) : l’application de la clé n’est probablement pas souscrite à l’API « Données d’observation »';
   }
   return null;
+}
+
+interface HourlyRead {
+  readonly reading: StationReading;
+  readonly ageMinutes: number;
+}
+
+/** La mesure horaire d'une station, ou `null` (avec une note) quand la station n'a rien a comparer. */
+async function readHourly(stationId: string, label: string): Promise<HourlyRead | null> {
+  const hourly = await fetchHourlyReading(stationId, KEY.trim(), { retries: 0 });
+  if (!hourly.ok) {
+    const status = httpStatusOf(hourly.failure);
+    const why = refused(status);
+    if (why !== null) {
+      throw new Error(`${UNREACHABLE} ${SOURCE} : ${why}`);
+    }
+    // Une station qui n'a rien publie n'est pas une rupture de format.
+    if (status === 404) {
+      note(`${SOURCE} : la station ${label} n’a rien publié (HTTP 404), rien à comparer.`);
+      return null;
+    }
+  }
+  const reading = expectOk(SOURCE, hourly);
+  if (reading === null) {
+    // La liste vide que le swagger documente (« station absente ou inexistante ») : rien a comparer.
+    note(
+      `${SOURCE} : la station ${label} répond par une liste vide (station absente), rien à comparer.`,
+    );
+    return null;
+  }
+  const ageMinutes = Math.round((Date.now() - reading.validityMs) / 60_000);
+  check(
+    SOURCE,
+    ageMinutes >= 0 && ageMinutes <= 24 * 60,
+    `la mesure de la station ${label} date de ${ageMinutes} minutes : la station publie sur 24 h au plus`,
+  );
+  return { reading, ageMinutes };
+}
+
+function summary({ reading, ageMinutes }: HourlyRead): string {
+  const { cm10, cm20, cm50, cm100 } = reading.soil;
+  const soil = [cm10, cm20, cm50, cm100].map((value) => (value === null ? 'nul' : String(value)));
+  return `mesure vieille de ${ageMinutes} min ; sol ${soil.join(' / ')} °C, état du sol ${String(reading.groundState)}, neige ${String(reading.snowDepthMetres)} m`;
 }
 
 describe.skipIf(KEY.trim() === '' || ON_PULL_REQUEST)(
@@ -69,37 +119,30 @@ describe.skipIf(KEY.trim() === '' || ON_PULL_REQUEST)(
         return;
       }
 
-      const hourly = await fetchHourlyReading(nearest.id, KEY.trim(), { retries: 0 });
-      if (!hourly.ok) {
-        const status = httpStatusOf(hourly.failure);
-        const why = refused(status);
-        if (why !== null) {
-          throw new Error(`${UNREACHABLE} ${SOURCE} : ${why}`);
-        }
-        // Une station qui n'a rien publie n'est pas une rupture de format.
-        if (status === 404) {
-          note(`${SOURCE} : la station ${nearest.id} n’a rien publié (HTTP 404), rien à comparer.`);
-          return;
-        }
-      }
-      const reading = expectOk(SOURCE, hourly);
-      if (reading === null) {
-        // La liste vide que le swagger documente (« station absente ou inexistante ») : rien a comparer.
-        note(
-          `${SOURCE} : la station ${nearest.id} répond par une liste vide (station absente), rien à comparer.`,
-        );
+      const nearestRead = await readHourly(nearest.id, `${nearest.name} (${nearest.id})`);
+      note(
+        `${SOURCE} : ${stations.length} stations, la plus proche de Lyon est ${nearest.name} (${nearest.id}) à ${nearest.distanceKm} km${nearestRead === null ? '' : ` ; ${summary(nearestRead)}`}.`,
+      );
+
+      // La station de reference : elle donnait le sol le 29 decembre 2026, donc une mesure sans aucune
+      // temperature du sol lisible (kelvins attendus) dit un champ renomme, une unite changee ou des capteurs arretes.
+      const reference =
+        nearest.id === REFERENCE_STATION.id
+          ? nearestRead
+          : await readHourly(
+              REFERENCE_STATION.id,
+              `${REFERENCE_STATION.name} (${REFERENCE_STATION.id})`,
+            );
+      if (reference === null) {
         return;
       }
-      const ageMinutes = Math.round((Date.now() - reading.validityMs) / 60_000);
+      const { cm10, cm20, cm50, cm100 } = reference.reading.soil;
       check(
         SOURCE,
-        ageMinutes >= 0 && ageMinutes <= 24 * 60,
-        `la mesure date de ${ageMinutes} minutes : la station publie sur 24 h au plus`,
+        [cm10, cm20, cm50, cm100].some((value) => value !== null),
+        `la station de référence ${REFERENCE_STATION.name} (${REFERENCE_STATION.id}) donnait quatre températures du sol le 29 décembre 2026 et n’en donne plus aucune de lisible : un champ a changé de nom, l’unité (les kelvins) a changé, ou la station a perdu ses capteurs`,
       );
-      const { cm10, cm20, cm50, cm100 } = reading.soil;
-      note(
-        `${SOURCE} : ${stations.length} stations, la plus proche de Lyon est ${nearest.name} (${nearest.id}) à ${nearest.distanceKm} km ; mesure vieille de ${ageMinutes} min ; sol ${[cm10, cm20, cm50, cm100].map((value) => (value === null ? 'nul' : String(value))).join(' / ')} °C, état du sol ${String(reading.groundState)}, neige ${String(reading.snowDepthMetres)} m.`,
-      );
+      note(`${SOURCE} : station de référence ${REFERENCE_STATION.name} : ${summary(reference)}.`);
     });
   },
 );
