@@ -1,0 +1,582 @@
+import { http, HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+import type { ObsStation } from '../../domain/stationObs';
+import {
+  ALL_SENSORS,
+  FIXTURE_STATIONS,
+  NO_SENSORS,
+  WINTER_SENSORS,
+  hourlyGeoJson,
+  hourlyJson,
+  hourlyRecord,
+  stationListCsv,
+} from '../../../tests/fixtures/stationObs';
+import { server } from '../../../tests/msw';
+import { httpStatusOf } from './http';
+import {
+  OBS_API_URL,
+  buildHourlyUrl,
+  buildStationListUrl,
+  fetchHourlyReading,
+  fetchStationList,
+  fetchStationObs,
+  mapHourly,
+  mapStationList,
+} from './stationObs';
+
+/*
+ * Les reponses sont CONSTRUITES A LA MAIN d'apres le descriptif technique de Meteo-France (tests/fixtures/
+ * stationObs.ts) : aucune capture reelle n'existe encore. Ces essais disent ce que le client comprend, pas
+ * ce que le service repond.
+ */
+
+const KEY = 'cle-de-test-meteofrance-123456';
+const NOW = new Date('2026-09-28T13:27:00Z');
+const MINUTE = 60_000;
+const LYON = { latitude: 45.7578, longitude: 4.832 };
+const [BRON, EXUPERY, CHAMONIX, MARIGNANE] = FIXTURE_STATIONS as readonly [
+  (typeof FIXTURE_STATIONS)[number],
+  (typeof FIXTURE_STATIONS)[number],
+  (typeof FIXTURE_STATIONS)[number],
+  (typeof FIXTURE_STATIONS)[number],
+];
+
+function stations(csv: string): readonly ObsStation[] {
+  const result = mapStationList(csv);
+  if (!result.ok) {
+    throw new Error(`liste refusee : ${JSON.stringify(result.failure)}`);
+  }
+  return result.value;
+}
+
+function reading(text: string) {
+  const result = mapHourly(text);
+  if (!result.ok) {
+    throw new Error(`mesure refusee : ${JSON.stringify(result.failure)}`);
+  }
+  return result.value;
+}
+
+describe('adresses', () => {
+  it('lit la liste et la mesure horaire sur l’API d’observations, sans jamais mettre la cle dans l’adresse', () => {
+    expect(OBS_API_URL).toBe('https://public-api.meteofrance.fr/public/DPObs');
+    expect(buildStationListUrl()).toBe(
+      'https://public-api.meteofrance.fr/public/DPObs/liste-stations',
+    );
+    expect(buildHourlyUrl('69029001')).toBe(
+      'https://public-api.meteofrance.fr/public/DPObs/station/horaire?id_station=69029001&format=json',
+    );
+    expect(buildHourlyUrl('69029001')).not.toContain(KEY);
+  });
+});
+
+describe('mapStationList : la liste telle que les fixtures la construisent', () => {
+  it('lit les quatre stations avec leurs coordonnees et leur altitude', () => {
+    const list = stations(stationListCsv());
+    expect(list).toHaveLength(4);
+    expect(list[0]).toEqual({
+      id: '69029001',
+      name: 'LYON-BRON',
+      latitude: 45.7278,
+      longitude: 4.9442,
+      altitude: 198,
+    });
+    expect(list[2]?.name).toBe('CHAMONIX-MONT-BLANC');
+  });
+});
+
+describe('mapStationList : formes de fichier tolerees', () => {
+  const HEADER = 'Id_station;Nom_usuel;Latitude;Longitude;Altitude';
+
+  it('lit une virgule decimale, des fins de ligne Windows et un BOM', () => {
+    const csv = `\uFEFF${HEADER}\r\n69029001;LYON-BRON;45,7278;4,9442;198\r\n`;
+    expect(stations(csv)).toEqual([
+      { id: '69029001', name: 'LYON-BRON', latitude: 45.7278, longitude: 4.9442, altitude: 198 },
+    ]);
+  });
+
+  it('lit un fichier separe par des virgules, des champs entre guillemets et des guillemets doubles', () => {
+    const csv = [
+      'Id_station,Nom_usuel,Latitude,Longitude,Altitude',
+      '69029001,"LYON, BRON ""AERO""",45.7278,4.9442,198',
+    ].join('\n');
+    expect(stations(csv)[0]?.name).toBe('LYON, BRON "AERO"');
+  });
+
+  it('lit un fichier separe par des tabulations', () => {
+    const csv = 'Id_station\tNom_usuel\tLatitude\tLongitude\n69029001\tLYON-BRON\t45.7278\t4.9442';
+    expect(stations(csv)[0]).toMatchObject({ id: '69029001', altitude: null });
+  });
+
+  it('reconnait les en-tetes sous d’autres ecritures (majuscules, espaces, accents, alias)', () => {
+    const csv = 'NUM_POSTE;NOM;LAT;LONG;ÉLÉVATION\n69029001;Lyon-Bron;45.7278;4.9442;198';
+    expect(stations(csv)[0]).toEqual({
+      id: '69029001',
+      name: 'Lyon-Bron',
+      latitude: 45.7278,
+      longitude: 4.9442,
+      altitude: 198,
+    });
+  });
+
+  it('prefere le numero de station au numero OMM quand le fichier a les deux', () => {
+    const csv = 'Id_omm;Id_station;Latitude;Longitude\n07480;69029001;45.7278;4.9442';
+    expect(stations(csv)[0]?.id).toBe('69029001');
+  });
+
+  it('accepte un fichier sans nom ni altitude : nom vide, altitude inconnue', () => {
+    const csv = 'Id_station;Latitude;Longitude\n69029001;45.7278;4.9442';
+    expect(stations(csv)[0]).toEqual({
+      id: '69029001',
+      name: '',
+      latitude: 45.7278,
+      longitude: 4.9442,
+      altitude: null,
+    });
+  });
+
+  it('ecarte une altitude absente ou absurde sans ecarter la station', () => {
+    const csv = [
+      HEADER,
+      '69029001;A;45.7;4.9;',
+      '69029002;B;45.8;4.9;-999',
+      '69029003;C;45.9;4.9;12000',
+      '69029004;D;46.0;4.9;abc',
+    ].join('\n');
+    expect(stations(csv).map((station) => station.altitude)).toEqual([null, null, null, null]);
+  });
+
+  it('ecarte les lignes illisibles, hors du globe, sans numero a huit chiffres ou en double, et garde les autres', () => {
+    const csv = [
+      HEADER,
+      '69029001;BRON;45.7278;4.9442;198',
+      '6902900;COURT;45.7;4.9;10',
+      '690290011;LONG;45.7;4.9;10',
+      '69029002;SANS LATITUDE;;4.9;10',
+      '69029003;SANS LONGITUDE;45.7;;10',
+      '69029004;HORS GLOBE;95;4.9;10',
+      '69029005;HORS GLOBE;45;190;10',
+      '69029001;DOUBLON;45.0;4.0;10',
+      '',
+      '69029006;BON;45.5;4.5;300',
+    ].join('\n');
+    expect(stations(csv).map((station) => station.id)).toEqual(['69029001', '69029006']);
+    expect(stations(csv)[0]?.name).toBe('BRON');
+  });
+
+  it('garde un zero de tete dans le numero (departements 01 a 09)', () => {
+    const csv = `${HEADER}\n01014002;ARBENT;46.2788;5.6677;534`;
+    expect(stations(csv)[0]?.id).toBe('01014002');
+  });
+
+  it('lit une derniere ligne sans fin de ligne', () => {
+    const csv = `${HEADER}\n69029001;BRON;45.7278;4.9442;198`;
+    expect(stations(csv)).toHaveLength(1);
+  });
+});
+
+describe('mapStationList : ce qui n’est pas une liste lisible n’en est pas une', () => {
+  function failureDetail(csv: string): string {
+    const result = mapStationList(csv);
+    if (result.ok || result.failure.kind !== 'malformed') {
+      throw new Error('une liste lisible etait attendue refusee');
+    }
+    return result.failure.detail;
+  }
+
+  it('refuse des colonnes inconnues en disant celles qui ont ete vues', () => {
+    const detail = failureDetail('foo;bar;baz\n1;2;3');
+    expect(detail).toContain('colonnes inconnues');
+    expect(detail).toContain('foo | bar | baz');
+  });
+
+  it('refuse un fichier sans numero de station, sans latitude ou sans longitude', () => {
+    expect(failureDetail('Nom;Latitude;Longitude\nA;45;4')).toContain('colonnes inconnues');
+    expect(failureDetail('Id_station;Longitude\n69029001;4')).toContain('colonnes inconnues');
+    expect(failureDetail('Id_station;Latitude\n69029001;45')).toContain('colonnes inconnues');
+  });
+
+  it('refuse un fichier sans une seule ligne lisible : une liste vide ne dit pas « aucune station »', () => {
+    expect(failureDetail('Id_station;Latitude;Longitude\n')).toContain('aucune ligne lisible');
+    expect(failureDetail('Id_station;Latitude;Longitude\nabc;45;4')).toContain(
+      'aucune ligne lisible',
+    );
+  });
+
+  it('refuse un texte vide ou une page web', () => {
+    expect(failureDetail('')).toContain('colonnes inconnues');
+    expect(failureDetail('<html><body>Portail</body></html>')).toContain('colonnes inconnues');
+  });
+
+  it('borne les en-tetes cites, pour qu’un fichier enorme ne remplisse pas un journal', () => {
+    const wide = Array.from({ length: 80 }, (_, index) => `colonne${index}`).join(';');
+    expect(failureDetail(`${wide}\n1`).length).toBeLessThan(220);
+  });
+});
+
+describe('mapHourly : la mesure horaire', () => {
+  const validityMs = NOW.getTime() - 30 * MINUTE;
+
+  it('lit une liste d’une mesure : kelvins en degres, neige en metres, etat du sol en code', () => {
+    expect(reading(hourlyJson(BRON, validityMs, ALL_SENSORS))).toEqual({
+      validityMs,
+      soil: { cm10: 15.6, cm20: 15.1, cm50: 14.9, cm100: 14.2 },
+      groundState: 1,
+      snowDepthMetres: 0,
+    });
+  });
+
+  it('lit la meme mesure en GeoJSON (la forme de l’exemple de la documentation)', () => {
+    expect(reading(hourlyGeoJson(CHAMONIX, validityMs, WINTER_SENSORS))).toEqual({
+      validityMs,
+      soil: { cm10: 0.2, cm20: 1, cm50: 1.9, cm100: 3 },
+      groundState: 4,
+      snowDepthMetres: 0.42,
+    });
+  });
+
+  it('lit une mesure seule, et une liste rangee sous une cle usuelle', () => {
+    const record = hourlyRecord(BRON, validityMs, ALL_SENSORS);
+    expect(reading(JSON.stringify(record)).soil.cm10).toBe(15.6);
+    for (const key of ['data', 'results', 'observations', 'values']) {
+      expect(reading(JSON.stringify({ [key]: [record] })).soil.cm10).toBe(15.6);
+    }
+  });
+
+  it('garde la mesure la plus recente d’une liste, dans n’importe quel ordre', () => {
+    const older = hourlyRecord(BRON, validityMs - 60 * MINUTE, { ...ALL_SENSORS, t10: 280 });
+    const newer = hourlyRecord(BRON, validityMs, ALL_SENSORS);
+    expect(reading(JSON.stringify([older, newer])).soil.cm10).toBe(15.6);
+    expect(reading(JSON.stringify([newer, older])).soil.cm10).toBe(15.6);
+  });
+
+  it('garde chaque valeur absente a null : jamais zero, et zero de neige reste une mesure', () => {
+    const none = reading(hourlyJson(BRON, validityMs, NO_SENSORS));
+    expect(none.soil).toEqual({ cm10: null, cm20: null, cm50: null, cm100: null });
+    expect(none.groundState).toBeNull();
+    expect(none.snowDepthMetres).toBeNull();
+
+    const noSnowMeasured = reading(hourlyJson(BRON, validityMs, { ...NO_SENSORS, sss: 0 }));
+    expect(noSnowMeasured.snowDepthMetres).toBe(0);
+    expect(noSnowMeasured.soil.cm10).toBeNull();
+  });
+
+  it('lit un champ absent comme une valeur absente', () => {
+    const record = { validity_time: '2026-09-28T12:57:00Z', t_10: 288.75 };
+    const result = reading(JSON.stringify([record]));
+    expect(result.soil).toEqual({ cm10: 15.6, cm20: null, cm50: null, cm100: null });
+    expect(result.snowDepthMetres).toBeNull();
+  });
+
+  it('accepte des nombres ecrits en texte, et prend le vide ou le texte libre pour une absence', () => {
+    const record = {
+      validity_time: '2026-09-28T12:57:00Z',
+      t_10: '288.75',
+      t_20: '',
+      t_50: 'mq',
+      t_100: null,
+      etat_sol: '4',
+      sss: ' 0.3 ',
+    };
+    const result = reading(JSON.stringify([record]));
+    expect(result.soil).toEqual({ cm10: 15.6, cm20: null, cm50: null, cm100: null });
+    expect(result.groundState).toBe(4);
+    expect(result.snowDepthMetres).toBe(0.3);
+  });
+
+  it('ecarte les valeurs implausibles, par exemple des degres Celsius pris pour des kelvins', () => {
+    const result = reading(
+      hourlyJson(BRON, validityMs, { ...ALL_SENSORS, t10: 15.6, etatSol: 12, sss: -9999 }),
+    );
+    expect(result.soil.cm10).toBeNull();
+    expect(result.groundState).toBeNull();
+    expect(result.snowDepthMetres).toBeNull();
+    expect(result.soil.cm20).toBe(15.1);
+  });
+
+  it('refuse un texte qui n’est pas du JSON', () => {
+    const result = mapHourly('<html>Portail</html>');
+    expect(result).toEqual({
+      ok: false,
+      failure: { kind: 'malformed', detail: 'réponse illisible (JSON)' },
+    });
+  });
+
+  it('refuse une reponse qui n’est ni une liste de mesures ni un GeoJSON (le JSON d’erreur du portail, par exemple)', () => {
+    for (const body of [
+      '{"code":"900908","message":"Resource forbidden"}',
+      '"texte"',
+      '42',
+      'null',
+    ]) {
+      const result = mapHourly(body);
+      expect(result.ok).toBe(false);
+      expect(!result.ok && result.failure.kind === 'malformed' && result.failure.detail).toContain(
+        'ni liste de mesures',
+      );
+    }
+  });
+
+  it('refuse une reponse sans mesure datee : liste vide, element qui n’est pas un objet, heure sans fuseau ou illisible', () => {
+    const noDate = (record: unknown) => mapHourly(JSON.stringify([record]));
+    for (const result of [
+      mapHourly('[]'),
+      mapHourly('[1, "a", null]'),
+      noDate({ t_10: 288.75 }),
+      noDate({ validity_time: '2026-09-28T12:57:00', t_10: 288.75 }),
+      noDate({ validity_time: '2026-09-28 12:57:00Z', t_10: 288.75 }),
+      noDate({ validity_time: '2026-13-45T12:57:00Z', t_10: 288.75 }),
+      noDate({ validity_time: 1790000000, t_10: 288.75 }),
+    ]) {
+      expect(result).toEqual({
+        ok: false,
+        failure: { kind: 'malformed', detail: 'réponse sans mesure datée' },
+      });
+    }
+  });
+
+  it('ignore les elements sans date d’une liste qui en contient une', () => {
+    const good = hourlyRecord(BRON, validityMs, ALL_SENSORS);
+    const result = reading(JSON.stringify([{ t_10: 1 }, good, 'x']));
+    expect(result.validityMs).toBe(validityMs);
+  });
+});
+
+describe('fetchStationList et fetchHourlyReading', () => {
+  it('envoient la cle dans l’en-tete apikey et nulle part ailleurs', async () => {
+    const seen: { readonly url: string; readonly apikey: string | null }[] = [];
+    server.use(
+      http.get(buildStationListUrl(), ({ request }) => {
+        seen.push({ url: request.url, apikey: request.headers.get('apikey') });
+        return new HttpResponse(stationListCsv());
+      }),
+      http.get('https://public-api.meteofrance.fr/public/DPObs/station/horaire', ({ request }) => {
+        seen.push({ url: request.url, apikey: request.headers.get('apikey') });
+        return new HttpResponse(hourlyJson(BRON, NOW.getTime() - 30 * MINUTE, ALL_SENSORS));
+      }),
+    );
+    expect((await fetchStationList(KEY)).ok).toBe(true);
+    expect((await fetchHourlyReading('69029001', KEY)).ok).toBe(true);
+    expect(seen).toHaveLength(2);
+    for (const request of seen) {
+      expect(request.apikey).toBe(KEY);
+      expect(request.url).not.toContain(KEY);
+    }
+    expect(seen[1]?.url).toContain('id_station=69029001');
+  });
+
+  it('disent le code d’un refus de cle (401), d’un abonnement absent (403), d’une station muette (404)', async () => {
+    for (const status of [401, 403, 404]) {
+      server.use(
+        http.get(buildStationListUrl(), () => new HttpResponse('{"code":"900908"}', { status })),
+      );
+      const result = await fetchStationList(KEY, { retries: 0 });
+      expect(result.ok).toBe(false);
+      expect(!result.ok && httpStatusOf(result.failure)).toBe(status);
+    }
+  });
+
+  it('rendent un quota epuise, une panne et un reseau coupe comme des echecs, sans exception', async () => {
+    server.use(http.get(buildStationListUrl(), () => new HttpResponse(null, { status: 429 })));
+    const limited = await fetchStationList(KEY, { retries: 0 });
+    expect(!limited.ok && limited.failure.kind).toBe('rate_limited');
+
+    server.use(http.get(buildStationListUrl(), () => new HttpResponse(null, { status: 503 })));
+    const down = await fetchStationList(KEY, { retries: 0 });
+    expect(!down.ok && httpStatusOf(down.failure)).toBe(503);
+
+    server.use(http.get(buildStationListUrl(), () => HttpResponse.error()));
+    const offline = await fetchStationList(KEY, { retries: 0 });
+    expect(!offline.ok && offline.failure.kind).toBe('network');
+  });
+
+  it('refusent une liste ou une mesure illisibles en l’annoncant', async () => {
+    server.use(http.get(buildStationListUrl(), () => new HttpResponse('<html>Portail</html>')));
+    const list = await fetchStationList(KEY, { retries: 0 });
+    expect(!list.ok && list.failure.kind).toBe('malformed');
+
+    server.use(
+      http.get(
+        'https://public-api.meteofrance.fr/public/DPObs/station/horaire',
+        () => new HttpResponse('{"code":"900908"}'),
+      ),
+    );
+    const hourly = await fetchHourlyReading('69029001', KEY, { retries: 0 });
+    expect(!hourly.ok && hourly.failure.kind).toBe('malformed');
+  });
+});
+
+describe('fetchStationObs : la station la plus proche qui mesure le sol ou la neige', () => {
+  const HORAIRE = 'https://public-api.meteofrance.fr/public/DPObs/station/horaire';
+  const list = stations(stationListCsv());
+  const recent = NOW.getTime() - 30 * MINUTE;
+
+  /** Repond a chaque station par ce qu'on a prepare, et note l'ordre des lectures. */
+  function serve(byStation: Readonly<Record<string, string | number | 'error'>>): {
+    readonly read: string[];
+  } {
+    const read: string[] = [];
+    server.use(
+      http.get(HORAIRE, ({ request }) => {
+        const id = new URL(request.url).searchParams.get('id_station') ?? '';
+        read.push(id);
+        const answer = byStation[id];
+        if (answer === 'error') {
+          return HttpResponse.error();
+        }
+        if (typeof answer === 'number') {
+          return new HttpResponse('{"code":"x"}', { status: answer });
+        }
+        return new HttpResponse(answer ?? '[]');
+      }),
+    );
+    return { read };
+  }
+
+  function observe(stationList = list, place = LYON) {
+    return fetchStationObs(stationList, place.latitude, place.longitude, KEY, NOW, { retries: 0 });
+  }
+
+  it('retient la plus proche quand elle a des capteurs, sans lire les autres', async () => {
+    const calls = serve({ '69029001': hourlyJson(BRON, recent, ALL_SENSORS) });
+    const result = await observe();
+    expect(result.ok && result.value.found?.station.id).toBe('69029001');
+    expect(result.ok && result.value.found?.station.distanceKm).toBe(9.3);
+    expect(result.ok && result.value.found?.reading.soil.cm10).toBe(15.6);
+    expect(result.ok && result.value).toMatchObject({ radiusKm: 50, nearby: 2, passedOver: 0 });
+    expect(calls.read).toEqual(['69029001']);
+  });
+
+  it('passe a la suivante quand la plus proche ne mesure ni le sol ni la neige', async () => {
+    const calls = serve({
+      '69029001': hourlyJson(BRON, recent, NO_SENSORS),
+      '69299001': hourlyJson(EXUPERY, recent, ALL_SENSORS),
+    });
+    const result = await observe();
+    expect(result.ok && result.value.found?.station.id).toBe('69299001');
+    expect(result.ok && result.value.passedOver).toBe(1);
+    expect(calls.read).toEqual(['69029001', '69299001']);
+  });
+
+  it('ecarte une mesure de plus de trois heures et passe a la suivante', async () => {
+    serve({
+      '69029001': hourlyJson(BRON, NOW.getTime() - 181 * MINUTE, ALL_SENSORS),
+      '69299001': hourlyJson(EXUPERY, recent, ALL_SENSORS),
+    });
+    const result = await observe();
+    expect(result.ok && result.value.found?.station.id).toBe('69299001');
+  });
+
+  it('dit qu’aucune station ne convient, apres avoir lu celles qui sont dans le rayon', async () => {
+    const calls = serve({
+      '69029001': hourlyJson(BRON, recent, NO_SENSORS),
+      '69299001': hourlyJson(EXUPERY, recent, NO_SENSORS),
+    });
+    const result = await observe();
+    expect(result.ok && result.value).toEqual({
+      radiusKm: 50,
+      nearby: 2,
+      passedOver: 2,
+      found: null,
+    });
+    expect(calls.read).toEqual(['69029001', '69299001']);
+  });
+
+  it('ne lit jamais plus de trois stations, meme s’il y en a davantage dans le rayon', async () => {
+    const many: ObsStation[] = Array.from({ length: 6 }, (_, index) => ({
+      id: `6902900${index}`,
+      name: `S${index}`,
+      latitude: LYON.latitude + index * 0.01,
+      longitude: LYON.longitude,
+      altitude: 100,
+    }));
+    const calls = serve(
+      Object.fromEntries(many.map((station) => [station.id, hourlyJson(BRON, recent, NO_SENSORS)])),
+    );
+    const result = await observe(many);
+    expect(calls.read).toHaveLength(3);
+    expect(result.ok && result.value).toMatchObject({ nearby: 6, passedOver: 3, found: null });
+  });
+
+  it('ne lit rien quand aucune station n’est dans le rayon', async () => {
+    const calls = serve({});
+    const result = await observe(list, { latitude: 48.8566, longitude: 2.3522 });
+    expect(result.ok && result.value).toEqual({
+      radiusKm: 50,
+      nearby: 0,
+      passedOver: 0,
+      found: null,
+    });
+    expect(calls.read).toEqual([]);
+  });
+
+  it('retient une station de montagne avec sa neige', async () => {
+    serve({ '74056001': hourlyJson(CHAMONIX, recent, WINTER_SENSORS) });
+    const result = await observe(list, { latitude: 45.9237, longitude: 6.8694 });
+    expect(result.ok && result.value.found?.reading.snowDepthMetres).toBe(0.42);
+    expect(result.ok && result.value.found?.reading.groundState).toBe(4);
+  });
+
+  it('passe a la suivante quand une station n’a rien publie (404), puis retient la bonne', async () => {
+    const calls = serve({ '69029001': 404, '69299001': hourlyJson(EXUPERY, recent, ALL_SENSORS) });
+    const result = await observe();
+    expect(result.ok && result.value.found?.station.id).toBe('69299001');
+    // La station muette compte parmi celles qu'on a passees : on ne dit pas qu'elle a ete lue.
+    expect(result.ok && result.value.passedOver).toBe(1);
+    expect(calls.read).toEqual(['69029001', '69299001']);
+  });
+
+  it('passe a la suivante quand la reponse d’une station est illisible', async () => {
+    serve({
+      '69029001': '<html>Portail</html>',
+      '69299001': hourlyJson(EXUPERY, recent, ALL_SENSORS),
+    });
+    const result = await observe();
+    expect(result.ok && result.value.found?.station.id).toBe('69299001');
+  });
+
+  it('rend l’echec quand aucune reponse n’a pu etre lue : on ne dit pas « aucune mesure » sans rien avoir lu', async () => {
+    serve({ '69029001': 404, '69299001': 404 });
+    const result = await observe();
+    expect(result.ok).toBe(false);
+    expect(!result.ok && httpStatusOf(result.failure)).toBe(404);
+
+    serve({ '69029001': '[]', '69299001': 'pas du json' });
+    const unreadable = await observe();
+    expect(!unreadable.ok && unreadable.failure.kind).toBe('malformed');
+  });
+
+  it('s’arrete a une cle refusee, a un abonnement absent, a un quota, a une panne ou a un reseau coupe', async () => {
+    for (const answer of [401, 403, 429, 500, 'error'] as const) {
+      const calls = serve({
+        '69029001': answer,
+        '69299001': hourlyJson(EXUPERY, recent, ALL_SENSORS),
+      });
+      const result = await observe();
+      expect(result.ok, String(answer)).toBe(false);
+      // Les stations suivantes recevraient la meme reponse : on ne les lit pas.
+      expect(calls.read, String(answer)).toEqual(['69029001']);
+    }
+  });
+
+  it('envoie la cle dans l’en-tete et jamais dans l’adresse, sans position', async () => {
+    const seen: { readonly url: string; readonly apikey: string | null }[] = [];
+    server.use(
+      http.get(HORAIRE, ({ request }) => {
+        seen.push({ url: request.url, apikey: request.headers.get('apikey') });
+        return new HttpResponse(hourlyJson(BRON, recent, ALL_SENSORS));
+      }),
+    );
+    await observe();
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.apikey).toBe(KEY);
+    expect(seen[0]?.url).not.toContain(KEY);
+    expect(seen[0]?.url).not.toMatch(/4\.83|45\.75|lat|lon/);
+  });
+
+  it('une station lointaine de la liste ne change rien (Marignane est a plus de 250 km)', async () => {
+    const calls = serve({ '69029001': hourlyJson(BRON, recent, ALL_SENSORS) });
+    await observe();
+    expect(calls.read).not.toContain(MARIGNANE.id);
+  });
+});

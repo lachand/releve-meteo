@@ -372,6 +372,10 @@ test('les reglages se corrigent quand le service worker s active tard', async ({
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'Periodic Background Sync : Chromium seul');
+  // Chaque fichier du precache est ralenti de 2 s, six a la fois : l'installation dure donc d'autant plus que
+  // le build compte de fichiers (47 le 29 decembre, 33 s en tout). L'attente de 40 s ci-dessous ne valait
+  // rien sous le plafond de 30 s par defaut ; `slow` donne a l'essai le temps que son attente prevoit.
+  test.slow();
   await page.addInitScript(() => {
     Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'granted' });
   });

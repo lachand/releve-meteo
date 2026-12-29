@@ -408,18 +408,44 @@
             (<code>public-api.meteofrance.fr</code>), avec
             <strong>une clé personnelle et gratuite</strong> que vous créez vous-même sur le portail
             des API de Météo-France et que vous saisissez dans les Réglages. C’est la seule source
-            de Relevé qui en demande une, et elle est facultative : sans clé, Relevé ne demande
-            rien. La clé reste sur votre appareil (ni sauvegarde, ni bilan, ni journal) et ne part
-            que vers ce service, dans un en-tête, jamais dans l’adresse. Le massif d’un lieu se
-            trouve sur l’appareil, avec les contours officiels livrés avec l’application (jeu «
-            Archive des bulletins avalanches » de Météo-France sur data.gouv.fr, Licence Ouverte
-            2.0, déposé le 26 novembre 2026, simplifié à quatre décimales : un contrôle hebdomadaire
-            compare son empreinte à celle que data.gouv.fr publie) : seul le numéro du massif part,
-            jamais la position. Hors des contours, il n’y a pas de bulletin, et Relevé n’en cherche
-            pas un voisin. Le bulletin est un texte de prévisionnistes : Relevé le cite tel que
-            publié, avec son heure d’émission et son échéance, sans résumé, sans verdict et sans
-            couleur de danger. Un bulletin dont l’échéance est passée est dit périmé, jamais montré
-            comme celui du jour.
+            de Relevé qui en demande une (la même clé sert la mesure des stations, ci-dessous), et
+            elle est facultative : sans clé, Relevé ne demande rien. La clé reste sur votre appareil
+            (ni sauvegarde, ni bilan, ni journal) et ne part que vers ce service, dans un en-tête,
+            jamais dans l’adresse. Le massif d’un lieu se trouve sur l’appareil, avec les contours
+            officiels livrés avec l’application (jeu « Archive des bulletins avalanches » de
+            Météo-France sur data.gouv.fr, Licence Ouverte 2.0, déposé le 26 novembre 2026,
+            simplifié à quatre décimales : un contrôle hebdomadaire compare son empreinte à celle
+            que data.gouv.fr publie) : seul le numéro du massif part, jamais la position. Hors des
+            contours, il n’y a pas de bulletin, et Relevé n’en cherche pas un voisin. Le bulletin
+            est un texte de prévisionnistes : Relevé le cite tel que publié, avec son heure
+            d’émission et son échéance, sans résumé, sans verdict et sans couleur de danger. Un
+            bulletin dont l’échéance est passée est dit périmé, jamais montré comme celui du jour.
+          </dd>
+          <dt>Observations des stations Météo-France : sol et neige mesurés</dt>
+          <dd>
+            Température du sol à 10, 20, 50 et 100 cm, état du sol et hauteur de neige, mesurés par
+            la station du réseau d’observation de Météo-France la plus proche du lieu (à moins de 50
+            km ; Relevé en essaie trois au plus). Les mesures viennent de l’API « Données
+            d’observation » du
+            <a href="https://portail-api.meteofrance.fr/">portail des API de Météo-France</a>
+            (<code>public-api.meteofrance.fr</code>), sous
+            <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a>
+            2.0, avec <strong>la même clé personnelle et gratuite</strong> que le bulletin
+            d’avalanche : sans clé, Relevé ne demande rien. Le feuillet « Sol, neige et eau » ne lit
+            la station que lorsqu’il est ouvert : la liste des stations (la même pour tout le
+            monde), puis le numéro des stations essayées, jamais la position. Ce sont des
+            <strong>mesures</strong>, pas des prévisions : elles sont dites mesurées et ne sont
+            jamais mêlées à celles d’ICON que le même feuillet montre plus haut. La station publie
+            une mesure par heure : Relevé en donne l’âge, dit « ancienne » celle de plus d’une heure
+            et demie, et ne montre pas celle de plus de trois heures. Un capteur que la station ne
+            publie pas est dit non mesuré, jamais montré comme un zéro ; la station peut être à
+            plusieurs kilomètres et à une autre altitude que le lieu, et Relevé écrit les deux. Les
+            températures sont publiées en kelvins : Relevé les convertit en degrés Celsius et le
+            dit. <strong>Cette lecture a été écrite d’après la documentation officielle</strong> de
+            l’API : au 29 décembre 2026, aucune réponse réelle n’avait pu être lue (l’accès était
+            refusé). Le contrôle hebdomadaire des sources la compare à une vraie réponse dès que le
+            dépôt dispose d’une clé, et le journal de diagnostic dit quand une réponse n’a pas pu
+            être lue.
           </dd>
           <dt>Hub’Eau : stations de mesure des cours d’eau</dt>
           <dd>

@@ -29,6 +29,8 @@ export type DatasetKind =
   | 'avalanche'
   | 'soil'
   | 'river'
+  | 'obsStations'
+  | 'stationObs'
   | 'refresh';
 
 export interface CachedDataset<T> {
@@ -85,6 +87,10 @@ const DATASET_SCHEMA: Readonly<Record<DatasetKind, number>> = {
   soil: 1,
   // Station hydrometrique lue, sa courbe de 48 h et ses voisines (domain/river.ts), par lieu.
   river: 1,
+  // La liste nationale des stations d'observation de Meteo-France (domain/stationObs.ts), un seul jeu.
+  obsStations: 1,
+  // Le sol et la neige mesures a la station la plus proche d'un lieu (domain/stationObs.ts), par lieu.
+  stationObs: 1,
   // Le rythme d'actualisation automatique, recopie pour le service worker et la page sans interface, et la
   // derniere actualisation menee en arriere-plan (domain/refresh.ts).
   refresh: 1,

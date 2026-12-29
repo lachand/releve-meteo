@@ -58,6 +58,15 @@ describe('cellules', () => {
     expect(temperatureCell(null)).toBe(MISSING);
   });
 
+  it('met le signe moins typographique a une temperature negative, et jamais « -0,0 »', () => {
+    expect(temperatureCell(-1.2)).toBe(`\u22121,2${NBSP}°C`);
+    expect(temperatureCell(-0.04)).toBe(`0,0${NBSP}°C`);
+    expect(temperatureRange(-3.4, 1.2)).toBe(`\u22123,4 à 1,2${NBSP}°C`);
+    expect(temperatureRange(-3.4, -1.2)).toBe(`\u22123,4 à \u22121,2${NBSP}°C`);
+    // Deux bornes qui s'arrondissent a zero sont une seule valeur, sans signe.
+    expect(temperatureRange(-0.04, 0.03)).toBe(`0,0${NBSP}°C`);
+  });
+
   it('dit une humidite du sol en part du volume, et un tiret quand elle manque', () => {
     expect(moistureCell(0.334)).toBe(`33${NBSP}%`);
     expect(moistureCell(0)).toBe(`0${NBSP}%`);

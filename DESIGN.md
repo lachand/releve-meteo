@@ -1219,6 +1219,46 @@ Feuillet « Cours d'eau » de la rubrique « Rivières », **replié d'office**,
 - **Typographie** : espace insécable entre un nombre et son unité, y compris les distances (« 0,9 km ») et les durées (« il y a 27 min », « 2 h 30 »), pour qu'une ligne ne se coupe pas entre le chiffre et l'unité ; le signe moins est le vrai signe (U+2212).
 - **380 px** : la courbe fait 200 px de haut et la largeur du feuillet ; la page ne déborde jamais ; « Voir les valeurs » est une cible de 44 px ; les phrases des stations voisines passent à la ligne. Contrôlé par axe en thème clair et sombre, le graphique et son tableau ouverts.
 
+### 6.27 Aujourd'hui : sol et neige mesurés à une station (K3b)
+
+Un **bloc** à la fin du feuillet « Sol, neige et eau » (6.17), pas un feuillet de plus : il vaut pour tous les lieux, mais **ne lit la station que lorsque le feuillet est ouvert** (comme 6.26 : `Collapsible` donne l'état d'ouverture de l'utilisateur à son contenu ; replié, il dit en une phrase « Ce feuillet lit aussi la station de Météo-France la plus proche, avec votre clé, quand vous l'ouvrez. », et l'impression ouvre le feuillet sans rien lire). Ses valeurs sont des **mesures**, d'une autre source que les prévisions d'ICON qui le précèdent : elles ne se mêlent jamais à elles (autre tableau, autre titre, autre provenance).
+
+```
+┌──────────────────────────────────────────────────────────┐
+│ ... prévisions d'ICON (6.17), puis leur note de source   │
+│ ──────────────────────────────────────────────────────── │
+│ Mesuré à une station de Météo-France                     │  titre de niveau 3
+│ LYON-BRON (station 69029001), à 9,3 km du lieu, à 198 m  │
+│ d'altitude (28 m plus haut que le lieu).                 │  police du corps
+│ Mesure de 14h57, il y a 30 min.                          │
+│ ┌───────────────┬──────────────────┐                     │
+│ │ Profondeur    │ Mesure           │  en-têtes de colonne│
+│ ├───────────────┼──────────────────┤                     │
+│ │ 10 cm         │ 15,6 °C          │  en-tête de ligne,  │
+│ │ 20 cm         │ 15,1 °C          │  valeur en police   │
+│ │ 50 cm         │ 14,9 °C          │  de donnée          │
+│ │ 100 cm        │ 14,2 °C          │                     │
+│ └───────────────┴──────────────────┘                     │
+│ État du sol : surface du sol humide (code 1 de           │
+│ Météo-France).                                           │
+│ Neige au sol : aucune, la station publie 0 cm.           │
+│ Mesures du réseau sol de Météo-France (API « Données     │  petit, ton faible
+│ d'observation », licence ouverte Etalab 2.0) ...         │
+│ Météo-France publie ces températures en kelvins ; ...    │
+└──────────────────────────────────────────────────────────┘
+```
+
+- **Provenance** : `observed` sur chaque mesure (`td[data-donnee]` du tableau, paragraphes de l'état du sol et de la neige), jamais `forecast`. La conversion des kelvins en degrés Celsius n'en fait pas une estimation : la note le dit (« sans autre calcul »).
+- **La station est nommée**, avec son **numéro** (pour la retrouver), sa **distance** et son **altitude** ; quand l'altitude du lieu est connue, l'écart est écrit (« 28 m plus haut que le lieu »), sans correction ni verdict. Un lieu ouvert sans altitude (0 m par défaut) n'a pas d'écart calculé : un écart à partir de zéro serait faux.
+- **Les mots de Météo-France pour l'état du sol** : le tableau officiel de 0 à 9 est cité tel quel (« surface du sol humide », « inondé », « surface du sol gelée »...), avec le code. Aucun mot de notre part (« trop sec », « à arroser ») : rien ici n'est un conseil.
+- **Une absence est dite, jamais un zéro** : un capteur que la station ne publie pas devient « Neige au sol : non mesurée par cette station. », « État du sol : non indiqué par cette station. » ; sans aucune température, une phrase remplace le tableau (« Température du sol : non mesurée par cette station. ») ; **une profondeur isolée sans mesure** garde sa ligne avec le tiret des tableaux. **Un 0 publié est cité tel quel** (« Neige au sol : aucune, la station publie 0 cm. ») : rien ne le distingue d'un capteur absent, et le texte ne prétend pas le contraire. Sous un demi-centimètre (le seuil de 6.17), la neige est dite « aucune », avec la valeur publiée.
+- **Les âges** : « Mesure de 14h57, il y a 30 min. » (l'heure de Paris de la mesure, l'âge d'une durée sans coupure) ; **au-delà de 90 minutes**, une phrase le dit en plus (« Mesure ancienne : la station publie une mesure par heure et n'a rien publié depuis plus de 1 h 30. ») ; **au-delà de 3 heures, ou sans aucun capteur de sol ni de neige, la mesure n'est pas montrée** et la phrase dit pourquoi.
+- **Les stations passées** : trois au plus sont lues, de la plus proche à la plus lointaine ; quand la retenue n'est pas la plus proche, une phrase le dit (« Une station plus proche n'a pas de mesure récente du sol ni de la neige : celle-ci est la plus proche qui en donne. »). Aucune station dans les 50 km, ou aucune qui mesure : une phrase (« Les 2 stations du réseau de Météo-France à moins de 50 km n'ont pas de mesure récente du sol ni de la neige. »), sans tableau.
+- **Sans clé** : une phrase (« Météo-France mesure aussi le sol et la neige dans ses stations. Relevé peut citer la mesure de la station la plus proche avec votre clé personnelle et gratuite... Aucune demande n'est faite sans clé. ») et le bouton « Régler la clé » (cible d'au moins 44 px) qui ouvre les Réglages. **Clé refusée ou API non souscrite** : une phrase qui dit la cause (« Météo-France refuse l'accès (réponse 403) : l'application liée à la clé n'est peut-être pas souscrite à l'API « Données d'observation »... »), le même bouton ; les erreurs de réseau, de service ou de limite d'appels sont des phrases sans bouton et **sans le mot quota**. Une réponse inattendue dit que la lecture a été écrite d'après la documentation et ajoute « Détail : » avec ce qui a été vu.
+- **Les états** : fermé (la phrase ci-dessus), lecture (« Lecture de la station de mesure... »), valeurs, copie périmée (« Copie enregistrée : le service ne répond pas, cette mesure n'est peut-être plus à jour. »), sans clé, indisponible. Le reste du feuillet (les prévisions d'ICON) reste lisible dans chacun.
+- **Typographie** : espace insécable entre un nombre et son unité (« 9,3 km », « 28 m », « 15,6 °C », « 30 min »), le vrai signe moins pour une température négative (U+2212), une décimale pour les températures.
+- **380 px** : le tableau tient dans la largeur du feuillet, les phrases passent à la ligne, la page ne déborde jamais. Contrôlé par axe en thème clair et sombre (valeurs, sans clé).
+
 ## 7. Rédaction de l'interface
 
 - Nommer les choses par ce que l'utilisateur reconnaît. « Relevé du 17/08 à 14h », pas « cache hit, TTL expired ».

@@ -26,8 +26,10 @@ import {
   getSatellite,
   getSpreadGrid,
   getNowcast,
+  getObsStations,
   getRiver,
   getSoil,
+  getStationObs,
   getStationReport,
   getVerifications,
   getVigilance,
@@ -52,6 +54,13 @@ import hauteBigorreRaw from '../../tests/fixtures/live/avalanche-bra-haute-bigor
 import massifsFile from '../../public/data/massifs-bra.json';
 import apkRelease from '../../tests/fixtures/live/github-release-apk-latest.json';
 import { soilResponse } from '../../tests/fixtures/soil';
+import {
+  ALL_SENSORS,
+  FIXTURE_STATIONS,
+  hourlyJson,
+  stationListCsv,
+} from '../../tests/fixtures/stationObs';
+import { buildStationListUrl } from './clients/stationObs';
 import hubeauProbeLyon from '../../tests/fixtures/live/hubeau-probe-lyon.json';
 import hubeauSaoneLyon from '../../tests/fixtures/live/hubeau-series-saone-lyon.json';
 import hubeauStationsLyon from '../../tests/fixtures/live/hubeau-stations-lyon.json';
@@ -1673,6 +1682,220 @@ describe('testAvalancheKey', () => {
     expect(calls).toBe(1);
     expect(readDiagnostics().avalanche.lastFailure).toBeNull();
     expect(JSON.stringify(result)).not.toContain(KEY);
+  });
+});
+
+describe('getObsStations et getStationObs (K3b : sol et neige mesures a une station)', () => {
+  const KEY = 'cle-secrete-abcdef-123456';
+  const HORAIRE = 'https://public-api.meteofrance.fr/public/DPObs/station/horaire';
+  const CAPTURED_AT = new Date('2026-09-28T13:27:00Z');
+  const recent = CAPTURED_AT.getTime() - 30 * 60_000;
+  const [BRON, EXUPERY] = FIXTURE_STATIONS as readonly [
+    (typeof FIXTURE_STATIONS)[number],
+    (typeof FIXTURE_STATIONS)[number],
+  ];
+  const lyon: Place = {
+    id: '45.7578:4.8320',
+    name: 'Lyon',
+    latitude: 45.7578,
+    longitude: 4.832,
+    elevation: 170,
+    admin: 'Rhône',
+    alias: null,
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Sert la liste et la mesure de chaque station ; compte les lectures de chaque sorte. */
+  function serve(answers: Readonly<Record<string, string | number>> = {}) {
+    const counts = { list: 0, hourly: [] as string[], keys: [] as (string | null)[] };
+    server.use(
+      http.get(buildStationListUrl(), ({ request }) => {
+        counts.list += 1;
+        counts.keys.push(request.headers.get('apikey'));
+        return new HttpResponse(stationListCsv());
+      }),
+      http.get(HORAIRE, ({ request }) => {
+        const id = new URL(request.url).searchParams.get('id_station') ?? '';
+        counts.hourly.push(id);
+        counts.keys.push(request.headers.get('apikey'));
+        const answer = answers[id];
+        if (typeof answer === 'number') {
+          return new HttpResponse(null, { status: answer });
+        }
+        return new HttpResponse(answer ?? hourlyJson(BRON, recent, ALL_SENSORS));
+      }),
+    );
+    return counts;
+  }
+
+  function atCapture() {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(CAPTURED_AT);
+  }
+
+  it('lit la liste une fois par jour, avec la cle dans l’en-tete, et note la lecture au journal', async () => {
+    atCapture();
+    const counts = serve();
+    const first = await getObsStations(KEY);
+    const second = await getObsStations(KEY);
+    expect(counts.list).toBe(1);
+    expect(first.ok && first.value.value).toHaveLength(4);
+    expect(second.ok && second.value.stale).toBe(false);
+    expect(counts.keys).toEqual([KEY]);
+    expect(readDiagnostics().obsStations.lastSuccess).not.toBeNull();
+    vi.setSystemTime(new Date(CAPTURED_AT.getTime() + 25 * 3_600_000));
+    await getObsStations(KEY);
+    expect(counts.list).toBe(2);
+  });
+
+  it('lit la liste puis la plus proche station, rend sa mesure et garde le tout une demi-heure', async () => {
+    atCapture();
+    const counts = serve();
+    const first = await getStationObs(lyon, KEY);
+    const second = await getStationObs(lyon, KEY);
+    expect(first.ok && first.value.value.found?.station.id).toBe('69029001');
+    expect(first.ok && first.value.value.found?.reading.soil.cm10).toBe(15.6);
+    expect(first.ok && first.value.stale).toBe(false);
+    expect(second.ok && second.value.fetchedAt).toBe(CAPTURED_AT.getTime());
+    expect(counts.list).toBe(1);
+    expect(counts.hourly).toEqual(['69029001']);
+    expect(readDiagnostics().stationObs.lastSuccess).not.toBeNull();
+    // Passee la demi-heure, la mesure est relue, la liste non.
+    vi.setSystemTime(new Date(CAPTURED_AT.getTime() + 31 * 60_000));
+    await getStationObs(lyon, KEY);
+    expect(counts.list).toBe(1);
+    expect(counts.hourly).toEqual(['69029001', '69029001']);
+  });
+
+  it('relit la mesure sur demande, sans relire la liste', async () => {
+    atCapture();
+    const counts = serve();
+    await getStationObs(lyon, KEY);
+    await getStationObs(lyon, KEY, { force: true });
+    expect(counts.list).toBe(1);
+    expect(counts.hourly).toHaveLength(2);
+  });
+
+  it('ne met la cle ni dans une adresse, ni dans une copie gardee, ni dans le journal', async () => {
+    atCapture();
+    const urls: string[] = [];
+    server.use(
+      http.get(buildStationListUrl(), ({ request }) => {
+        urls.push(request.url);
+        return new HttpResponse(stationListCsv());
+      }),
+      http.get(HORAIRE, ({ request }) => {
+        urls.push(request.url);
+        return new HttpResponse(hourlyJson(BRON, recent, ALL_SENSORS));
+      }),
+    );
+    await getStationObs(lyon, KEY);
+    expect(urls.join(' ')).not.toContain(KEY);
+    // Ni la position du lieu : la liste est nationale, la mesure se demande par le numero de la station.
+    expect(urls.join(' ')).not.toMatch(/45\.75|4\.83/);
+    const stored = JSON.stringify([
+      await getDataset('obsStations', 'france'),
+      await getDataset('stationObs', lyon.id),
+    ]);
+    expect(stored).not.toContain(KEY);
+    expect(JSON.stringify(readDiagnostics())).not.toContain(KEY);
+    expect(localStorage.getItem('meteo-fr:diagnostics') ?? '').not.toContain(KEY);
+  });
+
+  it('dit « aucune station » sans rien lire de plus quand le lieu est loin de toutes', async () => {
+    atCapture();
+    const counts = serve();
+    const paris: Place = { ...lyon, id: '48.8566:2.3522', latitude: 48.8566, longitude: 2.3522 };
+    const result = await getStationObs(paris, KEY);
+    expect(result.ok && result.value.value).toEqual({
+      radiusKm: 50,
+      nearby: 0,
+      passedOver: 0,
+      found: null,
+    });
+    expect(counts.hourly).toEqual([]);
+  });
+
+  it('passe a la deuxieme station quand la premiere ne mesure rien', async () => {
+    atCapture();
+    const counts = serve({
+      '69029001': hourlyJson(BRON, recent, {
+        ...ALL_SENSORS,
+        t10: null,
+        t20: null,
+        t50: null,
+        t100: null,
+        etatSol: null,
+        sss: null,
+      }),
+      '69299001': hourlyJson(EXUPERY, recent, ALL_SENSORS),
+    });
+    const result = await getStationObs(lyon, KEY);
+    expect(result.ok && result.value.value.found?.station.id).toBe('69299001');
+    expect(counts.hourly).toEqual(['69029001', '69299001']);
+  });
+
+  it('sert la copie gardee de la mesure, dite perimee, quand le service ne repond plus', async () => {
+    const kept = { radiusKm: 50, nearby: 1, passedOver: 1, found: null } as const;
+    await setDataset('stationObs', lyon.id, kept, 0, 1);
+    await setDataset('obsStations', 'france', [BRON], 0, Date.now() + 3_600_000);
+    server.use(http.get(HORAIRE, () => HttpResponse.error()));
+    const result = await getStationObs(lyon, KEY);
+    expect(result.ok && result.value).toMatchObject({ stale: true, value: kept });
+    expect(readDiagnostics().stationObs.lastFailure?.kind).toBe('network');
+  });
+
+  it('lit la mesure avec la copie gardee de la liste quand la liste ne repond plus', async () => {
+    atCapture();
+    const kept = [BRON];
+    await setDataset('obsStations', 'france', kept, 0, 1);
+    const counts = serve();
+    server.use(http.get(buildStationListUrl(), () => HttpResponse.error()));
+    const result = await getStationObs(lyon, KEY);
+    expect(result.ok && result.value.value.found?.station.id).toBe('69029001');
+    expect(result.ok && result.value.stale).toBe(false);
+    expect(counts.hourly).toEqual(['69029001']);
+    expect(readDiagnostics().obsStations.lastFailure?.kind).toBe('network');
+    expect(readDiagnostics().stationObs.lastSuccess).not.toBeNull();
+  });
+
+  it('ne sert jamais la copie gardee quand la cle est refusee ou sans abonnement : le refus se dit', async () => {
+    await setDataset(
+      'stationObs',
+      lyon.id,
+      { radiusKm: 50, nearby: 1, passedOver: 1, found: null },
+      0,
+      1,
+    );
+    await setDataset('obsStations', 'france', [], 0, 1);
+    for (const status of [401, 403]) {
+      server.use(http.get(buildStationListUrl(), () => new HttpResponse(null, { status })));
+      const result = await getStationObs(lyon, KEY);
+      expect(result, `HTTP ${status}`).toEqual({
+        ok: false,
+        failure: { kind: 'malformed', detail: `HTTP ${status}` },
+      });
+      expect(readDiagnostics().obsStations.lastFailure?.kind).toBe('malformed');
+    }
+  });
+
+  it('rend le refus de la mesure (403) tel quel, noté sous la source de la mesure', async () => {
+    atCapture();
+    serve({ '69029001': 403 });
+    const result = await getStationObs(lyon, KEY);
+    expect(result).toEqual({ ok: false, failure: { kind: 'malformed', detail: 'HTTP 403' } });
+    expect(readDiagnostics().stationObs.lastFailure?.kind).toBe('malformed');
+    expect(readDiagnostics().obsStations.lastFailure).toBeNull();
+  });
+
+  it('rend l’echec quand la liste est illisible et que rien n’est garde', async () => {
+    server.use(http.get(buildStationListUrl(), () => new HttpResponse('<html>Portail</html>')));
+    const result = await getStationObs(lyon, KEY);
+    expect(result.ok).toBe(false);
+    expect(readDiagnostics().obsStations.lastFailure?.kind).toBe('malformed');
   });
 });
 

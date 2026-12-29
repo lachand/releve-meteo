@@ -26,6 +26,7 @@ import type { LeadScores } from '../../domain/leadScores';
 import type { YesterdayReview } from '../../domain/yesterdayReview';
 import type { VigilanceSummary } from '../../domain/vigilance';
 import type { AvalancheView } from '../avalancheView';
+import type { StationObsAccess } from '../stationObsView';
 import type {
   AlertRule,
   NewAlertRule,
@@ -112,6 +113,11 @@ export interface ForecastViewModel {
   readonly vigilanceSummary: VigilanceSummary | null;
   /** Sol, neige et évapotranspiration d'ICON, heure par heure sur sept jours (feuillet « Sol, neige et eau »). */
   readonly soil: DatasetState<SoilHourly>;
+  /**
+   * Comment le feuillet « Sol, neige et eau » lit la station de Météo-France la plus proche (K3b) : rien sans
+   * cle ; avec elle, un chargeur qui la tient (elle n'est jamais dans le modele de vue).
+   */
+  readonly stationObs: StationObsAccess;
   /** Feuillet du bulletin d'avalanche ; null hors massif (et pendant la lecture des contours). */
   readonly avalanche: AvalancheView | null;
   readonly episodes: readonly PhenomenonEpisode[];

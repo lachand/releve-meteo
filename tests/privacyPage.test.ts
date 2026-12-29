@@ -87,6 +87,23 @@ describe('public/confidentialite.html', () => {
     expect(text).toContain('n’entre ni dans la sauvegarde en fichier');
   });
 
+  it('dit que la station de Météo-France n’est lue qu’avec une clé et feuillet ouvert, sans position, et que son numéro dit la zone', () => {
+    // Sol et neige mesures (K3b) : meme hote, meme cle que l'avalanche ; la liste des stations ne porte rien
+    // de la personne, puis le numero de une a trois stations proches (choisies sur l'appareil). Le numero dit
+    // pourtant, a quelques dizaines de kilometres pres, la zone regardee : la page ne le tait pas.
+    expect(text).toContain('sol et neige mesurés à une station (facultatif, avec votre clé)');
+    expect(text).toContain('« Sol, neige et eau » est ouvert');
+    expect(text).toContain(
+      'Replié, le feuillet ne lit pas la station, et l’impression ne la lit pas non plus',
+    );
+    expect(text).toContain('la même pour tout le monde (ni position ni nom de lieu');
+    expect(text).toContain('le numéro d’une à trois stations proches du lieu');
+    expect(text).toContain('les stations proches sont choisies sur l’appareil');
+    expect(text).toContain('Un numéro de station dit pourtant');
+    expect(text).toContain('pour le bulletin d’avalanche ou pour la mesure d’une station');
+    expect(text).toContain('Sans clé, Relevé n’envoie rien à ces demandes');
+  });
+
   it('dit que Hub’Eau n’est interrogé que feuillet ouvert, avec une position arrondie, sans clé', () => {
     // Cours d'eau (K1) : la lecture ne part que d'un feuillet ouvert (l'appareil retient ce choix : laisse
     // ouvert, il lit a chaque affichage), jamais replie ni a l'impression, et ne porte ni la position exacte

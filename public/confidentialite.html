@@ -206,8 +206,8 @@
           <li>les observations et les relevés que vous saisissez vous-même ;</li>
           <li>
             la clé personnelle de Météo-France, si vous en saisissez une pour le bulletin
-            d’avalanche : elle reste sur cet appareil, et n’entre ni dans la sauvegarde en fichier,
-            ni dans le bilan, ni dans le journal de diagnostic ;
+            d’avalanche ou pour la mesure d’une station : elle reste sur cet appareil, et n’entre ni
+            dans la sauvegarde en fichier, ni dans le bilan, ni dans le journal de diagnostic ;
           </li>
           <li>
             sur Android, ce qu’il faut aux widgets et aux notifications : les lieux veillés et le
@@ -278,6 +278,20 @@
             n’envoie rien à ce service. Le compte et la clé se créent sur le portail de
             Météo-France, dans votre navigateur : Relevé n’en voit rien, et les liens vers ce
             portail et vers le bulletin officiel ne sont ouverts que par vous.
+          </dd>
+          <dt>Météo-France : sol et neige mesurés à une station (facultatif, avec votre clé)</dt>
+          <dd>
+            Seulement si vous avez saisi dans les Réglages la même clé <strong>et</strong> que le
+            feuillet <strong>« Sol, neige et eau » est ouvert</strong> : quand vous l’ouvrez, puis à
+            chaque affichage de la page si vous l’avez laissé ouvert (l’appareil retient ce choix).
+            Replié, le feuillet ne lit pas la station, et l’impression ne la lit pas non plus.
+            <code>public-api.meteofrance.fr</code> reçoit alors la <strong>clé</strong> (dans
+            l’en-tête de la requête, jamais dans l’adresse), d’abord la liste des stations
+            d’observation, la même pour tout le monde (ni position ni nom de lieu, gardée un jour
+            sur l’appareil), puis le <strong>numéro</strong> d’une à trois stations proches du lieu,
+            jamais ses coordonnées : les stations proches sont choisies sur l’appareil, d’après
+            cette liste. Un numéro de station dit pourtant, à quelques dizaines de kilomètres près,
+            la zone que vous regardez. Sans clé, Relevé n’envoie rien à ces demandes.
           </dd>
           <dt>Hub’Eau (Eaufrance) : stations de mesure des cours d’eau</dt>
           <dd>

@@ -2,7 +2,7 @@ import { climateBody } from '../fixtures/climate';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 import { NO_BULLETIN_BODY, shiftedAvalancheXml } from '../fixtures/avalanche';
 import { shiftedMarine } from '../fixtures/marine';
 import type { MarineCapture } from '../fixtures/marine';
@@ -13,6 +13,8 @@ import { shiftedObservations, withoutStations } from '../fixtures/river';
 import { soilResponse } from '../fixtures/soil';
 import type { RelayFile } from '../fixtures/relay';
 import { stationPointPayload } from '../fixtures/stationPoint';
+import { ALL_SENSORS, FIXTURE_STATIONS, hourlyJson, stationListCsv } from '../fixtures/stationObs';
+import type { HourlyValues } from '../fixtures/stationObs';
 import { VIGILANCE_BUCKET, bucketListing, rhoneBulletin } from '../fixtures/vigilance';
 import type { RhoneOptions } from '../fixtures/vigilance';
 import { stubTileRequests } from './tileStub';
@@ -114,6 +116,77 @@ export interface StubOptions {
     readonly silent?: readonly string[];
     readonly status?: number;
   };
+  /**
+   * Observations des stations de Meteo-France (API « Donnees d'observation », `public-api.meteofrance.fr/public/DPObs`) :
+   * des reponses CONSTRUITES A LA MAIN de tests/fixtures/stationObs.ts (pas des captures : aucune lecture reelle
+   * n'a pu etre faite), la liste des stations autour de Lyon puis la mesure horaire de chacune. `values` : les
+   * valeurs de la mesure (une station qui mesure tout, par defaut) ; `ageMinutes` : l'age de la mesure a
+   * l'instant fige (30 par defaut) ; `silent` : numeros de stations qui n'ont rien publie (404) ; `listStatus` et
+   * `status` : repondent ce code a la place, pour la liste et pour la mesure. Sans cette option, l'API repond 403,
+   * comme quand l'application liee a la cle n'est pas abonnee a cette API.
+   */
+  readonly stationObs?: {
+    readonly values?: HourlyValues;
+    readonly ageMinutes?: number;
+    readonly silent?: readonly string[];
+    readonly listStatus?: number;
+    readonly status?: number;
+  };
+}
+
+const FORBIDDEN_BODY = '{"code":"900908","message":"Resource forbidden "}';
+
+/** L'API d'observations de Meteo-France, bouchee comme `StubOptions.stationObs` le demande. */
+function fulfillStationObs(
+  route: Route,
+  url: URL,
+  stub: StubOptions['stationObs'],
+  cors: Readonly<Record<string, string>>,
+) {
+  const failure = (status: number) =>
+    route.fulfill({
+      status,
+      contentType: 'application/json',
+      headers: cors,
+      body: status === 403 ? FORBIDDEN_BODY : '{"code":"900901","message":"Invalid Credentials"}',
+    });
+  if (stub === undefined) {
+    return failure(403);
+  }
+  if (url.pathname.endsWith('/liste-stations')) {
+    return stub.listStatus !== undefined
+      ? failure(stub.listStatus)
+      : route.fulfill({
+          status: 200,
+          contentType: 'text/csv; charset=utf-8',
+          headers: cors,
+          body: stationListCsv(),
+        });
+  }
+  const id = url.searchParams.get('id_station') ?? '';
+  const station = FIXTURE_STATIONS.find((candidate) => candidate.id === id);
+  if (stub.status !== undefined) {
+    return failure(stub.status);
+  }
+  if (
+    !url.pathname.endsWith('/station/horaire') ||
+    station === undefined ||
+    stub.silent?.includes(id)
+  ) {
+    return route.fulfill({
+      status: 404,
+      headers: cors,
+      contentType: 'application/json',
+      body: '{}',
+    });
+  }
+  const validityMs = FIXTURE_NOW.getTime() - (stub.ageMinutes ?? 30) * 60_000;
+  return route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    headers: cors,
+    body: hourlyJson(station, validityMs, stub.values ?? ALL_SENSORS),
+  });
 }
 
 /** La serie de chaque station des captures de Hub'Eau (celle de l'Yzeron est lue a Craponne). */
@@ -262,7 +335,7 @@ export async function stubApis(page: Page, options: StubOptions = {}): Promise<v
     );
     return route.fulfill(json(Buffer.from(JSON.stringify(shifted))));
   });
-  // Bulletin d'avalanche. La cle part dans l'en-tete `apikey`, ce qui declenche une requete de controle
+  // Bulletin d'avalanche et observations des stations (meme passerelle). La cle part dans l'en-tete `apikey`, ce qui declenche une requete de controle
   // (OPTIONS) que le vrai service accepte (200, `apikey` permis, toutes origines) : on la repete ici, pour
   // les navigateurs ou Playwright ne la traite pas seul. Les reponses d'erreur portent l'en-tete CORS.
   await page.route('https://public-api.meteofrance.fr/**', (route) => {
@@ -273,6 +346,10 @@ export async function stubApis(page: Page, options: StubOptions = {}): Promise<v
     };
     if (route.request().method() === 'OPTIONS') {
       return route.fulfill({ status: 200, headers: cors });
+    }
+    const requested = new URL(route.request().url());
+    if (requested.pathname.startsWith('/public/DPObs/')) {
+      return fulfillStationObs(route, requested, options.stationObs, cors);
     }
     const stub = options.avalanche;
     if (stub === undefined || stub.status !== undefined) {

@@ -54,10 +54,12 @@ jobs:
           # 60 requetes par heure et par adresse, que les machines de la CI se partagent. Ce jeton n'est lu
           # que par ce controle ; l'application, elle, n'envoie jamais rien d'identifiant.
           GITHUB_TOKEN: ${{ github.token }}
-          # Facultatif, pour le seul controle du bulletin d'avalanche lu avec une vraie cle (la cle personnelle
-          # et gratuite de l'API de Meteo-France, creee avec une longue validite) : sans ce secret du depot,
-          # ce controle est ignore, jamais rouge. Un seul appel, au controle hebdomadaire ou lance a la main,
-          # jamais sur une PR (le quota de la cle est celui de son proprietaire). Elle n'est ecrite nulle part.
+          # Facultatif, pour les seuls controles du bulletin d'avalanche et des observations des stations lus
+          # avec une vraie cle (la cle personnelle et gratuite de l'API de Meteo-France, creee avec une longue
+          # validite, dont l'application est souscrite aux deux API) : sans ce secret du depot, ces controles
+          # sont ignores, jamais rouges. Trois appels par essai au plus (le bulletin, la liste des stations, une
+          # station), au controle hebdomadaire ou lance a la main, jamais sur une PR (le quota de la cle est
+          # celui de son proprietaire). Elle n'est ecrite nulle part.
           METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_API_KEY }}
         run: npm run contract || bash scripts/contract-verdict.sh contract-report.json "$GITHUB_EVENT_NAME"
 

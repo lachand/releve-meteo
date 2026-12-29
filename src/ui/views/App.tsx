@@ -5,6 +5,7 @@ import {
   getClimate,
   getMarine,
   getSoil,
+  getStationObs,
   getEnsemble,
   getNowcast,
   getAerodromeReports,
@@ -53,6 +54,7 @@ import { ApkUpdateBanner } from '../components/ApkUpdateBanner';
 import { UpdateBanner } from '../components/UpdateBanner';
 import { WelcomeCards } from '../components/WelcomeCards';
 import { avalancheView } from '../avalancheView';
+import type { StationObsAccess } from '../stationObsView';
 import { forecastFailureSentence } from '../failurePresentation';
 import { formatCompact, formatLongDate } from '../format';
 import { failureText } from '../lazyFailure';
@@ -309,6 +311,20 @@ export function App() {
     // Le massif et la cle sont non nuls des que la cle du jeu l'est.
     () => getAvalanche((avalancheMassif as Massif).id, meteoFranceKey as string),
   );
+  // Le sol et la neige mesures a la station de Meteo-France la plus proche (K3b) : avec la meme cle, et lus par
+  // le feuillet « Sol, neige et eau » seulement quand il est ouvert. La cle reste dans la fermeture : ni le modele
+  // de vue ni le nom du jeu ne la portent (son empreinte suffit a relire apres une correction).
+  const stationObsAccess = useMemo<StationObsAccess>(
+    () =>
+      meteoFranceKey === null
+        ? { kind: 'no-key' }
+        : {
+            kind: 'key',
+            fingerprint: apiKeyFingerprint(meteoFranceKey),
+            load: (target) => getStationObs(target, meteoFranceKey),
+          },
+    [meteoFranceKey],
+  );
 
   const verifications = useMemo(
     () => (verification.status === 'ready' ? verification.value.verifications : []),
@@ -437,6 +453,7 @@ export function App() {
       airQuality,
       nowcast,
       soil,
+      stationObs: stationObsAccess,
       aerodromeReports: aerodromes.status === 'ready' ? aerodromes.value : null,
       aerodrome:
         aerodromes.status === 'ready'
@@ -551,6 +568,7 @@ export function App() {
     airQuality,
     nowcast,
     soil,
+    stationObsAccess,
     aerodromes,
     station,
     vigilance,

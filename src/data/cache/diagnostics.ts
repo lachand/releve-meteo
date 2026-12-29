@@ -26,6 +26,8 @@ export const DIAGNOSTIC_SOURCES = [
   'avalanche',
   'soil',
   'river',
+  'obsStations',
+  'stationObs',
 ] as const;
 
 export type DiagnosticSource = (typeof DIAGNOSTIC_SOURCES)[number];

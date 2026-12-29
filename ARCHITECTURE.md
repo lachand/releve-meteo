@@ -962,6 +962,35 @@ export function observeRiver(input: { data: RiverData; now: Date }): RiverObserv
 - **Unités** : le domaine est en unités du SI (mètres, mètres cubes par seconde) ; la conversion des millimètres et des litres par seconde du service est faite par le client (§4.25).
 - Tests : `river.test.ts` (**73, 100 % de couverture**, écrits avant le module), contre les captures réelles de Lyon pour la lecture, avec des cas construits pour les bornes (stations à égalité, 3 heures pile, un trou, une série d'une seule valeur, une mesure sans valeur plus récente) ; 20 mutations écrites à la main, toutes détectées.
 
+### 3.29 `stationObs.ts`
+
+Sol et neige mesurés à une station de Météo-France (K3b) : quelles stations de la liste sont proches d'un lieu, et ce que dit une mesure horaire (température du sol à 10, 20, 50 et 100 cm, état du sol, hauteur de neige, âge de la mesure). Pur : aucune requête, aucune horloge, aucun `Date.now()` ; le temps est un paramètre (`now`). Les valeurs sont des **mesures** (`observed`), jamais mêlées aux prévisions d'ICON de `soil.ts` (§3.21).
+
+```ts
+export const STATION_OBS: {
+  radiusKm: 50; probeCount: 3; oldAfterMinutes: 90; usableUntilMinutes: 180;
+  soilKelvin: { min: 233.15; max: 333.15 }; snowMetresMax: 20;
+};
+export const GROUND_STATE_CODES: readonly [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+export function isGroundStateCode(value: unknown): value is GroundStateCode;
+export function kelvinToSoilCelsius(kelvin: number | null): number | null;   // au dixième, null hors de -40 à +60 °C, jamais -0
+export function plausibleSnowDepth(metres: number | null): number | null;    // 0 est une mesure, null hors de 0 à 20 m
+export function groundStateOf(code: number | null): GroundStateCode | null;
+export function readingFrom(raw: RawReading): StationReading;                // kelvins en degrés, neige en mètres, chaque valeur seule
+export function hasSoilOrSnow(reading: StationReading): boolean;
+export function readingAgeMinutes(reading: StationReading, now: Date): number;   // minutes entières, jamais négatives
+export function isOld(reading: StationReading, now: Date): boolean;          // plus de 90 minutes
+export function isUsable(reading: StationReading, now: Date): boolean;       // 180 minutes au plus, et au moins un capteur
+export function nearbyStations(stations: readonly ObsStation[], latitude: number, longitude: number): ObsCandidate[];
+export function altitudeGapMetres(station: ObsStation, elevation: number): number | null;
+```
+
+- **Les unités sont celles du descriptif technique de Météo-France** (juin 2026) : kelvins pour `t_10`, `t_20`, `t_50` et `t_100`, mètres pour `sss` (hauteur totale de la couverture neigeuse), code de 0 à 9 pour `etat_sol`. Une valeur **hors de ce qu'un sol ou un manteau peut avoir** (des degrés Celsius pris pour des kelvins, par exemple) est **écartée** (`null`), jamais corrigée.
+- **`null` n'est pas `0`** : un capteur muet ou absent est `null` de bout en bout ; un `0` de neige est une mesure. `readingFrom` range chaque valeur seule : une température absente ne change pas les autres.
+- **Le choix de la station est déterministe** : `nearbyStations` garde les stations à **50 km ou moins**, de la plus proche à la plus lointaine, **à distance égale par numéro**. La distance est arrondie au dixième de kilomètre et **c'est cette valeur qui se compare au rayon** : celle que l'écran montre est celle qui a décidé. Le client en lit trois au plus (`probeCount`), l'une après l'autre.
+- **Âge** : une mesure est dite **ancienne** au-delà de 90 minutes et **n'est plus utilisée** au-delà de 180 minutes ou quand elle ne dit rien du sol ni de la neige (`isUsable`). Ces deux seuils sont des choix de l'application, pas des valeurs du service ; une mesure datée du futur (horloge décalée) vaut 0 minute.
+- Tests : `stationObs.test.ts` (**29, 100 % de couverture**, écrits avant le module), les distances de référence recalculées à part (Python, rayon de 6 371 km) ; les données sont **construites à la main** (`tests/fixtures/stationObs.ts`), car le service n'a pas encore pu être lu (voir §4.26).
+
 ## 4. Couche données
 
 ### 4.1 Correspondance des identifiants de modèle
@@ -1495,6 +1524,7 @@ export function fetchSoil(latitude: number, longitude: number, signal?: AbortSig
 - **Journal des sources** : ligne « Sol, neige et évapotranspiration (ICON, via Open-Meteo) », source `soil`. Le texte d'erreur du feuillet est neutre (« Sol et neige indisponibles pour l'instant. ») : la cause, dont un quota atteint, se lit dans le journal des Réglages.
 - **Interface** : feuillet « Sol, neige et eau » (rubrique « Jardin, terre et neige »), replié d'office, après « Mer et houle », `SoilPanel` importé à la demande. États : lecture, indisponible, valeurs (avec une phrase si la copie est périmée), et une phrase pour chaque grandeur qu'ICON ne donne pas pour ce point (tableau retiré, jamais un zéro). Trois tableaux dans des régions défilantes accessibles au clavier ; chaque case porte `data-provenance="forecast"`.
 - **Aucune consigne** : ni arrosage, ni semis, ni traitement. L'humidité du sol est une part de volume sans nature de sol : elle ne dit ni sec ni détrempé, et se compare d'un jour à l'autre.
+- **Une suite mesurée, à part** : avec la clé de l'utilisateur, le même feuillet ajoute, après ces prévisions, un bloc « Mesuré à une station de Météo-France » (§4.26, K3b). Ses valeurs sont **observées**, d'une autre source, et ne sont jamais mêlées à celles d'ICON.
 - **FORME DE LA RÉPONSE NON VÉRIFIÉE PAR UN APPEL RÉEL** : le 28 décembre 2026, `api.open-meteo.com` répondait 429 (« Daily API request limit exceeded ») à la machine de développement comme aux serveurs de GitHub. Le client et le mapper sont écrits d'après la documentation d'Open-Meteo ; `tests/fixtures/soil.ts` est une réponse **construite à la main** (son en-tête le dit : ce n'est pas une capture). `tests/contract/soilProbe.contract.ts` (temporaire, sans aucune assertion) imprime les vraies réponses au prochain contrôle ; elles remplaceront la construction par une capture `tests/fixtures/live/soil-lyon.json`, et `tests/contract/soil.contract.ts` (séries remplies, sept jours, unités °C, m³/m³, m, mm, ordres de grandeur) y ajoutera la comparaison de forme (BACKLOG.md, Écarts constatés).
 
 ### 4.17 Actualisation automatique des prévisions (K13)
@@ -1629,6 +1659,44 @@ export function fetchRiver(latitude, longitude, nowMs, signal?): Promise<HttpRes
 - **Interface** : feuillet « Cours d'eau » (rubrique « Rivières »), replié d'office, après « Mer et houle » et avant « Sol, neige et eau », `RiverSheet` et `RiverPanel` importés à la demande. Une carte par grandeur (hauteur, débit) : la valeur mesurée avec son heure et son âge, la tendance sur 3 heures, les extrêmes sur 48 heures, l'état de la donnée (« Donnée brute, pas encore validée »), la courbe (`RiverChart`, axe du temps linéaire, un trou reste un trou) et son tableau heure par heure. Les stations voisines (trois au plus) et leur méthode dans une liste nommée. **Aucun seuil, aucun mot de danger** : Hub'Eau n'en donne pas ; le feuillet renvoie vers la page d'accueil de Vigicrues, la vigilance officielle (les liens vers une station de Vigicrues répondent 404 : le renvoi est général).
 - **Provenance** : `observed` pour une valeur dont la méthode est « mesurée », `estimated` pour une valeur calculée, reconstituée, interpolée ou de méthode inconnue (une valeur « calculée par le producteur » n'est jamais dite mesurée) ; jamais `forecast` (il n'y a aucune prévision ici). Chaque `strong[data-donnee]`, chaque ligne de tableau et chaque phrase de voisine portent `data-provenance`.
 - **Limites** : la station la plus proche peut ne mesurer que le débit (Perrache, au centre de Lyon : le feuillet lit alors un débit sans hauteur, et les voisines donnent la hauteur de la Saône) ; le service publie **par lots, environ toutes les heures** : un âge de 30 à 60 minutes est normal ; les valeurs récentes sont brutes et le producteur peut les corriger ; une série peut avoir des trous de plusieurs heures (celui de la Saône, dans la capture du 29 décembre, est réel). Un contrôle hebdomadaire (`tests/contract/river.contract.ts`) lit les trois adresses avec le vrai code : forme des captures, unités, codes connus, mesures de moins de 3 heures.
+
+### 4.26 Sol et neige mesurés : les observations des stations de Météo-France (K3b)
+
+Même hôte que le bulletin d'avalanche (§4.15) : `public-api.meteofrance.fr`, même **clé personnelle** saisie dans les Réglages, envoyée dans l'en-tête `apikey` et nulle part ailleurs. L'API s'appelle « **Données d'observation** » sur le portail (l'API ciblée `DPObs`, pas le « Paquet Observations » qui donne toutes les stations d'un coup) et doit être **souscrite avec la même application** que « DonneesPubliquesBRA ». Le contrôle préalable CORS répond 200 avec `apikey` parmi les en-têtes permis (mesuré le 29 décembre 2026, origine ouverte).
+
+**Ce module est écrit d'après la documentation officielle, sans aucune réponse réelle** (demande de l'utilisateur du 29 décembre : « Pour k3, fait à partir de la doc ») : les trois lectures faites avec la clé ont été refusées (403, code `900908`), l'application n'étant probablement pas souscrite à l'API. Ce qui est établi par le descriptif technique (juin 2026) : les noms et unités des champs. Ce qui est **supposé** : le chemin exact, les intitulés des colonnes de la liste, la forme de la réponse horaire. Voir « Écarts constatés » du BACKLOG (2026-12-29) et la tâche K3c, qui lira une vraie réponse.
+
+```
+GET https://public-api.meteofrance.fr/public/DPObs/liste-stations
+GET https://public-api.meteofrance.fr/public/DPObs/station/horaire?id_station=<numéro à 8 chiffres>&format=json
+(en-tête : apikey: <clé>)
+```
+
+```ts
+// data/clients/stationObs.ts
+export const OBS_API_URL: string;
+export function buildStationListUrl(): string;
+export function buildHourlyUrl(stationId: string): string;
+export function mapStationList(csv: string): HttpResult<readonly ObsStation[]>;     // CSV tolérant
+export function mapHourly(text: string): HttpResult<StationReading>;                // JSON tolérant
+export function fetchStationList(apiKey: string, options?): Promise<HttpResult<readonly ObsStation[]>>;
+export function fetchHourlyReading(stationId: string, apiKey: string, options?): Promise<HttpResult<StationReading>>;
+export function fetchStationObs(stations, latitude, longitude, apiKey, now: Date, options?): Promise<HttpResult<StationObsData>>;
+// repository.ts : getObsStations(apiKey, { force? }), genre 'obsStations', durée de vie 24 h (CACHE_TTL_MS.obsStations), clé `france`
+//                 getStationObs(place, apiKey, { force? }), genre 'stationObs', durée de vie 30 min (CACHE_TTL_MS.stationObs), version de forme 1
+```
+
+- **Rien de la position ne part.** La **liste** est nationale (la même pour tout le monde) ; la station proche se cherche **sur l'appareil**, d'après cette liste (`nearbyStations`, §3.29) ; seul le **numéro** d'une à trois stations part, l'une après l'autre. Un numéro de station dit pourtant, à quelques dizaines de kilomètres près, la zone regardée : la page de confidentialité le dit.
+- **La clé ne part que dans l'en-tête.** Jamais dans une adresse, un échec rendu, une clé de cache (le feuillet lit `stationObs|<lieu>|<empreinte de la clé>` côté interface, sans la clé), la sauvegarde, le bilan ni le journal de diagnostic (un essai le vérifie). Un 401 ou un 403 **ne ressert jamais une copie périmée** : une mesure lue avec une autre clé ne se présente pas comme celle de la clé actuelle (`keepsStaleCopy`, partagé avec le bulletin d'avalanche).
+- **Lecture tolérante, échec dit** : la liste accepte une marque d'ordre des octets, le point-virgule, la virgule ou la tabulation, des guillemets, des intitulés sans casse ni accent (synonymes de `id_station`, `nom_usuel`, `latitude`, `longitude`, `altitude`), un numéro de station de **8 chiffres exactement** (un zéro de tête compte), les doublons écartés, une altitude hors de -500 à 9 000 m inconnue (`null`) ; la réponse horaire accepte un tableau d'enregistrements, un GeoJSON (`features[].properties`), un objet qui enveloppe la liste (`data`, `results`, `observations`, `values`) ou un enregistrement seul, retient la **plus récente `validity_time`** (ISO 8601 UTC, avec `Z`) sans supposer d'ordre, et lit des nombres ou des chaînes numériques. Un champ vide ou textuel est `null`. **Tout le reste est `malformed`** avec ce qui a été vu (les intitulés, 160 caractères au plus) : jamais une liste vide qui dirait « aucune station », jamais une valeur devinée.
+- **Une station après l'autre, des arrêts nets** : `fetchStationObs` lit, de la plus proche, trois stations au plus ; une station qui n'a rien publié (404) ou dont la réponse est illisible **passe à la suivante** ; **401, 403, 429, 5xx et réseau arrêtent tout** (les suivantes recevraient la même réponse). Si **aucune** réponse n'a été lue, l'échec est rendu (on ne dit pas « aucune mesure » quand on n'a rien pu lire). `StationObsData.passedOver` compte les stations plus proches que la retenue qui n'ont pas servi, et l'écran le dit.
+- **Deux copies, deux durées** : la liste (24 h, `obsStations`, une seule pour tous les lieux : un nouveau lieu ne la relit pas) et la mesure (30 minutes, `stationObs`, par lieu). `force` relit la mesure, pas la liste. Une copie périmée est servie quand le réseau manque (sauf 401 et 403), et l'écran le dit.
+- **Un hôte lu seulement quand le feuillet est ouvert** : comme K1, `Collapsible` appelle son contenu avec l'état d'ouverture de l'utilisateur ; **replié, le feuillet ne lit pas la station** (il dit en une phrase ce qu'il lira, `STATION_OBS_CLOSED_NOTE`), et l'impression ouvre le `<details>` sans rien lire. Le client, le panneau et le feuillet sont importés à la demande ; seul `domain/stationObs.ts` entre dans le bloc initial (JavaScript initial : 181,8 ko sur 200).
+- **Journal des sources** : deux lignes, « Liste des stations d'observation (API de Météo-France, avec votre clé) » (`obsStations`) et « Sol et neige mesurés à une station (API de Météo-France, avec votre clé) » (`stationObs`). Le journal ne garde que la nature de l'échec : un refus de clé y est dit « réponse illisible » (même limite que le bulletin d'avalanche), alors que le feuillet lit l'état dans le détail de l'échec et dit la vraie cause (403 : l'API n'est pas souscrite, avec son nom).
+- **Le service worker ne garde aucune copie** : `public-api.meteofrance.fr` est déjà dans `API_HOSTS` (SERVICE_WORKER.md, §7).
+- **Interface** : un **bloc « Mesuré à une station de Météo-France »**, en dernier dans le feuillet « Sol, neige et eau » (`StationObsSheet`, `StationObsPanel`), après les prévisions d'ICON qu'il ne mêle jamais. **Sans clé** : une phrase et le bouton « Régler la clé », aucune requête. **Avec une clé** : la station nommée avec son numéro, sa distance et son altitude (« LYON-BRON (station 69029001), à 9,3 km du lieu, à 198 m d'altitude (28 m plus haut que le lieu). »), l'âge (« Mesure de 14h57, il y a 30 min. »), les quatre températures du sol dans un tableau nommé, l'état du sol **avec les mots du descriptif officiel** et son code, la hauteur de neige (**une neige publiée à 0 est dite « aucune, la station publie 0 cm »** : rien ne la distingue d'un capteur absent), la note de source (licence ouverte 2.0, mesures non mêlées à ICON) et la note des kelvins. Une station plus proche passée est dite, une mesure ancienne est dite, une mesure de plus de trois heures n'est pas montrée. Les erreurs sont des phrases : **403** nomme l'API à souscrire et offre le bouton des Réglages, **401** dit la clé refusée, **429** la limite d'appels (sans le mot « quota »), une réponse inattendue dit que la lecture a été écrite d'après la documentation et **ajoute « Détail : » avec ce qui a été vu**.
+- **Provenance** : `observed` pour chaque mesure (`td[data-donnee]`, paragraphes de l'état du sol et de la neige), jamais `forecast` ni `estimated` (une conversion de kelvins en degrés n'est pas une estimation).
+- **Limites** : jamais vérifié sur une vraie réponse (K3c) ; **un 403 renvoyé sans en-tête CORS serait vu par le navigateur comme une panne de réseau** et le feuillet dirait « Le réseau ne répond pas » au lieu de nommer l'API à souscrire (non vérifié : aucune lecture de plus sans l'accord de l'utilisateur) ; on ne sait pas combien de stations portent les capteurs de sol et de neige, ni quels quotas s'appliquent ; la station peut être à 50 km et à une autre altitude (les deux sont écrites, sans correction) ; une mesure d'il y a plus de 24 heures n'existe pas (rétention de 24 heures du service).
 
 ## 5. Contrat d'états de l'interface
 

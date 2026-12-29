@@ -10,6 +10,7 @@ import { useQuickObservations } from '../hooks/useQuickObservations';
 import { NORMALS_CAVEAT, normalSentence } from '../normalsPresentation';
 import { RECORDS_SHEET_TITLE } from '../recordsPresentation';
 import { RIVER_CLOSED_NOTE } from '../riverPresentation';
+import { STATION_OBS_CLOSED_NOTE } from '../stationObsView';
 import { AerodromeLine } from '../components/AerodromeLine';
 import { AirQualityPanel } from '../components/AirQualityPanel';
 import { AlertBanner, AlertRulesEditor } from '../components/Alerts';
@@ -47,6 +48,12 @@ const AvalanchePanel = lazy(() =>
 // qu'a part, comme le bulletin d'avalanche.
 const SoilPanel = lazy(() =>
   import('../components/SoilPanel').then((m) => ({ default: m.SoilPanel })),
+);
+
+// La station de Meteo-France la plus proche (sol et neige mesures) : lue seulement a l'ouverture du feuillet
+// « Sol, neige et eau », et son code n'est charge qu'a part.
+const StationObsSheet = lazy(() =>
+  import('../components/StationObsSheet').then((m) => ({ default: m.StationObsSheet })),
 );
 
 // Les creneaux selon les seuils de l'utilisateur : un feuillet replie par defaut, charge a part.
@@ -332,9 +339,25 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
           </Collapsible>
 
           <Collapsible id="soil" eyebrow="Jardin, terre et neige" title="Sol, neige et eau">
-            <LazyBoundary fallback={<p className="note">Chargement du sol…</p>}>
-              <SoilPanel state={vm.soil} now={vm.now} />
-            </LazyBoundary>
+            {(open) => (
+              <>
+                <LazyBoundary fallback={<p className="note">Chargement du sol…</p>}>
+                  <SoilPanel state={vm.soil} now={vm.now} />
+                </LazyBoundary>
+                {open ? (
+                  <LazyBoundary fallback={<p className="note">Chargement de la station…</p>}>
+                    <StationObsSheet
+                      place={vm.place}
+                      now={vm.now}
+                      access={vm.stationObs}
+                      onOpenSettings={vm.openSettings}
+                    />
+                  </LazyBoundary>
+                ) : (
+                  <p className="note">{STATION_OBS_CLOSED_NOTE}</p>
+                )}
+              </>
+            )}
           </Collapsible>
 
           <Collapsible id="conditions" eyebrow="Repères du jour" title="Soleil, rosée, gel">

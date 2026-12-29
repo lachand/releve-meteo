@@ -7,6 +7,7 @@ import {
   METEOFRANCE_PORTAL_URL,
   keyTestSentence,
 } from '../avalanchePresentation';
+import { STATION_OBS_API_NAME } from '../stationObsView';
 import styles from './AvalancheKeyPanel.module.css';
 import settings from './Settings.module.css';
 
@@ -102,7 +103,8 @@ export function AvalancheKeyPanel({
         massif de montagne ; son service demande une clé personnelle et gratuite. La clé reste sur
         cet appareil : elle n’est ni sauvegardée, ni partagée, et n’est envoyée qu’à Météo-France,
         dans un en-tête de la demande, jamais dans une adresse. Sans clé, aucune demande n’est
-        faite.
+        faite. La même clé permet aussi de lire, dans le feuillet « Sol, neige et eau », la mesure
+        de la station de Météo-France la plus proche.
       </p>
       <ol className={styles.steps}>
         <li>
@@ -114,13 +116,17 @@ export function AvalancheKeyPanel({
         </li>
         <li>
           Souscrivez à l’API « {AVALANCHE_API_NAME} » (bulletin d’estimation du risque d’avalanche)
-          avec une application.
+          avec une application. Pour la mesure du sol et de la neige d’une station, souscrivez
+          aussi, avec la même application, à l’API « {STATION_OBS_API_NAME} ».
         </li>
         <li>
           Générez une clé de type « API Key », avec une longue durée de validité : la durée proposée
           par défaut est d’une heure, et la clé cesserait de fonctionner presque aussitôt.
         </li>
-        <li>Collez-la ci-dessous, puis touchez « Tester la clé ».</li>
+        <li>
+          Collez-la ci-dessous, puis touchez « Tester la clé » (l’essai lit le bulletin du
+          Mont-Blanc).
+        </li>
       </ol>
       <label className={styles.field}>
         Clé API Météo-France

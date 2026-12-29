@@ -65,9 +65,10 @@ const API_HOSTS = new Set([
   // Publication de la derniere APK (mises a jour de l'application Android) : une requete anonyme, que
   // la couche donnees garde six heures. Le service worker n'en garde aucune copie.
   'api.github.com',
-  // Bulletin d'avalanche de Meteo-France (API a cle, saisie par l'utilisateur) : la cle part dans un
-  // en-tete, et le bulletin est garde par la couche donnees (trente minutes). Le service worker n'en
-  // garde aucune copie : ni du bulletin, ni, surtout, d'une requete qui porte la cle.
+  // Meteo-France, API a cle saisie par l'utilisateur (bulletin d'avalanche, puis sol et neige mesures a une
+  // station) : la cle part dans un en-tete, et la couche donnees garde le bulletin trente minutes, la mesure
+  // trente minutes et la liste des stations vingt-quatre heures. Le service worker n'en garde aucune copie :
+  // ni des reponses, ni, surtout, d'une requete qui porte la cle.
   'public-api.meteofrance.fr',
   // Hub'Eau (Eaufrance) : stations de mesure des cours d'eau et leurs mesures, lues sans cle a l'ouverture
   // du feuillet « Cours d'eau ». Gardees dix minutes par la couche donnees ; le service worker n'en garde

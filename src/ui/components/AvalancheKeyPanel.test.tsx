@@ -40,6 +40,19 @@ describe('AvalancheKeyPanel : ce que l’on dit avant de demander une clé', () 
     expect(screen.getByText(/Sans clé, aucune demande/)).toBeInTheDocument();
   });
 
+  it('dit que la meme cle sert la station de Météo-France, et quelle seconde API souscrire', () => {
+    setup();
+    expect(
+      screen.getByText(/La même clé permet aussi de lire, dans le feuillet/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /souscrivez aussi, avec la même application, à l’API « Données d’observation »/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/l’essai lit le bulletin du Mont-Blanc/)).toBeInTheDocument();
+  });
+
   it('masque la cle saisie, et l’affiche a la demande', async () => {
     const { user, field } = setup();
     expect(field).toHaveAttribute('type', 'password');

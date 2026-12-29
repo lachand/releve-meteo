@@ -69,4 +69,14 @@ export const CACHE_TTL_MS = {
    * a chaque ouverture (la lecture des mesures d'une station pese de 6 a 65 ko).
    */
   river: 10 * 60 * 1000,
+  /**
+   * La liste des stations (mise a jour a l'heure par Meteo-France, d'apres sa documentation) change a peine :
+   * un jour suffit, et la lire une fois par jour laisse presque tout le quota de la cle aux mesures.
+   */
+  obsStations: 24 * 60 * 60 * 1000,
+  /**
+   * Une station publie une mesure par heure : une demi-heure garde l'ecran pres de la derniere publication
+   * sans relire (jusqu'a trois stations) a chaque ouverture du feuillet.
+   */
+  stationObs: 30 * 60 * 1000,
 } as const;

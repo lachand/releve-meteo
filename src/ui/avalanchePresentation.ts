@@ -150,6 +150,10 @@ export function nextDayHeading(dateWall: string | null): string {
     : `Tendance pour le ${formatDayMonth(date)}`;
 }
 
+/** Le refus d'une cle (401), dit pareil pour toutes les API de Météo-France lues avec elle (bulletin, observations). */
+export const KEY_REFUSED_SENTENCE =
+  'Météo-France refuse la clé (réponse 401). Elle est peut-être expirée ou mal recopiée : une clé générée avec la durée proposée par défaut ne vaut qu’une heure. Corrigez-la dans les réglages.';
+
 /**
  * Pourquoi le bulletin n'a pas pu etre lu, en une phrase. Elle ne cite jamais la cle : elle ne la
  * connait pas (le client ne rend que le code HTTP de l'echec).
@@ -157,7 +161,7 @@ export function nextDayHeading(dateWall: string | null): string {
 export function failureSentence(failure: HttpFailure): string {
   const status = httpStatusOf(failure);
   if (status === 401) {
-    return 'Météo-France refuse la clé (réponse 401). Elle est peut-être expirée ou mal recopiée : une clé générée avec la durée proposée par défaut ne vaut qu’une heure. Corrigez-la dans les réglages.';
+    return KEY_REFUSED_SENTENCE;
   }
   if (status === 403) {
     return `Météo-France refuse l’accès (réponse 403) : l’application liée à la clé n’est peut-être pas souscrite à l’API ${AVALANCHE_API_NAME}, ou sa souscription est terminée.`;

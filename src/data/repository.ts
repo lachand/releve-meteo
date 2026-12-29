@@ -4,6 +4,7 @@ import { fetchSoil } from './clients/soil';
 import type { SoilHourly } from '../domain/soil';
 import { fetchRiver } from './clients/river';
 import type { RiverData } from '../domain/river';
+import type { ObsStation, StationObsData } from '../domain/stationObs';
 import { fetchClimate } from './clients/climate';
 import type { ClimateDaily } from '../domain/normals';
 import { recordDiagnostic } from './cache/diagnostics';
@@ -615,15 +616,21 @@ export function getAvalanche(
     placeId: String(massifId),
     ttlMs: CACHE_TTL_MS.avalanche,
     force: options.force,
-    serveStaleOn: (failure) => {
-      const status = httpStatusOf(failure);
-      return status !== 401 && status !== 403;
-    },
+    serveStaleOn: keepsStaleCopy,
     fetcher: async () => {
       const { fetchAvalanche } = await import('./clients/avalanche');
       return fetchAvalanche(massifId, apiKey);
     },
   });
+}
+
+/**
+ * Une cle refusee (401) ou sans abonnement a l'API (403) doit se dire : servir l'ancienne copie la cacherait.
+ * Tout autre echec (reseau, quota, panne, absence de donnee) laisse servir la copie gardee, dite perimee.
+ */
+function keepsStaleCopy(failure: HttpFailure): boolean {
+  const status = httpStatusOf(failure);
+  return status !== 401 && status !== 403;
 }
 
 /** Le massif lu pour essayer une cle : le Mont-Blanc, dont le bulletin parait toute la saison. */
@@ -637,4 +644,63 @@ export const KEY_TEST_MASSIF_ID = 3;
 export async function testAvalancheKey(apiKey: string): Promise<HttpResult<AvalancheBulletin>> {
   const { fetchAvalanche } = await import('./clients/avalanche');
   return fetchAvalanche(KEY_TEST_MASSIF_ID, apiKey, { retries: 0 });
+}
+
+/**
+ * La liste nationale des stations d'observation de Meteo-France (API « Donnees d'observation »), lue avec la
+ * cle de l'utilisateur et gardee un jour. Un seul jeu pour tout le monde : la cle n'entre ni dans la cle de
+ * cache, ni dans la copie gardee, ni dans le journal. La requete ne porte aucune position : la station
+ * proche se cherche ensuite sur l'appareil. Le lecteur n'est charge qu'au moment ou la liste est lue.
+ */
+export function getObsStations(
+  apiKey: string,
+  options: { readonly force?: boolean } = {},
+): Promise<HttpResult<DatasetResult<readonly ObsStation[]>>> {
+  return throughCache({
+    kind: 'obsStations',
+    placeId: 'france',
+    ttlMs: CACHE_TTL_MS.obsStations,
+    force: options.force,
+    serveStaleOn: keepsStaleCopy,
+    fetcher: async () => {
+      const { fetchStationList } = await import('./clients/stationObs');
+      return fetchStationList(apiKey);
+    },
+  });
+}
+
+/**
+ * Le sol et la neige mesures a la station de Meteo-France la plus proche du lieu qui en donne (K3b) : la
+ * liste des stations (gardee un jour), puis la mesure horaire des trois plus proches au plus, de la plus
+ * proche, jusqu'a en trouver une qui mesure. La copie gardee (une demi-heure) est celle de la derniere
+ * lecture : l'ecran en relit l'age a l'heure courante, elle ne dit jamais « a jour » toute seule. Une cle
+ * refusee (401) ou sans abonnement (403) se dit et ne laisse pas servir l'ancienne copie ; la cle n'entre
+ * jamais dans la cle de cache ni dans le journal, et aucune requete ne porte la position du lieu.
+ */
+export function getStationObs(
+  place: Place,
+  apiKey: string,
+  options: { readonly force?: boolean } = {},
+): Promise<HttpResult<DatasetResult<StationObsData>>> {
+  return throughCache({
+    kind: 'stationObs',
+    placeId: place.id,
+    ttlMs: CACHE_TTL_MS.stationObs,
+    force: options.force,
+    serveStaleOn: keepsStaleCopy,
+    fetcher: async () => {
+      const list = await getObsStations(apiKey);
+      if (!list.ok) {
+        return list;
+      }
+      const { fetchStationObs } = await import('./clients/stationObs');
+      return fetchStationObs(
+        list.value.value,
+        place.latitude,
+        place.longitude,
+        apiKey,
+        new Date(Date.now()),
+      );
+    },
+  });
 }

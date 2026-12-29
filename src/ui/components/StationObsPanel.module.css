@@ -1,0 +1,95 @@
+/* Mesure a une station de Meteo-France : la station lue, l'age de sa mesure, le sol, la neige, puis les notes de source. */
+
+.panel {
+  display: grid;
+  gap: var(--esp-3);
+  padding-top: var(--esp-3);
+  border-top: 1px dotted var(--grille);
+}
+
+.panel p {
+  margin: 0;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--pas-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--encre-faible);
+}
+
+.muted,
+.caption {
+  margin: 0;
+  color: var(--encre-faible);
+}
+
+.caption {
+  max-width: 44rem;
+  font-size: var(--pas-s);
+}
+
+.caveat {
+  font-family: var(--font-titre);
+  font-style: italic;
+  color: var(--encre-faible);
+}
+
+.station {
+  font-family: var(--font-titre);
+  font-size: var(--pas-m);
+}
+
+.age {
+  color: var(--encre-faible);
+  font-size: var(--pas-s);
+}
+
+.table {
+  border-collapse: collapse;
+  font-size: var(--pas-s);
+}
+
+.table th,
+.table td {
+  padding: var(--esp-1) var(--esp-3);
+  text-align: right;
+  border-bottom: 1px dotted var(--grille);
+  white-space: nowrap;
+}
+
+.table th:first-child {
+  text-align: left;
+}
+
+.table thead th {
+  font-family: var(--font-display);
+  font-size: var(--pas-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--encre-faible);
+  border-bottom: var(--filet-encre);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+  align-items: center;
+}
+
+.button {
+  min-height: 44px;
+  padding: 0 var(--esp-4);
+  border: var(--filet);
+  border-radius: var(--rayon);
+  background: var(--papier);
+  color: var(--encre);
+  font-family: var(--font-display);
+  font-size: var(--pas-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}

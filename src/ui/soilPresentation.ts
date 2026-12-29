@@ -24,9 +24,18 @@ const HEADLINE_LAYER = { fromCm: 3, toCm: 9 } as const;
 
 const unit = (value: string, symbol: string): string => `${value}\u00a0${symbol}`;
 
+/**
+ * Une temperature au dixieme avec le signe moins typographique (DESIGN.md) ; un arrondi a zero n'a pas de
+ * signe : « -0,0 » n'existe pas (un sol a -0,04 degre est a 0,0).
+ */
+function oneDecimalText(value: number): string {
+  const text = formatOneDecimal(value);
+  return text === formatOneDecimal(-0) ? formatOneDecimal(0) : text.replace('-', '\u2212');
+}
+
 /** Une temperature du sol au dixieme ; un tiret quand elle manque, jamais zero. */
 export function temperatureCell(value: number | null): string {
-  return value === null ? MISSING : unit(formatOneDecimal(value), '°C');
+  return value === null ? MISSING : unit(oneDecimalText(value), '°C');
 }
 
 const percent = (proportion: number): string => String(Math.round(proportion * 100) + 0);
@@ -41,9 +50,9 @@ export function temperatureRange(min: number | null, max: number | null): string
   if (min === null || max === null) {
     return MISSING;
   }
-  return formatOneDecimal(min) === formatOneDecimal(max)
+  return oneDecimalText(min) === oneDecimalText(max)
     ? temperatureCell(min)
-    : unit(`${formatOneDecimal(min)} à ${formatOneDecimal(max)}`, '°C');
+    : unit(`${oneDecimalText(min)} à ${oneDecimalText(max)}`, '°C');
 }
 
 /** « 31 à 34 % » ; une valeur seule quand creux et pic s'arrondissent pareil ; un tiret sans valeur. */

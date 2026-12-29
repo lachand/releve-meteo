@@ -22,6 +22,8 @@ export const DIAGNOSTIC_LABELS: Readonly<Record<DiagnosticSource, string>> = {
   avalanche: 'Bulletin d’avalanche (API de Météo-France, avec votre clé)',
   soil: 'Sol, neige et évapotranspiration (ICON, via Open-Meteo)',
   river: 'Cours d’eau : hauteur et débit des stations (Hub’Eau, Eaufrance)',
+  obsStations: 'Liste des stations d’observation (API de Météo-France, avec votre clé)',
+  stationObs: 'Sol et neige mesurés à une station (API de Météo-France, avec votre clé)',
 };
 
 type Failure = NonNullable<SourceDiagnostic['lastFailure']>;

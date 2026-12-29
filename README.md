@@ -147,7 +147,17 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   donnent ni le sol ni la neige au sol), et reste une prévision indicative sur une
   maille de plusieurs kilomètres : ni verdict « sec » ou « détrempé », ni conseil
   d'arrosage, de semis ou de traitement. Une grandeur qu'ICON ne donne pas est
-  dite, jamais remplacée par un zéro.
+  dite, jamais remplacée par un zéro. **Avec la clé de Météo-France** (la même
+  que pour le bulletin d'avalanche, et l'API « Données d'observation »
+  souscrite), un bloc à part cite le sol et la neige **mesurés** à la station du
+  réseau la plus proche (à 50 km ou moins) : température du sol à 10, 20, 50 et
+  100 cm, état du sol avec les mots de Météo-France, hauteur de neige, avec le
+  nom de la station, sa distance et son altitude, et l'âge de la mesure. Ce sont
+  des mesures, marquées observées, jamais mêlées aux prévisions d'ICON ; le bloc
+  ne lit la station que quand le feuillet est ouvert, et un capteur que la
+  station ne publie pas est dit, jamais remplacé par un zéro. **Cette lecture est
+  écrite d'après la documentation de Météo-France, sans réponse réelle** (voir
+  BACKLOG.md, tâche K3c).
 - **Actualisation automatique des prévisions** (Réglages) : toutes les heures
   (par défaut), toutes les 2 heures ou jamais. Relevé ouvert, la prévision du
   lieu affiché est relue à l'échéance, sans quitter l'écran, seulement quand la
@@ -234,8 +244,8 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   plume, pictogrammes du temps au trait (lune la nuit), flèches de vent,
   thème sombre.
 - **Fonctionne hors ligne** (PWA installable), sans backend et sans clé d'API
-  obligatoire (une seule est facultative : celle du bulletin d'avalanche, que
-  vous créez vous-même).
+  obligatoire (une seule est facultative : celle de Météo-France, pour le
+  bulletin d'avalanche et la mesure d'une station, que vous créez vous-même).
 
 Plan de la refonte : [ROADMAP.md](ROADMAP.md). Avancement par lot et écarts
 constatés : [BACKLOG.md](BACKLOG.md).
@@ -339,8 +349,8 @@ ESLint + Prettier
 
 ## Sources de données
 
-Toutes gratuites ; une seule, facultative, demande votre propre clé (le bulletin
-d'avalanche) :
+Toutes gratuites ; une seule, facultative, demande votre propre clé (celle de
+Météo-France : le bulletin d'avalanche et la mesure d'une station) :
 
 - [Open-Meteo](https://open-meteo.com/) (CC BY 4.0) : les sept modèles
   déterministes, l'ensemble ECMWF, les prévisions passées (Previous Runs),
@@ -377,6 +387,11 @@ d'avalanche) :
   les contours des 35 massifs viennent du jeu « Archive des bulletins avalanches »
   de data.gouv.fr (Licence Ouverte 2.0, déposé le 26 novembre 2026), livrés avec
   l'application ;
+- [Observations des stations Météo-France](https://portail-api.meteofrance.fr/)
+  (Licence Ouverte 2.0) : le sol et la neige mesurés à la station la plus proche,
+  lus dans l'API « Données d'observation » avec la même clé personnelle, quand
+  le feuillet « Sol, neige et eau » est ouvert (voir
+  [ARCHITECTURE.md](ARCHITECTURE.md), section 4.26) ;
 - IGN Admin Express (Licence Ouverte) : contours simplifiés des
   départements, pour situer un lieu hors ligne ;
 - [OpenStreetMap](https://www.openstreetmap.org/) (ODbL) : fond de carte.
