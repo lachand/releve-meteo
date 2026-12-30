@@ -68,7 +68,12 @@ object MiniLayout {
         return if (full.length * MODEL_EM * MODEL_SP * scale <= available) full else full.substringBefore(' ')
     }
 
-    /** Largeur d'une temperature (« 14° », « -12° », « – »), en em : le chiffre 0,56, le degre 0,40, le signe moins 0,36. */
+    /**
+     * Largeur d'une temperature telle que `WidgetFormat.degrees` l'ecrit (« 14° », « 12° » avec son signe moins,
+     * ou le tiret d'une valeur absente), en em : le chiffre 0,56, le degre 0,40. Le vrai signe moins (U+2212) est
+     * aussi large qu'un chiffre dans Roboto : il compte 0,56 comme lui. Seul le trait d'union du clavier, que le
+     * texte du widget n'ecrit plus, reste compte 0,36.
+     */
     fun emWidth(text: String): Float {
         var total = 0f
         for (ch in text) {

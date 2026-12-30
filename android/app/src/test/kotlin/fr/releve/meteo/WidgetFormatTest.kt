@@ -152,6 +152,100 @@ class WidgetFormatTest {
     }
 
     @Test
+    fun theTemperaturesUseTheRealMinusSign() {
+        assertEquals("\u22123${nbsp}°C", WidgetFormat.temperature(-3.4))
+        assertEquals("14${nbsp}°C", WidgetFormat.temperature(14.2))
+        // Moins 0,4 s'arrondit a 0 : jamais « moins 0 ».
+        assertEquals("0${nbsp}°C", WidgetFormat.temperature(-0.4))
+        assertEquals("\u221217°", WidgetFormat.degrees(-17.2))
+        assertEquals("17°", WidgetFormat.degrees(17.2))
+        // Une valeur absente reste un tiret (U+2013), jamais un zero.
+        assertEquals("\u2013", WidgetFormat.degrees(null))
+        assertEquals(
+            "Sur 24${nbsp}h$nbsp: de \u22124 à 1${nbsp}°C.",
+            WidgetFormat.dayLine(WidgetDay(-4.0, 1.0)),
+        )
+    }
+
+    @Test
+    fun theDayLineSaysWhatFallsAndNotJustRain() {
+        // 3 cm de neige fraiche pour 2,1 mm d'eau : l'eau tombee, neige comprise.
+        assertEquals(
+            "Sur 24${nbsp}h$nbsp: de \u22122 à 1${nbsp}°C, 3${nbsp}cm de neige (2,1${nbsp}mm d’eau).",
+            WidgetFormat.dayLine(WidgetDay(-2.0, 1.0, 2.1, null, snowCm = 3.0, phase = "snow")),
+        )
+        // La hauteur manque : on dit la neige et l'eau, jamais une hauteur inventee.
+        assertEquals(
+            "Sur 24${nbsp}h$nbsp: de la neige (2,1${nbsp}mm d’eau).",
+            WidgetFormat.dayLine(WidgetDay(rainMm = 2.1, phase = "snow")),
+        )
+        assertEquals(
+            "Sur 24${nbsp}h$nbsp: 3,2${nbsp}mm d’eau, pluie et neige mêlées (dont 2${nbsp}cm de neige).",
+            WidgetFormat.dayLine(WidgetDay(rainMm = 3.2, snowCm = 2.0, phase = "mixed")),
+        )
+        assertEquals(
+            "Sur 24${nbsp}h$nbsp: 3,2${nbsp}mm d’eau, pluie et neige mêlées.",
+            WidgetFormat.dayLine(WidgetDay(rainMm = 3.2, phase = "mixed")),
+        )
+        assertEquals(
+            "Sur 24${nbsp}h$nbsp: 2,4${nbsp}mm de précipitations.",
+            WidgetFormat.dayLine(WidgetDay(rainMm = 2.4, phase = "unknown")),
+        )
+        // Une phase que ce widget ne connait pas n'est jamais lue comme de la pluie.
+        assertEquals(
+            "Sur 24${nbsp}h$nbsp: 2,4${nbsp}mm de précipitations.",
+            WidgetFormat.dayLine(WidgetDay(rainMm = 2.4, phase = "grele")),
+        )
+    }
+
+    @Test
+    fun theDayLineKeepsTheOldWordsForRainDryAndAnOldContent() {
+        for (phase in listOf(null, "rain", "dry")) {
+            assertEquals(
+                "Sur 24${nbsp}h$nbsp: 2,4${nbsp}mm de pluie.",
+                WidgetFormat.dayLine(WidgetDay(rainMm = 2.4, phase = phase)),
+            )
+        }
+        assertEquals(
+            "Sur 24${nbsp}h$nbsp: pas de pluie.",
+            WidgetFormat.dayLine(WidgetDay(rainMm = 0.0, phase = "dry")),
+        )
+    }
+
+    @Test
+    fun aSnowHeightIsRoundedToATenthAndLeftOutBelowIt() {
+        assertEquals(
+            "Sur 24${nbsp}h$nbsp: de la neige (0,5${nbsp}mm d’eau).",
+            WidgetFormat.dayLine(WidgetDay(rainMm = 0.5, snowCm = 0.04, phase = "snow")),
+        )
+        assertEquals(
+            "Sur 24${nbsp}h$nbsp: 0,1${nbsp}cm de neige (0,5${nbsp}mm d’eau).",
+            WidgetFormat.dayLine(WidgetDay(rainMm = 0.5, snowCm = 0.05, phase = "snow")),
+        )
+        assertEquals(
+            "Sur 24${nbsp}h$nbsp: 4,3${nbsp}cm de neige (6,0${nbsp}mm d’eau).",
+            WidgetFormat.dayLine(WidgetDay(rainMm = 6.0, snowCm = 4.25, phase = "snow")),
+        )
+    }
+
+    @Test
+    fun theDayCarriesWhatFallsWhenTheContentSaysIt() {
+        val said =
+            parsePayload(
+                """
+                {"version":1,"generatedAtMs":1,"places":[{"id":"a","name":"Lyon",
+                 "day":{"tempMin":-2.0,"tempMax":1.0,"rainMm":2.1,"gustMax":null,"snowCm":3.0,"phase":"snow"}}]}
+                """.trimIndent(),
+            )
+        assertEquals(3.0, said?.places?.single()?.day?.snowCm)
+        assertEquals("snow", said?.places?.single()?.day?.phase)
+        // Un contenu ecrit avant ces champs se lit toujours, et se dit comme avant.
+        val old = parsePayload(sample)
+        assertNull(old?.places?.single()?.day?.phase)
+        assertNull(old?.places?.single()?.day?.snowCm)
+    }
+
+    @Test
     fun anOldContentSaysSoAndNeverPassesForCurrent() {
         val hour = 60L * 60 * 1000
         val generated = 1_790_000_000_000L

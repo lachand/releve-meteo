@@ -55,8 +55,13 @@ data class WidgetHour(
 data class WidgetDay(
     val tempMin: Double? = null,
     val tempMax: Double? = null,
+    /** Eau tombee sur 24 h, mm : de l'eau, neige comprise en equivalent eau. */
     val rainMm: Double? = null,
     val gustMax: Double? = null,
+    /** Neige fraiche sur 24 h, cm ; null quand le modele n'en donne pas la hauteur. */
+    val snowCm: Double? = null,
+    /** "dry", "rain", "snow", "mixed" ou "unknown" ; null pour un contenu ecrit avant ce champ (lu comme pluie). */
+    val phase: String? = null,
 )
 
 /** Un jour a venir : le modele retenu ce jour-la, les extremes, la pluie et le temps. */

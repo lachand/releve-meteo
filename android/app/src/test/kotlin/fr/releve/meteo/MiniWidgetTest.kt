@@ -62,6 +62,18 @@ class MiniWidgetTest {
     }
 
     @Test
+    fun theRealMinusSignIsAsWideAsADigitSoTheTemperatureShrinksALittle() {
+        // Le widget ecrit le vrai signe moins (U+2212) : aussi large qu'un chiffre, donc plus large que le trait d'union.
+        val minus = "\u221212\u00b0"
+        val p = plan(72f, 72f, text = minus)
+        assertFalse(p.showIcon)
+        assertEquals(28, p.temperatureSp)
+        assertEquals(19, plan(57f, 57f, text = minus).temperatureSp)
+        // Avec le trait d'union du clavier, que le widget n'ecrit plus, la meme case donnait 30.
+        assertEquals(30, plan(72f, 72f, text = "-12\u00b0").temperatureSp)
+    }
+
+    @Test
     fun aTinyCellDropsThePlaceLineLast() {
         val p = plan(40f, 40f)
         assertFalse(p.showIcon)
@@ -123,7 +135,7 @@ class MiniWidgetTest {
         // de tailles, de textes et d'options.
         for (width in 30..130 step 8) {
             for (height in 30..130 step 8) {
-                for (text in listOf("14°", "-12°", "8°", "–")) {
+                for (text in listOf("14°", "-12°", "\u221212°", "8°", "\u2013")) {
                     for (icon in listOf(true, false)) {
                         for (alert in listOf(true, false)) {
                             for (fontScale in listOf(1f, 1.3f, 2f)) {
@@ -159,6 +171,8 @@ class MiniWidgetTest {
     fun theTemperatureWidthCountsDigitsDegreeAndMinus() {
         assertEquals(1.52f, MiniLayout.emWidth("14°"), 0.001f)
         assertEquals(1.88f, MiniLayout.emWidth("-12°"), 0.001f)
+        // Le vrai signe moins compte comme un chiffre (0,56), le trait d'union du clavier 0,36.
+        assertEquals(2.08f, MiniLayout.emWidth("\u221212°"), 0.001f)
     }
 
     @Test

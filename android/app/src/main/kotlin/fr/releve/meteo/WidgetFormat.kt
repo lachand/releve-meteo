@@ -7,6 +7,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /*
  * Les phrases du widget, ecrites a partir du contenu calcule par la page. Ce sont les
@@ -38,7 +39,10 @@ object WidgetFormat {
 
     private fun oneDecimal(value: Double): String = String.format(Locale.FRANCE, "%.1f", value)
 
-    fun temperature(value: Double): String = "${value.roundToInt()}$NBSP°C"
+    /** Un entier avec le vrai signe moins (U+2212) devant un nombre negatif, jamais le trait d'union du clavier. */
+    private fun signed(value: Int): String = if (value < 0) "\u2212${-value}" else value.toString()
+
+    fun temperature(value: Double): String = "${signed(value.roundToInt())}$NBSP°C"
 
     fun degreesGap(value: Double): String = "${oneDecimal(value)}$NBSP°C"
 
@@ -80,14 +84,42 @@ object WidgetFormat {
             else -> oneDecimal(mm)
         }
 
+    /** « 3 cm » ou « 4,2 cm » : la neige fraiche au dixieme, ou null quand elle manque ou n'atteint pas 0,1 cm. */
+    private fun snowHeight(snowCm: Double?): String? {
+        if (snowCm == null) return null
+        val rounded = (snowCm * 10).roundToLong() / 10.0
+        if (rounded < 0.1) return null
+        val text = if (rounded % 1.0 == 0.0) rounded.roundToInt().toString() else oneDecimal(rounded)
+        return "$text${NBSP}cm"
+    }
+
+    /**
+     * L'eau tombee sur 24 h, dite avec ses mots comme sur la page (waterAmountPhrase) : « 2,4 mm de pluie »,
+     * « 3 cm de neige (2,1 mm d’eau) », « 3,2 mm d’eau, pluie et neige mêlées (dont 2 cm de neige) ».
+     * Les millimetres sont de l'eau, neige comprise : la neige se dit en centimetres avec l'eau qu'elle donne,
+     * jamais « 2,1 mm de neige ». Une phase absente (contenu ecrit avant ce champ) se lit comme de la pluie,
+     * comme avant ; une phase que le contenu ne dit pas ou qu'on ne connait pas reste « précipitations »,
+     * jamais « pluie ».
+     */
+    fun precipitation(day: WidgetDay, mm: Double): String {
+        val water = "${oneDecimal(mm)}${NBSP}mm"
+        val snow = snowHeight(day.snowCm)
+        return when (day.phase) {
+            null, "dry", "rain" -> "$water de pluie"
+            "snow" -> if (snow == null) "de la neige ($water d’eau)" else "$snow de neige ($water d’eau)"
+            "mixed" -> "$water d’eau, pluie et neige mêlées" + (if (snow == null) "" else " (dont $snow de neige)")
+            else -> "$water de précipitations"
+        }
+    }
+
     /** « Sur 24 h : de 9 à 18 °C, 2,4 mm de pluie, rafales jusqu’à 47 km/h. », ou null sans rien à dire. */
     fun dayLine(day: WidgetDay): String? {
         val parts = mutableListOf<String>()
         if (day.tempMin != null && day.tempMax != null) {
-            parts += "de ${day.tempMin.roundToInt()} à ${day.tempMax.roundToInt()}$NBSP°C"
+            parts += "de ${signed(day.tempMin.roundToInt())} à ${signed(day.tempMax.roundToInt())}$NBSP°C"
         }
         if (day.rainMm != null) {
-            parts += if (day.rainMm == 0.0) "pas de pluie" else "${oneDecimal(day.rainMm)}${NBSP}mm de pluie"
+            parts += if (day.rainMm == 0.0) "pas de pluie" else precipitation(day, day.rainMm)
         }
         if (day.gustMax != null) {
             parts += "rafales jusqu’à ${day.gustMax.roundToInt()}${NBSP}km/h"
@@ -96,7 +128,7 @@ object WidgetFormat {
     }
 
     /** « 17° » ou un tiret : une valeur absente reste un tiret, jamais un zero. */
-    fun degrees(value: Double?): String = value?.let { "${it.roundToInt()}°" } ?: "–"
+    fun degrees(value: Double?): String = value?.let { "${signed(it.roundToInt())}°" } ?: "\u2013"
 
     /** « auj. » pour aujourd'hui (heure de Paris), sinon « lun. », « mar. »... */
     fun dayName(date: String, nowMs: Long): String {
@@ -133,10 +165,11 @@ object WidgetFormat {
     fun dayLines(day: WidgetDay): List<String> {
         val lines = mutableListOf<String>()
         if (day.tempMin != null && day.tempMax != null) {
-            lines += "De ${day.tempMin.roundToInt()} à ${day.tempMax.roundToInt()}$NBSP°C"
+            lines += "De ${signed(day.tempMin.roundToInt())} à ${signed(day.tempMax.roundToInt())}$NBSP°C"
         }
         if (day.rainMm != null) {
-            lines += if (day.rainMm == 0.0) "Pas de pluie" else "${oneDecimal(day.rainMm)}${NBSP}mm de pluie"
+            val text = if (day.rainMm == 0.0) "pas de pluie" else precipitation(day, day.rainMm)
+            lines += text.replaceFirstChar { it.uppercase() }
         }
         if (day.gustMax != null) {
             lines += "Rafales jusqu’à ${day.gustMax.roundToInt()}${NBSP}km/h"

@@ -104,6 +104,20 @@ class WidgetChartTest {
             WidgetFormat.dayLines(WidgetDay(14.0, 21.0, 0.0, 26.2)),
         )
         assertEquals(listOf("2,4${nbsp}mm de pluie"), WidgetFormat.dayLines(WidgetDay(rainMm = 2.4)))
+        // La neige se dit en centimetres avec l'eau qu'elle donne, et le gel avec le vrai signe moins.
+        assertEquals(
+            listOf("De \u22124 à 1${nbsp}°C", "3${nbsp}cm de neige (2,1${nbsp}mm d’eau)"),
+            WidgetFormat.dayLines(WidgetDay(-4.0, 1.0, 2.1, null, snowCm = 3.0, phase = "snow")),
+        )
+        assertEquals(
+            listOf("De la neige (2,1${nbsp}mm d’eau)"),
+            WidgetFormat.dayLines(WidgetDay(rainMm = 2.1, phase = "snow")),
+        )
+        assertEquals(
+            listOf("2,4${nbsp}mm de précipitations"),
+            WidgetFormat.dayLines(WidgetDay(rainMm = 2.4, phase = "unknown")),
+        )
+        assertEquals(listOf("2,4${nbsp}mm de pluie"), WidgetFormat.dayLines(WidgetDay(rainMm = 2.4, phase = "rain")))
         assertTrue(WidgetFormat.dayLines(WidgetDay()).isEmpty())
         assertNotNull(WidgetFormat.dayLines(WidgetDay(1.0, 2.0)))
     }
