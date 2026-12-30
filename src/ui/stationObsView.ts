@@ -17,7 +17,7 @@ export type StationObsAccess =
       readonly load: (place: Place) => Promise<HttpResult<DatasetResult<StationObsData>>>;
     };
 
-/** Le nom de l'API a souscrire sur le portail de Météo-France (avec la meme application que le bulletin d'avalanche). */
+/** Le nom de l'API a souscrire sur le portail de Météo-France : sa cle se saisit dans son propre champ des Reglages, et a defaut celle du bulletin d'avalanche est essayee. */
 export const STATION_OBS_API_NAME = 'Données d’observation';
 
 /** Dit, feuillet replie (et a l'impression), que la station n'est lue qu'a l'ouverture : la page d'accueil n'importe que ceci. */

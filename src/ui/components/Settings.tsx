@@ -13,10 +13,13 @@ import { RefreshSettings } from './RefreshSettings';
 import styles from './Settings.module.css';
 import { WatchSettings } from './WatchSettings';
 
-// Le reglage de la cle du bulletin d'avalanche ne sert qu'a ceux qui en veulent un : son code (et celui
-// de ses phrases) n'est charge qu'a l'ouverture des reglages.
+// Les reglages des cles de Meteo-France (bulletin d'avalanche, mesures des stations) ne servent qu'a ceux qui en
+// veulent une : leur code (et celui de leurs phrases) n'est charge qu'a l'ouverture des reglages.
 const AvalancheKeyPanel = lazy(() =>
   import('./AvalancheKeyPanel').then((m) => ({ default: m.AvalancheKeyPanel })),
+);
+const StationObsKeyPanel = lazy(() =>
+  import('./StationObsKeyPanel').then((m) => ({ default: m.StationObsKeyPanel })),
 );
 
 interface SettingsProps {
@@ -31,6 +34,11 @@ interface SettingsProps {
   readonly onSetPeakKwp?: (peakKwp: number | null) => void;
   /** Cle de l'API des bulletins d'avalanche de Meteo-France ; absente, la section n'est pas montree. */
   readonly onSetMeteoFranceKey?: (key: string | null) => void;
+  /**
+   * Cle de l'API « Donnees d'observation » de Meteo-France (le sol et la neige mesures a une station), quand elle
+   * est distincte de celle du bulletin ; absente, son champ n'est pas montre.
+   */
+  readonly onSetMeteoFranceObservationsKey?: (key: string | null) => void;
   /** Sauvegarde et restauration ; absente, la section n'est pas montrée. */
   readonly onRestored?: () => void;
   readonly onPurge: () => Promise<void>;
@@ -49,6 +57,7 @@ export function Settings({
   onSetRefreshHours,
   onSetPeakKwp,
   onSetMeteoFranceKey,
+  onSetMeteoFranceObservationsKey,
   onRestored,
   onPurge,
   onClose,
@@ -160,6 +169,13 @@ export function Settings({
             savedKey={preferences.apiKeys.meteofrance}
             onSave={onSetMeteoFranceKey}
           />
+          {onSetMeteoFranceObservationsKey !== undefined && (
+            <StationObsKeyPanel
+              savedKey={preferences.apiKeys.meteofranceObservations}
+              bulletinKeySaved={preferences.apiKeys.meteofrance !== null}
+              onSave={onSetMeteoFranceObservationsKey}
+            />
+          )}
         </LazyBoundary>
       )}
 

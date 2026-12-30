@@ -16,7 +16,7 @@ function setup(
   );
   const user = userEvent.setup();
   render(<AvalancheKeyPanel savedKey={options.savedKey ?? null} onSave={onSave} onTest={onTest} />);
-  const field = screen.getByLabelText('Clé API Météo-France');
+  const field = screen.getByLabelText('Clé API Météo-France pour le bulletin d’avalanche');
   return { onSave, onTest, user, field };
 }
 
@@ -40,16 +40,13 @@ describe('AvalancheKeyPanel : ce que l’on dit avant de demander une clé', () 
     expect(screen.getByText(/Sans clé, aucune demande/)).toBeInTheDocument();
   });
 
-  it('dit que la meme cle sert la station de Météo-France, et quelle seconde API souscrire', () => {
+  it('dit que la mesure d’une station se regle a part, sans promettre qu’une seule cle suffit', () => {
     setup();
-    expect(
-      screen.getByText(/La même clé permet aussi de lire, dans le feuillet/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        /souscrivez aussi, avec la même application, à l’API « Données d’observation »/,
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/se règle à part, dans la section suivante/)).toBeInTheDocument();
+    expect(screen.queryByText(/La même clé/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/avec la même application/)).not.toBeInTheDocument();
+    // Ce panneau ne parle que du bulletin : l'API des stations a son propre panneau.
+    expect(screen.queryByText(/Données d’observation/)).not.toBeInTheDocument();
     expect(screen.getByText(/l’essai lit le bulletin du Mont-Blanc/)).toBeInTheDocument();
   });
 

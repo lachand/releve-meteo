@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { defaultPreferences } from '../../data/cache/preferences';
@@ -271,6 +271,9 @@ describe('Settings : application Android', () => {
   });
 });
 
+const BULLETIN_LABEL = 'Clé API Météo-France pour le bulletin d’avalanche';
+const STATIONS_LABEL = 'Clé API Météo-France pour les mesures des stations';
+
 describe('Settings : bulletin d’avalanche', () => {
   const KEY = 'cle-meteofrance-abcdef-123456';
 
@@ -279,7 +282,7 @@ describe('Settings : bulletin d’avalanche', () => {
       <Settings
         preferences={{
           ...defaultPreferences(),
-          apiKeys: { meteofrance: KEY, infoclimat: null },
+          apiKeys: { meteofrance: KEY, meteofranceObservations: null, infoclimat: null },
         }}
         onSetWindUnit={vi.fn()}
         onSetTheme={vi.fn()}
@@ -289,7 +292,7 @@ describe('Settings : bulletin d’avalanche', () => {
       />,
     );
     // Le réglage est chargé à l'ouverture des réglages : on l'attend.
-    expect(await screen.findByLabelText('Clé API Météo-France')).toHaveValue(KEY);
+    expect(await screen.findByLabelText(BULLETIN_LABEL)).toHaveValue(KEY);
     expect(screen.getByRole('region', { name: /Montagne/ })).toBeInTheDocument();
     expect(
       screen.getByText(`Une clé de ${KEY.length} caractères est enregistrée sur cet appareil.`),
@@ -309,9 +312,24 @@ describe('Settings : bulletin d’avalanche', () => {
         onClose={vi.fn()}
       />,
     );
-    await user.type(await screen.findByLabelText('Clé API Météo-France'), KEY);
+    await user.type(await screen.findByLabelText(BULLETIN_LABEL), KEY);
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(onSetMeteoFranceKey).toHaveBeenCalledWith(KEY);
+  });
+
+  it('ne montre pas le champ des stations quand l’appelant ne branche que la cle du bulletin', async () => {
+    render(
+      <Settings
+        preferences={defaultPreferences()}
+        onSetWindUnit={vi.fn()}
+        onSetTheme={vi.fn()}
+        onSetMeteoFranceKey={vi.fn()}
+        onPurge={vi.fn().mockResolvedValue(undefined)}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(await screen.findByLabelText(BULLETIN_LABEL)).toBeInTheDocument();
+    expect(screen.queryByLabelText(STATIONS_LABEL)).not.toBeInTheDocument();
   });
 
   it('n’affiche pas la section quand le réglage n’est pas branché', () => {
@@ -324,6 +342,79 @@ describe('Settings : bulletin d’avalanche', () => {
         onClose={vi.fn()}
       />,
     );
-    expect(screen.queryByLabelText('Clé API Météo-France')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(BULLETIN_LABEL)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(STATIONS_LABEL)).not.toBeInTheDocument();
+  });
+});
+
+describe('Settings : deux clés de Météo-France, une par API', () => {
+  const BULLETIN_KEY = 'cle-du-bulletin-abcdef-123456';
+  const STATIONS_KEY = 'cle-des-stations-ghijkl-654321';
+
+  function renderBoth(
+    apiKeys: { meteofrance: string | null; meteofranceObservations: string | null },
+    handlers: {
+      bulletin?: (key: string | null) => void;
+      stations?: (key: string | null) => void;
+    } = {},
+  ) {
+    return render(
+      <Settings
+        preferences={{
+          ...defaultPreferences(),
+          apiKeys: { ...apiKeys, infoclimat: null },
+        }}
+        onSetWindUnit={vi.fn()}
+        onSetTheme={vi.fn()}
+        onSetMeteoFranceKey={handlers.bulletin ?? vi.fn()}
+        onSetMeteoFranceObservationsKey={handlers.stations ?? vi.fn()}
+        onPurge={vi.fn().mockResolvedValue(undefined)}
+        onClose={vi.fn()}
+      />,
+    );
+  }
+
+  it('montre deux champs distincts, chacun avec sa propre cle enregistree', async () => {
+    renderBoth({ meteofrance: BULLETIN_KEY, meteofranceObservations: STATIONS_KEY });
+    expect(await screen.findByLabelText(BULLETIN_LABEL)).toHaveValue(BULLETIN_KEY);
+    expect(await screen.findByLabelText(STATIONS_LABEL)).toHaveValue(STATIONS_KEY);
+    expect(screen.getByRole('region', { name: /Montagne/ })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /Mesures des stations/ })).toBeInTheDocument();
+  });
+
+  it('envoie chaque cle saisie a son propre enregistrement, jamais a l’autre', async () => {
+    const bulletin = vi.fn();
+    const stations = vi.fn();
+    const user = userEvent.setup();
+    renderBoth({ meteofrance: null, meteofranceObservations: null }, { bulletin, stations });
+    await user.type(await screen.findByLabelText(STATIONS_LABEL), STATIONS_KEY);
+    const section = screen.getByRole('region', { name: /Mesures des stations/ });
+    await user.click(within(section).getByRole('button', { name: 'Enregistrer' }));
+    expect(stations).toHaveBeenCalledWith(STATIONS_KEY);
+    expect(bulletin).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText(BULLETIN_LABEL), BULLETIN_KEY);
+    const bulletinSection = screen.getByRole('region', { name: /Montagne/ });
+    await user.click(within(bulletinSection).getByRole('button', { name: 'Enregistrer' }));
+    expect(bulletin).toHaveBeenCalledWith(BULLETIN_KEY);
+    expect(stations).toHaveBeenCalledTimes(1);
+  });
+
+  it('dit, sous le champ des stations, que la cle du bulletin est essayee a defaut de cle propre', async () => {
+    renderBoth({ meteofrance: BULLETIN_KEY, meteofranceObservations: null });
+    const section = await screen.findByRole('region', { name: /Mesures des stations/ });
+    expect(within(section).getByRole('status')).toHaveTextContent(
+      'Pas de clé propre à cette API : la clé du bulletin d’avalanche est essayée.',
+    );
+  });
+
+  it('ne dit rien de tel sans cle du bulletin, ni quand la cle des stations existe', async () => {
+    const first = renderBoth({ meteofrance: null, meteofranceObservations: null });
+    const empty = await screen.findByRole('region', { name: /Mesures des stations/ });
+    expect(within(empty).getByRole('status')).toHaveTextContent('');
+    first.unmount();
+    renderBoth({ meteofrance: BULLETIN_KEY, meteofranceObservations: STATIONS_KEY });
+    const own = await screen.findByRole('region', { name: /Mesures des stations/ });
+    expect(within(own).getByRole('status')).not.toHaveTextContent('bulletin');
   });
 });

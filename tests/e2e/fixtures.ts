@@ -343,7 +343,7 @@ export async function seedFavourites(page: Page, places: readonly SeededPlace[])
         units: { temperature: 'C', wind: 'kmh' },
         theme: 'auto',
         solar: { peakKwp: null },
-        apiKeys: { meteofrance: null, infoclimat: null },
+        apiKeys: { meteofrance: null, meteofranceObservations: null, infoclimat: null },
         alerts: [],
       }),
     );

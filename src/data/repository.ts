@@ -670,6 +670,18 @@ export function getObsStations(
 }
 
 /**
+ * Essaie la cle de l'API « Donnees d'observation » : lit la liste nationale des stations avec elle, sans la
+ * garder ni la noter au journal (un essai n'est pas une lecture du feuillet), et sans reessayer un refus ni une
+ * panne. Une seule requete, sans position ; le resultat est celui du client : la cle n'y figure jamais.
+ */
+export async function testStationObsKey(
+  apiKey: string,
+): Promise<HttpResult<readonly ObsStation[]>> {
+  const { fetchStationList } = await import('./clients/stationObs');
+  return fetchStationList(apiKey, { retries: 0 });
+}
+
+/**
  * Le sol et la neige mesures a la station de Meteo-France la plus proche du lieu qui en donne (K3b) : la
  * liste des stations (gardee un jour), puis la mesure horaire des trois plus proches au plus, de la plus
  * proche, jusqu'a en trouver une qui mesure. La copie gardee (une demi-heure) est celle de la derniere

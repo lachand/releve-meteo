@@ -408,7 +408,7 @@
             (<code>public-api.meteofrance.fr</code>), avec
             <strong>une clé personnelle et gratuite</strong> que vous créez vous-même sur le portail
             des API de Météo-France et que vous saisissez dans les Réglages. C’est la seule source
-            de Relevé qui en demande une (la même clé sert la mesure des stations, ci-dessous), et
+            de Relevé qui en demande une (la mesure des stations, ci-dessous, a sa propre clé), et
             elle est facultative : sans clé, Relevé ne demande rien. La clé reste sur votre appareil
             (ni sauvegarde, ni bilan, ni journal) et ne part que vers ce service, dans un en-tête,
             jamais dans l’adresse. Le massif d’un lieu se trouve sur l’appareil, avec les contours
@@ -430,18 +430,18 @@
             <a href="https://portail-api.meteofrance.fr/">portail des API de Météo-France</a>
             (<code>public-api.meteofrance.fr</code>), sous
             <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a>
-            2.0, avec <strong>la même clé personnelle et gratuite</strong> que le bulletin
-            d’avalanche : sans clé, Relevé ne demande rien. Le feuillet « Sol, neige et eau » ne lit
-            la station que lorsqu’il est ouvert : la liste des stations (la même pour tout le
-            monde), puis le numéro des stations essayées, jamais la position. Ce sont des
-            <strong>mesures</strong>, pas des prévisions : elles sont dites mesurées et ne sont
-            jamais mêlées à celles d’ICON que le même feuillet montre plus haut. La station publie
-            une mesure par heure : Relevé en donne l’âge, dit « ancienne » celle de plus d’une heure
-            et demie, et ne montre pas celle de plus de trois heures. Un capteur que la station ne
-            publie pas est dit non mesuré, jamais montré comme un zéro ; la station peut être à
-            plusieurs kilomètres et à une autre altitude que le lieu, et Relevé écrit les deux. Les
-            températures sont publiées en kelvins : Relevé les convertit en degrés Celsius et le
-            dit.
+            2.0, avec <strong>une clé personnelle et gratuite</strong> propre à cette API (à défaut,
+            celle du bulletin d’avalanche est essayée) : sans clé, Relevé ne demande rien. Le
+            feuillet « Sol, neige et eau » ne lit la station que lorsqu’il est ouvert : la liste des
+            stations (la même pour tout le monde), puis le numéro des stations essayées, jamais la
+            position. Ce sont des <strong>mesures</strong>, pas des prévisions : elles sont dites
+            mesurées et ne sont jamais mêlées à celles d’ICON que le même feuillet montre plus haut.
+            La station publie une mesure par heure : Relevé en donne l’âge, dit « ancienne » celle
+            de plus d’une heure et demie, et ne montre pas celle de plus de trois heures. Un capteur
+            que la station ne publie pas est dit non mesuré, jamais montré comme un zéro ; la
+            station peut être à plusieurs kilomètres et à une autre altitude que le lieu, et Relevé
+            écrit les deux. Les températures sont publiées en kelvins : Relevé les convertit en
+            degrés Celsius et le dit.
             <strong
               >La liste des stations et la mesure horaire de trois stations ont été vérifiées sur de
               vraies réponses</strong

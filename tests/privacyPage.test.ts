@@ -84,13 +84,27 @@ describe('public/confidentialite.html', () => {
     expect(text).toContain('jamais ses coordonnées');
     expect(text).toContain('dans l’en-tête de la requête, jamais dans l’adresse');
     expect(text).toContain('Sans clé, Relevé n’envoie rien à ce service');
-    expect(text).toContain('n’entre ni dans la sauvegarde en fichier');
+    expect(text).toContain('n’entrent ni dans la sauvegarde en fichier');
+  });
+
+  it('dit que « Tester la clé » fait une seule demande avec la clé saisie, même avant son enregistrement, et laquelle', () => {
+    // Le bouton envoie la cle tapee (pas encore enregistree) a Meteo-France : la page le dit, pour chaque cle.
+    expect(text).toContain('« Tester la clé » fait une seule demande avec la clé saisie');
+    expect(text).toContain('même avant son enregistrement');
+    expect(text).toContain('le bulletin du Mont-Blanc (le numéro du massif)');
+    expect(text).toContain('seulement la liste des stations');
+  });
+
+  it('dit qu’il y a une clé par API de Météo-France, et que celle du bulletin sert à défaut pour les stations', () => {
+    expect(text).toContain('une clé pour chaque API');
+    expect(text).toContain('celle du bulletin d’avalanche est alors envoyée à la place');
   });
 
   it('dit que la station de Météo-France n’est lue qu’avec une clé et feuillet ouvert, sans position, et que son numéro dit la zone', () => {
-    // Sol et neige mesures (K3b) : meme hote, meme cle que l'avalanche ; la liste des stations ne porte rien
-    // de la personne, puis le numero de une a trois stations proches (choisies sur l'appareil). Le numero dit
-    // pourtant, a quelques dizaines de kilometres pres, la zone regardee : la page ne le tait pas.
+    // Sol et neige mesures (K3b) : meme hote, cle de l'API « Donnees d'observation » (celle des stations, ou a
+    // defaut celle du bulletin) ; la liste des stations ne porte rien de la personne, puis le numero de une a
+    // trois stations proches (choisies sur l'appareil). Le numero dit pourtant, a quelques dizaines de
+    // kilometres pres, la zone regardee : la page ne le tait pas.
     expect(text).toContain('sol et neige mesurés à une station (facultatif, avec votre clé)');
     expect(text).toContain('« Sol, neige et eau » est ouvert');
     expect(text).toContain(
@@ -100,7 +114,9 @@ describe('public/confidentialite.html', () => {
     expect(text).toContain('le numéro d’une à trois stations proches du lieu');
     expect(text).toContain('les stations proches sont choisies sur l’appareil');
     expect(text).toContain('Un numéro de station dit pourtant');
-    expect(text).toContain('pour le bulletin d’avalanche ou pour la mesure d’une station');
+    expect(text).toContain(
+      'une pour le bulletin d’avalanche, une autre pour les mesures des stations',
+    );
     expect(text).toContain('Sans clé, Relevé n’envoie rien à ces demandes');
   });
 

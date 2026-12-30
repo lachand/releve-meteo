@@ -216,9 +216,41 @@ describe('usePreferences', () => {
 
     expect(result.current.preferences.apiKeys.meteofrance).toBe('cle-meteofrance-1234');
     const stored = JSON.parse(localStorage.getItem('meteo-fr:prefs') ?? 'null') as {
-      apiKeys: { meteofrance: string | null; infoclimat: string | null };
+      apiKeys: {
+        meteofrance: string | null;
+        meteofranceObservations: string | null;
+        infoclimat: string | null;
+      };
     };
-    expect(stored.apiKeys).toEqual({ meteofrance: 'cle-meteofrance-1234', infoclimat: null });
+    expect(stored.apiKeys).toEqual({
+      meteofrance: 'cle-meteofrance-1234',
+      meteofranceObservations: null,
+      infoclimat: null,
+    });
+  });
+
+  it('retient la clé des observations à part, sans toucher à celle du bulletin', () => {
+    const { result } = renderHook(() => usePreferences());
+    act(() => result.current.setMeteoFranceKey('cle-du-bulletin-1234'));
+    act(() => result.current.setMeteoFranceObservationsKey('  cle-des-observations-5678  '));
+
+    expect(result.current.preferences.apiKeys).toEqual({
+      meteofrance: 'cle-du-bulletin-1234',
+      meteofranceObservations: 'cle-des-observations-5678',
+      infoclimat: null,
+    });
+    const stored = JSON.parse(localStorage.getItem('meteo-fr:prefs') ?? 'null') as {
+      apiKeys: { meteofranceObservations: string | null };
+    };
+    expect(stored.apiKeys.meteofranceObservations).toBe('cle-des-observations-5678');
+
+    // L'effacer ne touche pas à l'autre ; une valeur illisible vaut null.
+    act(() => result.current.setMeteoFranceObservationsKey(null));
+    expect(result.current.preferences.apiKeys.meteofranceObservations).toBeNull();
+    expect(result.current.preferences.apiKeys.meteofrance).toBe('cle-du-bulletin-1234');
+    act(() => result.current.setMeteoFranceObservationsKey('cle-des-observations-5678'));
+    act(() => result.current.setMeteoFranceObservationsKey('trop court'));
+    expect(result.current.preferences.apiKeys.meteofranceObservations).toBeNull();
   });
 
   it('n’enregistre jamais une clé à moitié valide : une valeur illisible ou effacée vaut null', () => {
@@ -232,16 +264,20 @@ describe('usePreferences', () => {
     expect(result.current.preferences.apiKeys.meteofrance).toBeNull();
   });
 
-  it('purgeLocalData efface aussi la clé de Météo-France', async () => {
+  it('purgeLocalData efface aussi les deux clés de Météo-France', async () => {
     const { result } = renderHook(() => usePreferences());
     act(() => result.current.setMeteoFranceKey('cle-meteofrance-1234'));
+    act(() => result.current.setMeteoFranceObservationsKey('cle-observations-5678'));
 
     await act(async () => {
       await result.current.purgeLocalData();
     });
 
     expect(result.current.preferences.apiKeys.meteofrance).toBeNull();
-    expect(localStorage.getItem('meteo-fr:prefs') ?? '').not.toContain('cle-meteofrance-1234');
+    expect(result.current.preferences.apiKeys.meteofranceObservations).toBeNull();
+    const left = localStorage.getItem('meteo-fr:prefs') ?? '';
+    expect(left).not.toContain('cle-meteofrance-1234');
+    expect(left).not.toContain('cle-observations-5678');
   });
 
   it('purgeLocalData efface aussi les cartes téléchargées', async () => {

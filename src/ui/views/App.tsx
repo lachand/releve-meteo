@@ -14,7 +14,11 @@ import {
   getVerifications,
 } from '../../data/repository';
 import { readLastPlace, writeLastPlace } from '../../data/cache/lastPlace';
-import { apiKeyFingerprint, readPreferences } from '../../data/cache/preferences';
+import {
+  apiKeyFingerprint,
+  observationsApiKey,
+  readPreferences,
+} from '../../data/cache/preferences';
 import { evaluateAirAlerts } from '../../domain/airAlerts';
 import { evaluateAlerts } from '../../domain/alerts';
 import type { AlertHit } from '../../domain/alerts';
@@ -311,19 +315,22 @@ export function App() {
     // Le massif et la cle sont non nuls des que la cle du jeu l'est.
     () => getAvalanche((avalancheMassif as Massif).id, meteoFranceKey as string),
   );
-  // Le sol et la neige mesures a la station de Meteo-France la plus proche (K3b) : avec la meme cle, et lus par
-  // le feuillet « Sol, neige et eau » seulement quand il est ouvert. La cle reste dans la fermeture : ni le modele
-  // de vue ni le nom du jeu ne la portent (son empreinte suffit a relire apres une correction).
+  // Le sol et la neige mesures a la station de Meteo-France la plus proche (K3b) : avec la cle de l'API
+  // « Donnees d'observation » (celle des stations, ou a defaut celle du bulletin), et lus par le feuillet « Sol,
+  // neige et eau » seulement quand il est ouvert. La cle reste dans la fermeture : ni le modele de vue ni le nom du
+  // jeu ne la portent (son empreinte suffit a relire apres une correction).
+  const apiKeys = preferences.preferences.apiKeys;
+  const stationsKey = observationsApiKey(apiKeys);
   const stationObsAccess = useMemo<StationObsAccess>(
     () =>
-      meteoFranceKey === null
+      stationsKey === null
         ? { kind: 'no-key' }
         : {
             kind: 'key',
-            fingerprint: apiKeyFingerprint(meteoFranceKey),
-            load: (target) => getStationObs(target, meteoFranceKey),
+            fingerprint: apiKeyFingerprint(stationsKey),
+            load: (target) => getStationObs(target, stationsKey),
           },
-    [meteoFranceKey],
+    [stationsKey],
   );
 
   const verifications = useMemo(
@@ -784,6 +791,7 @@ export function App() {
           onRestored={() => window.location.reload()}
           onSetPeakKwp={preferences.setPeakKwp}
           onSetMeteoFranceKey={preferences.setMeteoFranceKey}
+          onSetMeteoFranceObservationsKey={preferences.setMeteoFranceObservationsKey}
           onPurge={async () => {
             await preferences.purgeLocalData();
             // Comme au premier lancement : les cartes d'explication reviennent.

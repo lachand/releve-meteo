@@ -406,8 +406,9 @@ Météo-France : le bulletin d'avalanche et la mesure d'une station) :
   l'application ;
 - [Observations des stations Météo-France](https://portail-api.meteofrance.fr/)
   (Licence Ouverte 2.0) : le sol et la neige mesurés à la station la plus proche,
-  lus dans l'API « Données d'observation » avec la même clé personnelle, quand
-  le feuillet « Sol, neige et eau » est ouvert (voir
+  lus dans l'API « Données d'observation » avec votre clé personnelle pour cette
+  API (à défaut, celle du bulletin d'avalanche), quand le feuillet « Sol, neige
+  et eau » est ouvert (voir
   [ARCHITECTURE.md](ARCHITECTURE.md), section 4.26) ;
 - IGN Admin Express (Licence Ouverte) : contours simplifiés des
   départements, pour situer un lieu hors ligne ;

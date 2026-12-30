@@ -1,5 +1,5 @@
 import { httpStatusOf } from '../data/clients/http';
-import type { HttpFailure } from '../data/clients/http';
+import type { HttpFailure, HttpResult } from '../data/clients/http';
 import { STATION_LIST_DETAIL } from '../data/clients/stationObs';
 import { hasSnow } from '../domain/soil';
 import { STATION_OBS, altitudeGapMetres, isOld, readingAgeMinutes } from '../domain/stationObs';
@@ -12,7 +12,7 @@ import type {
 } from '../domain/stationObs';
 import { localIsoFromUtc } from '../domain/time';
 import { KEY_REFUSED_SENTENCE } from './avalanchePresentation';
-import { formatCompact, formatDuration, formatHour } from './format';
+import { formatCompact, formatDuration, formatHour, formatInteger } from './format';
 import { depthLabel, temperatureCell } from './soilPresentation';
 import { STATION_OBS_API_NAME } from './stationObsView';
 
@@ -32,7 +32,7 @@ export const STATION_OBS_LOADING = 'Lecture de la station de mesure…';
 export const STATION_OBS_STALE_NOTE =
   'Copie enregistrée : le service ne répond pas, cette mesure n’est peut-être plus à jour.';
 export const STATION_OBS_NO_KEY =
-  'Météo-France mesure aussi le sol et la neige dans ses stations. Relevé peut citer la mesure de la station la plus proche avec votre clé personnelle et gratuite, la même que pour le bulletin d’avalanche, une fois l’API « Données d’observation » souscrite sur le portail. Aucune demande n’est faite sans clé.';
+  'Météo-France mesure aussi le sol et la neige dans ses stations. Relevé peut citer la mesure de la station la plus proche avec votre clé personnelle et gratuite de l’API « Données d’observation », à saisir dans les réglages ; sans clé propre à cette API, la clé du bulletin d’avalanche est essayée. Aucune demande n’est faite sans clé.';
 export const STATION_OBS_KEY_BUTTON = 'Régler la clé';
 export const STATION_OBS_SOURCE_NOTE =
   'Mesures du réseau sol de Météo-France (API « Données d’observation », licence ouverte Etalab 2.0), publiées par la station citée : elles valent pour son emplacement, pas pour le lieu lui-même, dont l’altitude, l’exposition et le couvert peuvent changer le sol et la neige sur de courtes distances. Ce sont des mesures : elles ne sont pas mêlées à la prévision d’ICON ci-dessus.';
@@ -193,6 +193,35 @@ export function refusesKey(failure: HttpFailure): boolean {
 }
 
 /**
+ * Le resultat de « Tester la clé » des stations : la liste des stations lue (avec son nombre), ou pourquoi elle
+ * ne l'a pas ete. Un refus, un quota et une panne se disent comme pour la mesure ; le reste parle de la liste,
+ * jamais d'une mesure ni du bulletin d'avalanche. Aucune phrase ne cite la cle ni une position.
+ */
+export function stationKeyTestSentence(result: HttpResult<readonly unknown[]>): string {
+  if (result.ok) {
+    const count = result.value.length;
+    return `Clé acceptée par Météo-France : la liste de ses stations d’observation a été lue (${formatInteger(count)} ${count === 1 ? 'station' : 'stations'}).`;
+  }
+  const { failure } = result;
+  const status = httpStatusOf(failure);
+  if (
+    status === 401 ||
+    status === 403 ||
+    failure.kind === 'rate_limited' ||
+    failure.kind === 'server_error'
+  ) {
+    return failureSentence(failure);
+  }
+  if (failure.kind === 'network' || failure.kind === 'timeout' || failure.kind === 'aborted') {
+    return 'Le réseau ne répond pas : la clé n’a pas pu être essayée.';
+  }
+  const where = status === null ? '' : ` (HTTP ${status})`;
+  const detail =
+    failure.kind === 'malformed' && status === null ? ` Détail : ${failure.detail}.` : '';
+  return `Météo-France n’a pas rendu la liste des stations comme Relevé l’attend${where} : la clé n’a pas pu être confirmée.${detail}`;
+}
+
+/**
  * Pourquoi la mesure n'a pas pu etre lue, en une phrase. Elle ne cite jamais la cle : elle ne la connait pas
  * (le client ne rend que le code HTTP de l'echec).
  */
@@ -202,7 +231,7 @@ export function failureSentence(failure: HttpFailure): string {
     return KEY_REFUSED_SENTENCE;
   }
   if (status === 403) {
-    return `Météo-France refuse l’accès (réponse 403) : l’application liée à la clé n’est peut-être pas souscrite à l’API « ${STATION_OBS_API_NAME} », ou sa souscription est terminée. Souscrivez-la sur le portail avec la même application que celle du bulletin d’avalanche.`;
+    return `Météo-France refuse l’accès (réponse 403) : l’application liée à la clé n’est peut-être pas souscrite à l’API « ${STATION_OBS_API_NAME} », ou sa souscription est terminée. Souscrivez-la sur le portail avec l’application liée à cette clé, ou saisissez la clé d’une application qui l’est.`;
   }
   if (status === 404) {
     return 'Météo-France n’a publié aucune mesure pour la station la plus proche (réponse 404).';

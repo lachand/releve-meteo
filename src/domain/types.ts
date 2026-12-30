@@ -122,9 +122,14 @@ export interface Preferences {
    * Cles d'API saisies par l'utilisateur : elles restent sur l'appareil (jamais dans le depot, une
    * sauvegarde, un bilan ou le journal de diagnostic) et ne partent que vers le service qui les delivre.
    * `meteofrance` : la cle personnelle et gratuite du portail des API de Meteo-France, pour le bulletin
-   * d'avalanche.
+   * d'avalanche. `meteofranceObservations` : celle de l'API « Donnees d'observation » (le sol et la
+   * neige mesures a une station), quand elle est distincte ; vide, c'est la cle du bulletin qui sert.
    */
-  readonly apiKeys: { readonly meteofrance: string | null; readonly infoclimat: string | null };
+  readonly apiKeys: {
+    readonly meteofrance: string | null;
+    readonly meteofranceObservations: string | null;
+    readonly infoclimat: string | null;
+  };
   readonly alerts: readonly AlertRule[];
 }
 

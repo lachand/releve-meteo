@@ -205,9 +205,10 @@
           </li>
           <li>les observations et les relevés que vous saisissez vous-même ;</li>
           <li>
-            la clé personnelle de Météo-France, si vous en saisissez une pour le bulletin
-            d’avalanche ou pour la mesure d’une station : elle reste sur cet appareil, et n’entre ni
-            dans la sauvegarde en fichier, ni dans le bilan, ni dans le journal de diagnostic ;
+            les clés personnelles de Météo-France, si vous en saisissez : une pour le bulletin
+            d’avalanche, une autre pour les mesures des stations (ou la même pour les deux) ; elles
+            restent sur cet appareil, et n’entrent ni dans la sauvegarde en fichier, ni dans le
+            bilan, ni dans le journal de diagnostic ;
           </li>
           <li>
             sur Android, ce qu’il faut aux widgets et aux notifications : les lieux veillés et le
@@ -277,21 +278,28 @@
             connaît donc votre clé, comme pour toute requête faite avec elle. Sans clé, Relevé
             n’envoie rien à ce service. Le compte et la clé se créent sur le portail de
             Météo-France, dans votre navigateur : Relevé n’en voit rien, et les liens vers ce
-            portail et vers le bulletin officiel ne sont ouverts que par vous.
+            portail et vers le bulletin officiel ne sont ouverts que par vous. Dans les Réglages, «
+            Tester la clé » fait une seule demande avec la clé saisie, même avant son enregistrement
+            : le bulletin du Mont-Blanc (le numéro du massif), sans rien garder.
           </dd>
           <dt>Météo-France : sol et neige mesurés à une station (facultatif, avec votre clé)</dt>
           <dd>
-            Seulement si vous avez saisi dans les Réglages la même clé <strong>et</strong> que le
-            feuillet <strong>« Sol, neige et eau » est ouvert</strong> : quand vous l’ouvrez, puis à
-            chaque affichage de la page si vous l’avez laissé ouvert (l’appareil retient ce choix).
-            Replié, le feuillet ne lit pas la station, et l’impression ne la lit pas non plus.
-            <code>public-api.meteofrance.fr</code> reçoit alors la <strong>clé</strong> (dans
-            l’en-tête de la requête, jamais dans l’adresse), d’abord la liste des stations
-            d’observation, la même pour tout le monde (ni position ni nom de lieu, gardée un jour
-            sur l’appareil), puis le <strong>numéro</strong> d’une à trois stations proches du lieu,
-            jamais ses coordonnées : les stations proches sont choisies sur l’appareil, d’après
-            cette liste. Un numéro de station dit pourtant, à quelques dizaines de kilomètres près,
-            la zone que vous regardez. Sans clé, Relevé n’envoie rien à ces demandes.
+            Seulement si vous avez saisi dans les Réglages une clé pour cette API
+            <strong>et</strong> que le feuillet <strong>« Sol, neige et eau » est ouvert</strong> :
+            quand vous l’ouvrez, puis à chaque affichage de la page si vous l’avez laissé ouvert
+            (l’appareil retient ce choix). Replié, le feuillet ne lit pas la station, et
+            l’impression ne la lit pas non plus. <code>public-api.meteofrance.fr</code> reçoit alors
+            la <strong>clé</strong> (dans l’en-tête de la requête, jamais dans l’adresse), d’abord
+            la liste des stations d’observation, la même pour tout le monde (ni position ni nom de
+            lieu, gardée un jour sur l’appareil), puis le <strong>numéro</strong> d’une à trois
+            stations proches du lieu, jamais ses coordonnées : les stations proches sont choisies
+            sur l’appareil, d’après cette liste. Un numéro de station dit pourtant, à quelques
+            dizaines de kilomètres près, la zone que vous regardez. Sans clé, Relevé n’envoie rien à
+            ces demandes. Relevé accepte une clé pour chaque API de Météo-France. Si vous n’avez
+            saisi aucune clé propre aux stations, celle du bulletin d’avalanche est alors envoyée à
+            la place : c’est la seule qui part vers ce service. Pour la clé des stations, « Tester
+            la clé » demande seulement la liste des stations, la même pour tout le monde, avec la
+            clé saisie, même avant son enregistrement.
           </dd>
           <dt>Hub’Eau (Eaufrance) : stations de mesure des cours d’eau</dt>
           <dd>

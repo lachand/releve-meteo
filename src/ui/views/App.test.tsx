@@ -60,6 +60,13 @@ import { readPostponedApk } from '../../data/cache/apkUpdatePostponed';
 import { readWelcomeClosed, writeWelcomeClosed } from '../../data/cache/welcomeClosed';
 import { APK_DOWNLOAD_URL, APK_RELEASE_URL } from '../../data/clients/apkRelease';
 import { AVALANCHE_API_URL } from '../../data/clients/avalanche';
+import { buildStationListUrl } from '../../data/clients/stationObs';
+import {
+  ALL_SENSORS,
+  FIXTURE_STATIONS,
+  hourlyJson,
+  stationListCsv,
+} from '../../../tests/fixtures/stationObs';
 import { OBSERVATIONS_URL } from '../../data/clients/observations';
 import { WELCOME_CALCULATED, WELCOME_CARDS, WELCOME_TITLE } from '../welcomePresentation';
 import { App } from './App';
@@ -741,7 +748,7 @@ describe('App', { timeout: 30000 }, () => {
         units: { temperature: 'C', wind: 'kmh' },
         theme: 'auto',
         solar: { peakKwp: null },
-        apiKeys: { meteofrance: null, infoclimat: null },
+        apiKeys: { meteofrance: null, meteofranceObservations: null, infoclimat: null },
         alerts: [],
       }),
     );
@@ -781,7 +788,7 @@ describe('App', { timeout: 30000 }, () => {
         units: { temperature: 'C', wind: 'kmh' },
         theme: 'auto',
         solar: { peakKwp: null },
-        apiKeys: { meteofrance: null, infoclimat: null },
+        apiKeys: { meteofrance: null, meteofranceObservations: null, infoclimat: null },
         alerts: [],
       }),
     );
@@ -1603,7 +1610,7 @@ describe('App', { timeout: 30000 }, () => {
         units: { temperature: 'C', wind: 'kt' },
         theme: 'auto',
         solar: { peakKwp: null },
-        apiKeys: { meteofrance: null, infoclimat: null },
+        apiKeys: { meteofrance: null, meteofranceObservations: null, infoclimat: null },
         alerts: [],
       }),
     );
@@ -1882,7 +1889,10 @@ describe('App : bulletin d’avalanche', { timeout: 30000 }, () => {
   }
 
   function withKey(): void {
-    writePreferences({ ...defaultPreferences(), apiKeys: { meteofrance: KEY, infoclimat: null } });
+    writePreferences({
+      ...defaultPreferences(),
+      apiKeys: { meteofrance: KEY, meteofranceObservations: null, infoclimat: null },
+    });
   }
 
   it('lieu en massif sans clé : le feuillet le dit, ne demande rien à Météo-France, et mène aux réglages', async () => {
@@ -1899,7 +1909,12 @@ describe('App : bulletin d’avalanche', { timeout: 30000 }, () => {
 
     await user.click(screen.getByRole('button', { name: 'Régler la clé' }));
     expect(await screen.findByRole('heading', { name: 'Réglages' })).toBeInTheDocument();
-    expect(await screen.findByLabelText('Clé API Météo-France')).toBeInTheDocument();
+    expect(
+      await screen.findByLabelText('Clé API Météo-France pour le bulletin d’avalanche'),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByLabelText('Clé API Météo-France pour les mesures des stations'),
+    ).toBeInTheDocument();
   });
 
   it('lieu en massif avec une clé : lit le bulletin avec la clé dans l’en-tête, et le cite avec sa provenance', async () => {
@@ -1959,7 +1974,7 @@ describe('App : bulletin d’avalanche', { timeout: 30000 }, () => {
   it('la lecture rapide garde le bulletin d’avalanche réglé, et le dit une seule fois', async () => {
     writePreferences({
       ...defaultPreferences(),
-      apiKeys: { meteofrance: KEY, infoclimat: null },
+      apiKeys: { meteofrance: KEY, meteofranceObservations: null, infoclimat: null },
       display: { ...defaultPreferences().display, quick: true },
     });
     serve();
@@ -1989,6 +2004,121 @@ describe('App : bulletin d’avalanche', { timeout: 30000 }, () => {
     expect(served.outlines()).toBe(0);
     expect(served.asked).toEqual([]);
   }, 20000);
+});
+
+describe('App : deux clés de Météo-France, une par API', { timeout: 30000 }, () => {
+  const BULLETIN_KEY = 'cle-du-bulletin-abcdef-123456';
+  const STATIONS_KEY = 'cle-des-stations-ghijkl-654321';
+  const CHAMONIX_URL = '/?lat=45.9237&lon=6.8694&nom=Chamonix&alt=1035&dep=Haute-Savoie';
+  const HORAIRE = 'https://public-api.meteofrance.fr/public/DPObs/v2/station/horaire';
+
+  function keys(bulletin: string | null, stations: string | null): void {
+    writePreferences({
+      ...defaultPreferences(),
+      apiKeys: { meteofrance: bulletin, meteofranceObservations: stations, infoclimat: null },
+    });
+  }
+
+  /** Sert la liste et la mesure des stations de Lyon et le bulletin du Mont-Blanc ; note la cle de chaque demande. */
+  function serve() {
+    const seen: { api: 'stations' | 'bulletin'; apikey: string | null }[] = [];
+    const bron = FIXTURE_STATIONS[0];
+    if (bron === undefined) {
+      throw new Error('station de reference absente');
+    }
+    server.use(
+      ...liveHandlers(),
+      http.get('*/data/massifs-bra.json', () => HttpResponse.json(massifsJson as never)),
+      http.get(buildStationListUrl(), ({ request }) => {
+        seen.push({ api: 'stations', apikey: request.headers.get('apikey') });
+        return new HttpResponse(stationListCsv());
+      }),
+      http.get(HORAIRE, ({ request }) => {
+        seen.push({ api: 'stations', apikey: request.headers.get('apikey') });
+        return new HttpResponse(hourlyJson(bron, FIXTURE_NOW.getTime() - 30 * 60_000, ALL_SENSORS));
+      }),
+      http.get(AVALANCHE_API_URL, ({ request }) => {
+        seen.push({ api: 'bulletin', apikey: request.headers.get('apikey') });
+        return new HttpResponse(shiftedAvalancheXml(apiMontBlancRaw), {
+          headers: { 'Content-Type': 'text/xml' },
+        });
+      }),
+    );
+    return seen;
+  }
+
+  async function openStationSheet(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+    const heading = await screen.findByRole('heading', { name: 'Sol, neige et eau' });
+    const details = heading.closest('details');
+    const summary = details?.querySelector('summary');
+    if (summary === null || summary === undefined) {
+      throw new Error('feuillet Sol, neige et eau sans resume');
+    }
+    await user.click(summary);
+  }
+
+  it('lit la station avec la clé des stations quand les deux existent, jamais avec celle du bulletin', async () => {
+    keys(BULLETIN_KEY, STATIONS_KEY);
+    const seen = serve();
+    const user = await openLyon();
+    await openStationSheet(user);
+    await waitFor(() => expect(seen.filter((call) => call.api === 'stations')).toHaveLength(2), {
+      timeout: 10000,
+    });
+    expect(seen.map((call) => call.apikey)).toEqual([STATIONS_KEY, STATIONS_KEY]);
+    expect(document.body.textContent).not.toContain(STATIONS_KEY);
+  });
+
+  it('retombe sur la clé du bulletin quand la clé des stations est vide', async () => {
+    keys(BULLETIN_KEY, null);
+    const seen = serve();
+    const user = await openLyon();
+    await openStationSheet(user);
+    await waitFor(() => expect(seen.filter((call) => call.api === 'stations')).toHaveLength(2), {
+      timeout: 10000,
+    });
+    expect(seen.map((call) => call.apikey)).toEqual([BULLETIN_KEY, BULLETIN_KEY]);
+  });
+
+  it('lit la station avec la seule clé des stations, sans clé de bulletin', async () => {
+    keys(null, STATIONS_KEY);
+    const seen = serve();
+    const user = await openLyon();
+    await openStationSheet(user);
+    await waitFor(() => expect(seen.filter((call) => call.api === 'stations')).toHaveLength(2), {
+      timeout: 10000,
+    });
+    expect(seen.map((call) => call.apikey)).toEqual([STATIONS_KEY, STATIONS_KEY]);
+  });
+
+  it('ne lit rien sans aucune clé, et la clé des stations seule ne sert pas au bulletin', async () => {
+    keys(null, STATIONS_KEY);
+    const seen = serve();
+    window.history.replaceState(null, '', CHAMONIX_URL);
+    render(<App />);
+    expect(
+      await screen.findByRole('heading', { name: 'Bulletin d’avalanche' }, { timeout: 10000 }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/aucune demande n’est faite sans elle/)).toBeInTheDocument();
+    expect(seen.filter((call) => call.api === 'bulletin')).toEqual([]);
+  });
+
+  it('lit le bulletin avec la clé du bulletin, pas avec celle des stations', async () => {
+    keys(BULLETIN_KEY, STATIONS_KEY);
+    const seen = serve();
+    window.history.replaceState(null, '', CHAMONIX_URL);
+    render(<App />);
+    expect(
+      await screen.findByRole(
+        'list',
+        { name: 'Indice de risque par tranche d’altitude' },
+        { timeout: 10000 },
+      ),
+    ).toBeInTheDocument();
+    expect(seen.filter((call) => call.api === 'bulletin').map((call) => call.apikey)).toEqual([
+      BULLETIN_KEY,
+    ]);
+  });
 });
 
 describe('App : premier lancement', { timeout: 30000 }, () => {

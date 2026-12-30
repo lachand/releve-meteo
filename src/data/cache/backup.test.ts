@@ -90,13 +90,15 @@ function fullBackupText(): string {
 describe('buildBackup', () => {
   it('ne contient jamais les cles d API saisies sur cet appareil', () => {
     const withKey = setApiKey(defaultPreferences(), 'meteofrance', 'secret-123abc');
+    const withBoth = setApiKey(withKey, 'meteofranceObservations', 'secret-456def');
     const backup = buildBackup({
-      preferences: withKey,
+      preferences: withBoth,
       modelChoices: {},
       watch: { digest: false, notify: DEFAULT_NOTIFY },
       now: NOW,
     });
     expect(JSON.stringify(backup)).not.toContain('secret-123');
+    expect(JSON.stringify(backup)).not.toContain('secret-456');
     expect(backup).toMatchObject({
       app: BACKUP_APP,
       version: BACKUP_VERSION,
@@ -336,7 +338,13 @@ describe('collectBackup et restoreBackup, observations rapides', () => {
 describe('collectBackup et restoreBackup', () => {
   it('sauvegarde l etat local puis le restaure sur un autre appareil, cles d API gardees', async () => {
     const preferences = addAlert(addFavourite(defaultPreferences(), LYON).preferences, FROST);
-    writePreferences(setApiKey(preferences, 'meteofrance', 'cle-appareil-1'));
+    writePreferences(
+      setApiKey(
+        setApiKey(preferences, 'meteofrance', 'cle-appareil-1'),
+        'meteofranceObservations',
+        'cle-observations-1',
+      ),
+    );
     writeModelChoice(LYON.id, 'ecmwf');
     await saveWatchDigest(true, NOW);
     await saveWatchNotify({ ...DEFAULT_NOTIFY, rain: true, hour: 8 }, NOW);
@@ -345,13 +353,20 @@ describe('collectBackup et restoreBackup', () => {
 
     const text = JSON.stringify(await collectBackup(NOW));
     expect(text).not.toContain('cle-appareil-1');
+    expect(text).not.toContain('cle-observations-1');
 
     // Autre appareil : etat vide, avec sa propre cle.
     localStorage.clear();
     clearModelChoices();
     await deleteDbForTests();
     resetMemoryDatasetStore();
-    writePreferences(setApiKey(defaultPreferences(), 'meteofrance', 'cle-appareil-2'));
+    writePreferences(
+      setApiKey(
+        setApiKey(defaultPreferences(), 'meteofrance', 'cle-appareil-2'),
+        'meteofranceObservations',
+        'cle-observations-2',
+      ),
+    );
 
     const parsed = parseBackup(text);
     if (!parsed.ok) {
@@ -362,6 +377,7 @@ describe('collectBackup et restoreBackup', () => {
     expect(restored.favourites).toEqual([LYON]);
     expect(restored.alerts).toEqual([FROST]);
     expect(restored.apiKeys.meteofrance).toBe('cle-appareil-2');
+    expect(restored.apiKeys.meteofranceObservations).toBe('cle-observations-2');
     expect(readAllModelChoices()).toEqual({ [LYON.id]: 'ecmwf' });
     // Vos mesures saisies suivent la sauvegarde : rien ne peut les recalculer.
     expect(readOwnReadings()).toEqual([reading]);

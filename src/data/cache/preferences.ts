@@ -16,7 +16,7 @@ export function defaultPreferences(): Preferences {
     refresh: { hours: DEFAULT_REFRESH_HOURS },
     solar: { peakKwp: null },
     slots: NO_SLOT_THRESHOLDS,
-    apiKeys: { meteofrance: null, infoclimat: null },
+    apiKeys: { meteofrance: null, meteofranceObservations: null, infoclimat: null },
     alerts: [],
   };
 }
@@ -139,7 +139,22 @@ function readApiKeys(stored: unknown): Preferences['apiKeys'] {
     string,
     unknown
   >;
-  return { meteofrance: validApiKey(keys.meteofrance), infoclimat: validApiKey(keys.infoclimat) };
+  return {
+    meteofrance: validApiKey(keys.meteofrance),
+    // Un enregistrement d'avant la cle des observations n'en a pas : elle vaut null, et celle du
+    // bulletin continue de servir.
+    meteofranceObservations: validApiKey(keys.meteofranceObservations),
+    infoclimat: validApiKey(keys.infoclimat),
+  };
+}
+
+/**
+ * La cle qui ouvre l'API « Donnees d'observation » de Meteo-France : la cle des observations quand
+ * l'utilisateur en a saisi une, sinon celle du bulletin d'avalanche (une seule application du portail,
+ * souscrite aux deux API, n'a qu'une cle). Jamais la cle d'un autre service.
+ */
+export function observationsApiKey(apiKeys: Preferences['apiKeys']): string | null {
+  return apiKeys.meteofranceObservations ?? apiKeys.meteofrance;
 }
 
 /** Regles lisibles seulement : une regle mal formee est ecartee, jamais evaluee. */

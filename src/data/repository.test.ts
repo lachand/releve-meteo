@@ -31,6 +31,7 @@ import {
   getSoil,
   getStationObs,
   getStationReport,
+  testStationObsKey,
   getVerifications,
   getVigilance,
   loadDepartments,
@@ -1683,6 +1684,75 @@ describe('testAvalancheKey', () => {
     expect(calls).toBe(1);
     expect(readDiagnostics().avalanche.lastFailure).toBeNull();
     expect(JSON.stringify(result)).not.toContain(KEY);
+  });
+});
+
+describe('testStationObsKey', () => {
+  const KEY = 'cle-observations-abcdef-123456';
+
+  it('lit la liste des stations avec la cle dans l’en-tete, une seule fois, sans rien garder ni noter', async () => {
+    const seen: { apikey: string | null; url: string }[] = [];
+    server.use(
+      http.get(buildStationListUrl(), ({ request }) => {
+        seen.push({ apikey: request.headers.get('apikey'), url: request.url });
+        return new HttpResponse(stationListCsv());
+      }),
+    );
+    const result = await testStationObsKey(KEY);
+    expect(result.ok && result.value).toHaveLength(4);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.apikey).toBe(KEY);
+    expect(seen[0]?.url).not.toContain(KEY);
+    // Un essai n'est pas une lecture : ni copie gardee de la liste, ni ligne au journal de diagnostic.
+    expect(await getDataset('obsStations', 'france')).toBeNull();
+    expect(readDiagnostics().obsStations.lastSuccess).toBeNull();
+  });
+
+  it('ne lit pas la mesure d’une station : seule la liste est demandee', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get(buildStationListUrl(), ({ request }) => {
+        asked.push(new URL(request.url).pathname);
+        return new HttpResponse(stationListCsv());
+      }),
+      http.get(
+        'https://public-api.meteofrance.fr/public/DPObs/v2/station/horaire',
+        ({ request }) => {
+          asked.push(new URL(request.url).pathname);
+          return new HttpResponse('[]');
+        },
+      ),
+    );
+    await testStationObsKey(KEY);
+    expect(asked).toEqual([new URL(buildStationListUrl()).pathname]);
+  });
+
+  it('rend un refus tel quel, sans reessayer, sans le noter ni citer la cle', async () => {
+    let calls = 0;
+    server.use(
+      http.get(buildStationListUrl(), () => {
+        calls += 1;
+        return HttpResponse.json({ code: '900901' }, { status: 401 });
+      }),
+    );
+    const result = await testStationObsKey(KEY);
+    expect(result).toEqual({ ok: false, failure: { kind: 'malformed', detail: 'HTTP 401' } });
+    expect(calls).toBe(1);
+    expect(readDiagnostics().obsStations.lastFailure).toBeNull();
+    expect(JSON.stringify(result)).not.toContain(KEY);
+  });
+
+  it('ne reessaie pas non plus une panne : un essai qui echoue le dit tout de suite', async () => {
+    let calls = 0;
+    server.use(
+      http.get(buildStationListUrl(), () => {
+        calls += 1;
+        return new HttpResponse(null, { status: 503 });
+      }),
+    );
+    const result = await testStationObsKey(KEY);
+    expect(result.ok).toBe(false);
+    expect(calls).toBe(1);
   });
 });
 

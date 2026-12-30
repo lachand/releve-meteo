@@ -49,6 +49,8 @@ export interface PreferencesApi {
   readonly setSlotThresholds: (slots: SlotThresholds) => void;
   /** Cle personnelle de l'API des bulletins d'avalanche de Meteo-France ; `null` ou illisible : effacee. */
   readonly setMeteoFranceKey: (key: string | null) => void;
+  /** La cle de l'API « Donnees d'observation », quand elle est distincte de celle du bulletin. */
+  readonly setMeteoFranceObservationsKey: (key: string | null) => void;
   readonly addAlert: (rule: NewAlertRule) => void;
   readonly toggleAlert: (id: string) => void;
   readonly removeAlert: (id: string) => void;
@@ -125,6 +127,14 @@ export function usePreferences(): PreferencesApi {
   const setMeteoFranceKey = useCallback((key: string | null) => {
     setPreferences((current) => {
       const next = setApiKeyInPrefs(current, 'meteofrance', key);
+      writePreferences(next);
+      return next;
+    });
+  }, []);
+
+  const setMeteoFranceObservationsKey = useCallback((key: string | null) => {
+    setPreferences((current) => {
+      const next = setApiKeyInPrefs(current, 'meteofranceObservations', key);
       writePreferences(next);
       return next;
     });
@@ -221,6 +231,7 @@ export function usePreferences(): PreferencesApi {
     setPeakKwp,
     setSlotThresholds,
     setMeteoFranceKey,
+    setMeteoFranceObservationsKey,
     addAlert,
     toggleAlert,
     removeAlert,

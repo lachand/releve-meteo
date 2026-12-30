@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { stubApis } from './apiStub';
 import AxeBuilder from './axe';
-import { test } from './fixtures';
+import { openSheetIn, test } from './fixtures';
 
 /*
  * Bulletin d'avalanche de Meteo-France (K2) : un lieu en massif (Chamonix, Mont-Blanc) montre le
@@ -16,6 +16,9 @@ const CHAMONIX_URL = '/?lat=45.9237&lon=6.8694&nom=Chamonix&alt=1035&dep=Haute-S
 const ANNECY_URL = '/?lat=45.8992&lon=6.1294&nom=Annecy&alt=448&dep=Haute-Savoie';
 const LYON_URL = '/?lat=45.7578&lon=4.832&nom=Lyon&alt=170&dep=Rh%C3%B4ne';
 const KEY = 'cle-de-test-meteofrance-123456';
+const STATIONS_KEY = 'cle-des-stations-de-test-654321';
+const BULLETIN_LABEL = 'Clé API Météo-France pour le bulletin d’avalanche';
+const STATIONS_LABEL = 'Clé API Météo-France pour les mesures des stations';
 const NBSP = '\u00a0';
 
 /** Les infractions axe (WCAG 2.0 et 2.1, A et AA) de la page telle qu'elle est a l'ecran. */
@@ -32,22 +35,28 @@ async function violations(page: Page): Promise<string[]> {
   );
 }
 
-/** Enregistre la cle comme le ferait une saisie anterieure. A reserver aux essais qui ne rechargent pas. */
-async function seedKey(page: Page): Promise<void> {
-  await page.addInitScript((key) => {
-    localStorage.setItem(
-      'meteo-fr:prefs',
-      JSON.stringify({
-        version: 1,
-        favourites: [],
-        units: { temperature: 'C', wind: 'kmh' },
-        theme: 'auto',
-        solar: { peakKwp: null },
-        apiKeys: { meteofrance: key, infoclimat: null },
-        alerts: [],
-      }),
-    );
-  }, KEY);
+/**
+ * Enregistre la cle du bulletin (et, si on la donne, celle des stations) comme le ferait une saisie anterieure.
+ * A reserver aux essais qui ne rechargent pas.
+ */
+async function seedKey(page: Page, stationsKey: string | null = null): Promise<void> {
+  await page.addInitScript(
+    ({ key, stations }) => {
+      localStorage.setItem(
+        'meteo-fr:prefs',
+        JSON.stringify({
+          version: 1,
+          favourites: [],
+          units: { temperature: 'C', wind: 'kmh' },
+          theme: 'auto',
+          solar: { peakKwp: null },
+          apiKeys: { meteofrance: key, meteofranceObservations: stations, infoclimat: null },
+          alerts: [],
+        }),
+      );
+    },
+    { key: KEY, stations: stationsKey },
+  );
 }
 
 interface Seen {
@@ -89,7 +98,7 @@ test('sans cle, le feuillet dit le massif, ne demande rien a Meteo-France et men
   );
 
   await page.getByRole('button', { name: 'Régler la clé' }).click();
-  await expect(page.getByLabel('Clé API Météo-France')).toBeVisible();
+  await expect(page.getByLabel(BULLETIN_LABEL)).toBeVisible();
   expect(watched.outlines.length).toBeGreaterThan(0);
   expect(watched.meteoFrance).toEqual([]);
 });
@@ -102,12 +111,14 @@ test('la cle se saisit dans les reglages, s’essaie, s’enregistre, puis le bu
   await page.goto(CHAMONIX_URL);
   await page.getByRole('button', { name: 'Régler la clé' }).click();
 
-  const input = page.getByLabel('Clé API Météo-France');
+  // Deux panneaux de cle cohabitent : chaque commande se prend dans le sien.
+  const bulletinPanel = page.getByRole('region', { name: /Montagne : bulletin d’avalanche/ });
+  const input = page.getByLabel(BULLETIN_LABEL);
   await input.fill(KEY);
   // La cle ne s'ecrit pas a l'ecran tant qu'on ne le demande pas.
   await expect(input).toHaveAttribute('type', 'password');
 
-  await page.getByRole('button', { name: 'Tester la clé' }).click();
+  await bulletinPanel.getByRole('button', { name: 'Tester la clé' }).click();
   await expect(
     page.getByText(/Clé acceptée par Météo-France : le bulletin du Mont-Blanc a été lu\./),
   ).toBeVisible();
@@ -116,7 +127,7 @@ test('la cle se saisit dans les reglages, s’essaie, s’enregistre, puis le bu
     await page.evaluate(() => JSON.parse(localStorage.getItem('meteo-fr:prefs') ?? '{}')),
   ).not.toMatchObject({ apiKeys: { meteofrance: KEY } });
 
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await bulletinPanel.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Clé enregistrée sur cet appareil.')).toBeVisible();
   // Ni l'essai ni l'enregistrement ne reaffichent la cle dans la page.
   expect(await page.locator('body').innerText()).not.toContain(KEY);
@@ -260,7 +271,7 @@ for (const theme of ['light', 'dark'] as const) {
     expect(await violations(page)).toEqual([]);
 
     await page.getByRole('button', { name: 'Réglages' }).click();
-    await expect(page.getByLabel('Clé API Météo-France')).toBeVisible();
+    await expect(page.getByLabel(BULLETIN_LABEL)).toBeVisible();
     expect(await violations(page)).toEqual([]);
   });
 }
@@ -309,4 +320,42 @@ test('a 380 px, les commandes du feuillet et du réglage de la clé ont une cibl
   const key = page.getByRole('region', { name: /Montagne : bulletin d’avalanche/ });
   await expect(key).toBeVisible();
   expect(await small(key)).toEqual([]);
+  // Le second panneau de cle (mesures des stations) a les memes commandes, aux memes dimensions.
+  const stationsKey = page.getByRole('region', { name: /Mesures des stations/ });
+  await expect(stationsKey).toBeVisible();
+  await expect(page.getByLabel(STATIONS_LABEL)).toBeVisible();
+  expect(await small(stationsKey)).toEqual([]);
+});
+
+test('deux cles distinctes : le bulletin part avec celle du bulletin, la mesure de station avec celle des stations', async ({
+  page,
+}) => {
+  await seedKey(page, STATIONS_KEY);
+  await stubApis(page, { avalanche: {}, stationObs: {} });
+  const watched = watchRequests(page);
+  await page.goto(CHAMONIX_URL);
+  await expect(
+    page.getByRole('list', { name: 'Indice de risque par tranche d’altitude' }),
+  ).toBeVisible({ timeout: 20000 });
+  const soil = page
+    .getByRole('heading', { name: 'Sol, neige et eau' })
+    .locator('xpath=ancestor::section[1]');
+  await expect(soil).toBeVisible();
+  await openSheetIn(soil);
+  const isStation = (seen: Seen): boolean => seen.url.includes('/DPObs/');
+  await expect
+    .poll(() => watched.meteoFrance.filter(isStation).length, { timeout: 15000 })
+    .toBeGreaterThan(0);
+  const bulletin = watched.meteoFrance.filter((seen) => !isStation(seen));
+  const stations = watched.meteoFrance.filter(isStation);
+  expect(bulletin.length).toBeGreaterThan(0);
+  expect(bulletin.map((seen) => seen.apikey)).toEqual(bulletin.map(() => KEY));
+  expect(stations.map((seen) => seen.apikey)).toEqual(stations.map(() => STATIONS_KEY));
+  // Aucune des deux cles ne s'ecrit dans la page ni dans une adresse.
+  const text = await page.locator('body').innerText();
+  expect(text).not.toContain(KEY);
+  expect(text).not.toContain(STATIONS_KEY);
+  expect(
+    watched.meteoFrance.some((seen) => seen.url.includes(KEY) || seen.url.includes(STATIONS_KEY)),
+  ).toBe(false);
 });

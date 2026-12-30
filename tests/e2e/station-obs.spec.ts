@@ -19,6 +19,7 @@ import { NO_SENSORS, WINTER_SENSORS } from '../fixtures/stationObs';
 
 const SHEET = 'Sol, neige et eau';
 const KEY = 'cle-de-test-meteofrance-123456';
+const STATIONS_LABEL = 'Clé API Météo-France pour les mesures des stations';
 
 function sheet(page: Page): Locator {
   return page.getByRole('heading', { name: SHEET }).locator('xpath=ancestor::section[1]');
@@ -98,7 +99,7 @@ test('sans cle, le bloc dit ce qu’une cle permet, ne demande rien a Meteo-Fran
   ).toBeVisible();
   await expect(panel.getByText(/Aucune demande n’est faite sans clé/)).toBeVisible();
   await panel.getByRole('button', { name: 'Régler la clé' }).click();
-  await expect(page.getByLabel('Clé API Météo-France')).toBeVisible();
+  await expect(page.getByLabel(STATIONS_LABEL)).toBeVisible();
   await page.waitForLoadState('networkidle');
   expect(seen).toEqual([]);
 });
@@ -247,7 +248,7 @@ test('API non souscrite (403) : le bloc dit quoi souscrire, offre les reglages, 
   // Les previsions d'ICON, plus haut dans le feuillet, restent lisibles.
   await expect(panel.getByText(/Source : ICON/)).toBeVisible();
   await panel.getByRole('button', { name: 'Régler la clé' }).click();
-  await expect(page.getByLabel('Clé API Météo-France')).toBeVisible();
+  await expect(page.getByLabel(STATIONS_LABEL)).toBeVisible();
   expect(await page.locator('body').innerText()).not.toContain(KEY);
 });
 
@@ -279,12 +280,54 @@ test('une cle saisie pendant que le feuillet est ouvert lance la lecture sans re
   await expect(panel).toBeVisible({ timeout: 20000 });
   await openSheetIn(panel);
   await panel.getByRole('button', { name: 'Régler la clé' }).click();
-  await page.getByLabel('Clé API Météo-France').fill(KEY);
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
+  await page.getByLabel(STATIONS_LABEL).fill(KEY);
+  await page
+    .getByRole('region', { name: /Mesures des stations/ })
+    .getByRole('button', { name: 'Enregistrer' })
+    .click();
   await expect(page.getByText('Clé enregistrée sur cet appareil.')).toBeVisible();
   await page.getByRole('button', { name: 'Fermer' }).click();
   await expect(panel.getByText(/LYON-BRON \(station 69029001\)/)).toBeVisible({ timeout: 15000 });
   expect(await page.locator('body').innerText()).not.toContain(KEY);
+});
+
+test('la cle des stations s’essaie sur la liste des stations : une seule demande, rien d’enregistre', async ({
+  page,
+}) => {
+  await stubApis(page, { stationObs: {} });
+  const seen = watchMeteoFrance(page);
+  await page.goto(LYON_URL);
+  await page.getByRole('button', { name: 'Réglages' }).click();
+  const stations = page.getByRole('region', { name: /Mesures des stations/ });
+  await stations.getByLabel(STATIONS_LABEL).fill(KEY);
+  await stations.getByRole('button', { name: 'Tester la clé' }).click();
+  await expect(stations.getByRole('status')).toContainText(
+    /Clé acceptée par Météo-France : la liste de ses stations d’observation a été lue \(\d+ stations?\)\. Elle n’est pas encore enregistrée/,
+    { timeout: 15000 },
+  );
+  // Une seule demande, la liste, avec la cle dans l'en-tete : aucune mesure de station, aucune position.
+  expect(seen).toHaveLength(1);
+  expect(seen[0]?.apikey).toBe(KEY);
+  expect(seen[0]?.url).toContain('/DPObs/v2/liste-stations');
+  expect(seen[0]?.url).not.toContain(KEY);
+  // L'essai n'a rien enregistre, et la cle n'est pas ecrite dans la page.
+  expect(
+    await page.evaluate(() => JSON.parse(localStorage.getItem('meteo-fr:prefs') ?? '{}')),
+  ).not.toMatchObject({ apiKeys: { meteofranceObservations: KEY } });
+  expect(await page.locator('body').innerText()).not.toContain(KEY);
+});
+
+test('sans cle propre aux stations, celle du bulletin sert, et le reglage le dit', async ({
+  page,
+}) => {
+  await seedKey(page);
+  await stubApis(page, { stationObs: {} });
+  await page.goto(LYON_URL);
+  await page.getByRole('button', { name: 'Réglages' }).click();
+  const stations = page.getByRole('region', { name: /Mesures des stations/ });
+  await expect(stations.getByRole('status')).toHaveText(
+    'Pas de clé propre à cette API : la clé du bulletin d’avalanche est essayée.',
+  );
 });
 
 // `emulateMedia` ne declenche pas `beforeprint`, que le navigateur envoie avant d'imprimer (voir print.spec.ts).

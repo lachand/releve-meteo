@@ -5,6 +5,7 @@ import {
   addAlert,
   addFavourite,
   apiKeyFingerprint,
+  observationsApiKey,
   defaultPreferences,
   reorderFavourites,
   removeFavourite,
@@ -148,7 +149,11 @@ describe('setWindUnit et setTheme', () => {
 describe('setApiKey', () => {
   it('stocke la cle sous la bonne entree sans toucher aux autres', () => {
     const result = setApiKey(defaultPreferences(), 'infoclimat', 'abc123abc');
-    expect(result.apiKeys).toEqual({ meteofrance: null, infoclimat: 'abc123abc' });
+    expect(result.apiKeys).toEqual({
+      meteofrance: null,
+      meteofranceObservations: null,
+      infoclimat: 'abc123abc',
+    });
   });
 
   it('garde la cle de Meteo-France sans espaces autour, et l efface avec null', () => {
@@ -162,6 +167,58 @@ describe('setApiKey', () => {
     expect(
       setApiKey(defaultPreferences(), 'meteofrance', 'une cle').apiKeys.meteofrance,
     ).toBeNull();
+  });
+});
+
+describe('setApiKey : la cle des observations de Meteo-France', () => {
+  it('a sa propre entree, distincte de celle du bulletin d avalanche', () => {
+    const withBulletin = setApiKey(defaultPreferences(), 'meteofrance', 'cle-du-bulletin-1');
+    const both = setApiKey(withBulletin, 'meteofranceObservations', 'cle-des-observations-2');
+    expect(both.apiKeys).toEqual({
+      meteofrance: 'cle-du-bulletin-1',
+      meteofranceObservations: 'cle-des-observations-2',
+      infoclimat: null,
+    });
+    // Effacer l'une ne touche pas l'autre.
+    const bulletinOnly = setApiKey(both, 'meteofranceObservations', null);
+    expect(bulletinOnly.apiKeys.meteofrance).toBe('cle-du-bulletin-1');
+    expect(bulletinOnly.apiKeys.meteofranceObservations).toBeNull();
+  });
+
+  it('nettoie la cle saisie et refuse une cle illisible', () => {
+    const base = defaultPreferences();
+    expect(
+      setApiKey(base, 'meteofranceObservations', '  abcdef123456\n').apiKeys
+        .meteofranceObservations,
+    ).toBe('abcdef123456');
+    expect(
+      setApiKey(base, 'meteofranceObservations', 'une cle').apiKeys.meteofranceObservations,
+    ).toBeNull();
+  });
+});
+
+describe('observationsApiKey : la cle qui ouvre l API des observations', () => {
+  const keys = { meteofrance: null, meteofranceObservations: null, infoclimat: null };
+
+  it('prend la cle des observations quand elle existe', () => {
+    expect(
+      observationsApiKey({
+        ...keys,
+        meteofrance: 'cle-du-bulletin-1',
+        meteofranceObservations: 'cle-des-observations-2',
+      }),
+    ).toBe('cle-des-observations-2');
+  });
+
+  it('retombe sur la cle du bulletin quand il n y en a pas : une seule application souscrite aux deux', () => {
+    expect(observationsApiKey({ ...keys, meteofrance: 'cle-du-bulletin-1' })).toBe(
+      'cle-du-bulletin-1',
+    );
+  });
+
+  it('ne rend rien sans aucune cle, et ne tire rien de la cle d un autre service', () => {
+    expect(observationsApiKey(keys)).toBeNull();
+    expect(observationsApiKey({ ...keys, infoclimat: 'cle-infoclimat-3' })).toBeNull();
   });
 });
 
@@ -226,7 +283,11 @@ describe('cle d API relue du stockage', () => {
 
   it('lit comme sans cle un enregistrement d avant la cle de Meteo-France', () => {
     store({ vigilance: null, infoclimat: null });
-    expect(readPreferences().apiKeys).toEqual({ meteofrance: null, infoclimat: null });
+    expect(readPreferences().apiKeys).toEqual({
+      meteofrance: null,
+      meteofranceObservations: null,
+      infoclimat: null,
+    });
   });
 
   it('lit comme sans cle un enregistrement sans entree du tout', () => {
@@ -234,21 +295,68 @@ describe('cle d API relue du stockage', () => {
       'meteo-fr:prefs',
       JSON.stringify({ version: 1, favourites: [], units: { temperature: 'C', wind: 'kmh' } }),
     );
-    expect(readPreferences().apiKeys).toEqual({ meteofrance: null, infoclimat: null });
+    expect(readPreferences().apiKeys).toEqual({
+      meteofrance: null,
+      meteofranceObservations: null,
+      infoclimat: null,
+    });
   });
 
   it('garde une cle enregistree', () => {
+    store({ meteofrance: 'abcdef123456', meteofranceObservations: null, infoclimat: null });
+    expect(readPreferences().apiKeys).toEqual({
+      meteofrance: 'abcdef123456',
+      meteofranceObservations: null,
+      infoclimat: null,
+    });
+  });
+
+  it('lit comme sans cle des observations un enregistrement d avant cette cle', () => {
     store({ meteofrance: 'abcdef123456', infoclimat: null });
-    expect(readPreferences().apiKeys).toEqual({ meteofrance: 'abcdef123456', infoclimat: null });
+    expect(readPreferences().apiKeys.meteofranceObservations).toBeNull();
+    expect(readPreferences().apiKeys.meteofrance).toBe('abcdef123456');
+  });
+
+  it('garde la cle des observations enregistree, a cote de celle du bulletin', () => {
+    store({
+      meteofrance: 'abcdef123456',
+      meteofranceObservations: 'ghijkl7890123',
+      infoclimat: null,
+    });
+    expect(readPreferences().apiKeys).toEqual({
+      meteofrance: 'abcdef123456',
+      meteofranceObservations: 'ghijkl7890123',
+      infoclimat: null,
+    });
+  });
+
+  it('ecarte une cle des observations abimee sans toucher a celle du bulletin', () => {
+    store({ meteofrance: 'abcdef123456', meteofranceObservations: 'cle avec espace' });
+    expect(readPreferences().apiKeys.meteofranceObservations).toBeNull();
+    expect(readPreferences().apiKeys.meteofrance).toBe('abcdef123456');
+    store({ meteofranceObservations: 42 });
+    expect(readPreferences().apiKeys.meteofranceObservations).toBeNull();
   });
 
   it('ecarte une cle abimee dans le stockage au lieu de l envoyer a un service', () => {
     store({ meteofrance: 'cle avec espace', infoclimat: 12 });
-    expect(readPreferences().apiKeys).toEqual({ meteofrance: null, infoclimat: null });
+    expect(readPreferences().apiKeys).toEqual({
+      meteofrance: null,
+      meteofranceObservations: null,
+      infoclimat: null,
+    });
     store('pas un objet');
-    expect(readPreferences().apiKeys).toEqual({ meteofrance: null, infoclimat: null });
+    expect(readPreferences().apiKeys).toEqual({
+      meteofrance: null,
+      meteofranceObservations: null,
+      infoclimat: null,
+    });
     store(null);
-    expect(readPreferences().apiKeys).toEqual({ meteofrance: null, infoclimat: null });
+    expect(readPreferences().apiKeys).toEqual({
+      meteofrance: null,
+      meteofranceObservations: null,
+      infoclimat: null,
+    });
   });
 });
 

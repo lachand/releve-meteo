@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { REAL_SNOW_RECORD } from '../../tests/fixtures/stationObs';
-import type { HttpFailure } from '../data/clients/http';
+import type { HttpFailure, HttpResult } from '../data/clients/http';
 import type { ObsCandidate, StationObsData, StationReading } from '../domain/stationObs';
 import { MISSING } from './format';
 import { STATION_OBS_CLOSED_NOTE } from './stationObsView';
@@ -22,6 +22,7 @@ import {
   passedOverSentence,
   refusesKey,
   snowSentence,
+  stationKeyTestSentence,
   stationLine,
   temperatureRows,
   tooOldSentence,
@@ -260,7 +261,10 @@ describe('failureSentence et refusesKey', () => {
     const sentence = failureSentence(malformed('HTTP 403'));
     expect(sentence).toContain('réponse 403');
     expect(sentence).toContain(`« ${STATION_OBS_API_NAME} »`);
-    expect(sentence).toContain('même application que celle du bulletin d’avalanche');
+    // Deux cles peuvent exister (bulletin, observations) : le texte ne suppose plus qu'une seule application les porte.
+    expect(sentence).toContain('l’application liée à cette clé');
+    expect(sentence).not.toContain('même application');
+    expect(sentence).not.toContain('bulletin d’avalanche');
   });
 
   it('dit l’absence de mesure (404), le quota, la panne et le reseau', () => {
@@ -354,5 +358,92 @@ describe('textes fixes', () => {
     expect(STATION_OBS_SOURCE_NOTE).toContain('mesures');
     expect(STATION_OBS_KELVIN_NOTE).toContain('kelvins');
     expect(STATION_OBS_NO_KEY).toContain('Aucune demande n’est faite sans clé');
+  });
+
+  it('dit, sans clé, quelle API a une clé a saisir et que celle du bulletin est essayee a defaut', () => {
+    expect(STATION_OBS_NO_KEY).toContain(`« ${STATION_OBS_API_NAME} »`);
+    expect(STATION_OBS_NO_KEY).toContain('la clé du bulletin d’avalanche est essayée');
+    expect(STATION_OBS_NO_KEY).not.toContain('la même que');
+  });
+});
+
+describe('stationKeyTestSentence : le resultat de « Tester la clé » des stations', () => {
+  const failed = (failure: HttpFailure): HttpResult<readonly unknown[]> => ({ ok: false, failure });
+  const malformed = (detail: string): HttpFailure => ({ kind: 'malformed', detail });
+
+  it('dit la liste lue, avec le nombre de stations, au singulier comme au pluriel', () => {
+    const three = stationKeyTestSentence({ ok: true, value: [1, 2, 3] });
+    expect(three).toContain('Clé acceptée par Météo-France');
+    expect(three).toContain('(3 stations)');
+    expect(stationKeyTestSentence({ ok: true, value: [1] })).toContain('(1 station)');
+    expect(stationKeyTestSentence({ ok: true, value: new Array<number>(2146).fill(0) })).toMatch(
+      /\(2[\s\u202f\u00a0]146 stations\)/,
+    );
+  });
+
+  it('dit la cle refusee (401) et l’API non souscrite (403), comme partout', () => {
+    expect(stationKeyTestSentence(failed(malformed('HTTP 401')))).toContain(
+      'Météo-France refuse la clé (réponse 401)',
+    );
+    const refused = stationKeyTestSentence(failed(malformed('HTTP 403')));
+    expect(refused).toContain('réponse 403');
+    expect(refused).toContain(`« ${STATION_OBS_API_NAME} »`);
+  });
+
+  it('dit le quota et la panne comme pour la mesure', () => {
+    expect(stationKeyTestSentence(failed({ kind: 'rate_limited', retryAfterMs: 0 }))).toContain(
+      'limite le nombre',
+    );
+    expect(stationKeyTestSentence(failed({ kind: 'server_error', status: 503 }))).toContain(
+      'erreur 503',
+    );
+  });
+
+  it('dit que la cle n’a pas pu etre essayee quand le reseau ne repond pas, sans parler de mesure', () => {
+    for (const kind of ['network', 'timeout', 'aborted'] as const) {
+      const sentence = stationKeyTestSentence(failed({ kind }));
+      expect(sentence, kind).toContain('réseau ne répond pas');
+      expect(sentence, kind).toContain('la clé n’a pas pu être essayée');
+      expect(sentence, kind).not.toContain('mesure');
+    }
+  });
+
+  it('dit la liste des stations, et non la mesure, pour un autre code HTTP (404 compris)', () => {
+    for (const status of [404, 418]) {
+      const sentence = stationKeyTestSentence(failed(malformed(`HTTP ${status}`)));
+      expect(sentence, String(status)).toContain(`(HTTP ${status})`);
+      expect(sentence, String(status)).toContain('la liste des stations');
+      expect(sentence, String(status)).toContain('la clé n’a pas pu être confirmée');
+      expect(sentence, String(status)).not.toContain('mesure');
+      expect(sentence, String(status)).not.toContain('Détail');
+    }
+  });
+
+  it('cite le detail d’une reponse illisible, qui ne porte ni la cle ni la position', () => {
+    const sentence = stationKeyTestSentence(
+      failed(malformed('liste de stations : colonnes inconnues (a | b)')),
+    );
+    expect(sentence).toContain('la liste des stations');
+    expect(sentence).toContain('Détail : liste de stations : colonnes inconnues (a | b).');
+    expect(sentence).not.toContain('(HTTP');
+  });
+
+  it('ne parle jamais du bulletin d’avalanche et n’emploie ni tiret cadratin ni demi-cadratin', () => {
+    const results: HttpResult<readonly unknown[]>[] = [
+      { ok: true, value: [1] },
+      failed(malformed('HTTP 401')),
+      failed(malformed('HTTP 403')),
+      failed(malformed('HTTP 404')),
+      failed({ kind: 'rate_limited', retryAfterMs: 0 }),
+      failed({ kind: 'server_error', status: 500 }),
+      failed({ kind: 'network' }),
+      failed(malformed('liste de stations : aucune ligne lisible')),
+    ];
+    for (const result of results) {
+      const sentence = stationKeyTestSentence(result);
+      expect(sentence).not.toMatch(/[\u2013\u2014]/);
+      // Seule la phrase de refus (401) renvoie aux reglages sans nommer le bulletin.
+      expect(sentence).not.toContain('Mont-Blanc');
+    }
   });
 });
