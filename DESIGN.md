@@ -105,6 +105,7 @@ Cette table est normative. Aucun composant ne doit inventer un autre encodage.
 | Donnée complétée par un autre modèle | Mention « Complété, faute de donnée chez X : champ : Y » | Complément silencieux |
 | Transition de modèle | Filet vertical tireté (graphiques, ruban horaire, frise) + nom du nouveau modèle | Aucun marqueur |
 | Condition météo (code WMO) | Pictogramme au trait d'encre (soleil, lune la nuit, nuage, gouttes, flocons, éclair, brouillard), lavis `--picto-*` discrets, intensité par le nombre de gouttes ou de flocons, + étiquette texte française (visible ou accessible) | Icône sans texte, icône en relief ou animée, soleil en pleine nuit |
+| Phase de l'eau qui tombe (K15) | Lue des **quantités** annoncées (part de l'eau tombée en neige), le code de temps ne décidant que sans quantité : pluie, neige, ou « pluie et neige mêlées » (une goutte, un flocon, une goutte, sous le nuage de pluie). Les mm sont dits **d'eau** dès qu'il y a de la neige, la neige fraîche s'écrit à part en **cm**, une phase inconnue se dit « précipitations » (6.28) | « de pluie » sous un symbole de neige, des mm de neige qui ne le disent pas, « pluie » par défaut quand la phase manque, un mélange présenté comme observé |
 | Nébulosité | Pictogramme du ciel affiné par la nébulosité de l'heure (soleil seul, soleil et petit nuage, nuage devant le soleil, deux nuages) ; valeur chiffrée en % dans « Maintenant » | Huitièmes (octas) sans explication |
 | Vent | Flèche qui pointe là où va le vent, trait plus épais quand il forcit (seuils 20, 40, 60 km/h), cercle si calme (moins de 5 km/h) + vitesse chiffrée + « du SO » écrit (d'où il vient) | Flèche sans direction écrite, flèche animée, barbule sans explication |
 | Rose des vents | Un pétale par secteur, qui pointe d'où vient le vent, long du nombre d'heures, découpé par force (lavis sépia `--rose-1` à `--rose-4`, mêmes seuils que la flèche) ; calme au centre ; couronne de boussole graduée ; phrase de synthèse (« Vent dominant du sud : 34 heures sur 48, surtout faible ») et modèles des heures | Graphique polaire générique, aplats translucides sans repère |
@@ -113,7 +114,7 @@ Cette table est normative. Aucun composant ne doit inventer un autre encodage.
 | Bulletin d'avalanche (K2) | L'indice écrit en chiffre **et** avec le nom que Météo-France lui donne (« 2 (limité) »), par tranche d'altitude, en gras ; les textes du bulletin cités tels quels, en `data-provenance="forecast"` ; heure d'émission et échéance dites | Couleur de danger (échelle européenne comprise), pastille, jauge, résumé ou verdict de Relevé, bulletin périmé montré comme celui du jour |
 | Donnée périmée | Bandeau d'horodatage en haut du contenu | Griser le contenu |
 
-Condition météo : le code WMO est traduit en pictogramme (`src/ui/symbols/WeatherSymbol.tsx`, jour ou nuit selon `isDay`) et en étiquette (`src/ui/weatherCodePresentation.ts`). Le symbole n'est jamais la seule information : il porte l'étiquette comme nom accessible, ou l'étiquette est affichée à côté. Un code absent ou inconnu n'affiche aucun symbole plutôt qu'un symbole par défaut trompeur. Une planche de légende complète est présente dans l'onglet « Heure par heure ».
+Condition météo : le code WMO est traduit en pictogramme (`src/ui/symbols/WeatherSymbol.tsx`, jour ou nuit selon `isDay`) et en étiquette (`src/ui/weatherCodePresentation.ts`). Le symbole n'est jamais la seule information : il porte l'étiquette comme nom accessible, ou l'étiquette est affichée à côté. Un code absent ou inconnu n'affiche aucun symbole plutôt qu'un symbole par défaut trompeur. Une planche de légende complète est présente dans l'onglet « Heure par heure ». Aucun code de temps ne dit le mélange de pluie et de neige : son symbole se dessine d'après les quantités (6.28), même quand le code n'en dit rien.
 
 ## 6. Maquettes
 
@@ -1259,6 +1260,58 @@ Un **bloc** à la fin du feuillet « Sol, neige et eau » (6.17), pas un feuille
 - **Typographie** : espace insécable entre un nombre et son unité (« 9,3 km », « 28 m », « 15,6 °C », « 30 min »), le vrai signe moins pour une température négative (U+2212), une décimale pour les températures.
 - **380 px** : le tableau tient dans la largeur du feuillet, les phrases passent à la ligne, la page ne déborde jamais. Contrôlé par axe en thème clair et sombre (valeurs, sans clé).
 
+### 6.28 Pluie, neige, pluie et neige mêlées (K15)
+
+Demande de l'utilisateur du 2026-12-30 : « quand on indique quand il risque de neiger c'est écrit en mm. C'est mm de neige (en général plus que la pluie) ou équivalent pluie ? D'ailleurs le texte indique mm de pluie quand l'icône est neige. Il faudrait pouvoir dire aussi si c'est un mélange pluie neige ». Avant ce lot, l'écran disait « Pluie » et « mm » sous un flocon comme sous une goutte.
+
+**Ce que sont les millimètres.** Des **millimètres d'eau** : `precipitation` d'Open-Meteo est le total de la pluie, des averses et de la neige, la neige comptée en équivalent eau. La neige fraîche est une autre grandeur, `snowfall`, en **centimètres**, que la documentation relie à l'eau par un rapport fixe de 0,7 cm par millimètre (« 7 cm snow = 10 mm precipitation water equivalent »). C'est le rapport du modèle, pas celui du terrain : une neige froide et légère fait plus de centimètres, une neige lourde et humide moins. L'écran le dit **une fois**, sous la neige, pas à chaque ligne : « Les millimètres sont des millimètres d'eau : la neige y est comptée en équivalent eau. Quand le modèle annonce une hauteur de neige fraîche, elle est donnée en centimètres… ».
+
+**Comment la phase est lue** (`src/domain/precipitationPhase.ts`, pur ; une lecture de la prévision d'un modèle, jamais une observation) :
+
+| Ce que dit la donnée | Phase | Mot à l'écran |
+|---|---|---|
+| Cumul sous 0,1 mm | sec | « sec » |
+| Cumul et neige annoncés, part de neige (cm / 0,7 / mm, plafonnée à 1) jusqu'à 10 % | pluie | « Pluie » |
+| Entre 10 % et 90 % | **mélange** | « Pluie et neige mêlées » |
+| À partir de 90 % | neige | « Neige » |
+| Cumul ou neige absent : le code de temps seul (pluie 51 à 57, 61 à 67, 80 à 82, 95 à 99 ; neige 71 à 77, 85, 86) | pluie ou neige | comme ci-dessus |
+| Le code dit pluie, les quantités neige (ou l'inverse) | **mélange** (le modèle annonce les deux) | « Pluie et neige mêlées » |
+| Rien de connu | **inconnue** | « Précipitations » (jamais « pluie » par défaut) |
+
+Les deux seuils (10 % et 90 %) sont des **choix de Relevé** : rien dans Open-Meteo ne dit à partir de quelle part de neige une heure est mêlée. Sur une fenêtre (les 24 heures d'une alerte, un jour de trois heures en trois heures), le mélange l'emporte dès qu'une heure l'est ou que la pluie et la neige s'y trouvent.
+
+**La rédaction ne change que quand la donnée dit que ce n'est pas de la pluie simple** : une heure ou un jour de pluie, ou de temps sec, se lit comme avant (« Pluie », « 3,2 mm de pluie », « sec »).
+
+```
+┌──────────────────────────────────┐
+│ MAINTENANT                       │
+│  [goutte flocon goutte]  1,0 °C  │  symbole du mélange, valeur Mono
+│     Pluie et neige mêlées        │  l'étiquette dit le mélange
+│ PRÉCIPITATIONS   1,2 mm/h d'eau  │  libellé « Précipitations », unité « d'eau »
+│ NEIGE            0,5 cm/h        │  la neige fraîche, en centimètres, à part
+│ Les millimètres sont des         │  la note, une fois, seulement quand il
+│ millimètres d'eau : la neige y   │  neige ou que la pluie se mêle
+│ est comptée en équivalent eau…   │
+├──────────────────────────────────┤
+│ HEURE     15h    16h    17h      │
+│ TEMPS     [m]    [m]    [n]      │  [m] mélange, [n] neige
+│ PRÉCIP.   1,2    1,0    2,0      │  « Précip. » (et non « Pluie ») dès qu'une heure gèle
+│ NEIGE     0,5    0,7    1,4      │  ligne en cm, seulement si une heure en annonce 0,1 cm
+├──────────────────────────────────┤
+│ mar. 29   [m]  10 mm d'eau       │  jour de mélange
+│ 5 h de pluie et de neige         │
+│ · 3,5 cm de neige                │
+└──────────────────────────────────┘
+```
+
+- **Le symbole du mélange** : le nuage de pluie, avec **une goutte de chaque côté d'un flocon** (`WeatherSymbol` `phase="mixed"`, `data-phase="mixed"`, nom accessible « Pluie et neige mêlées »). Il se dessine **même quand le code de temps ne le dit pas** (un code de pluie sous des quantités mêlées, ou aucun code), **jamais sur un code d'orage** (95 et plus : l'orage garde son éclair). La planche de légende (`SymbolLegend`) le montre avec une phrase qui dit que le mélange se lit dans les quantités.
+- **Maintenant.** L'étiquette du temps dit « Pluie et neige mêlées » ; le libellé de la mesure devient « Précipitations » (« Pluie » reste pour la pluie et le sec), avec l'unité « mm/h d'eau » quand il neige ou que la pluie se mêle ; une mesure « Neige » en cm/h apparaît quand il neige ou que la pluie se mêle (**vide si l'heure n'annonce que le code de neige** : une hauteur absente n'est pas 0 cm) ; la note sous les mesures dit ce que sont les millimètres.
+- **Relevé horaire.** Le titre de la ligne devient « Précip. » dès qu'une heure du relevé est de la neige, du mélange ou de phase inconnue ; la ligne « Neige » (cm) n'existe que si une heure en annonce au moins 0,1 cm (**des traces ne la font pas apparaître**) ; la note sous le relevé s'écrit une fois, avec « La ligne « Neige » est en centimètres. » quand elle est là.
+- **Jours.** « 6 h de neige · 4,9 cm de neige », « 5 h de pluie et de neige · 3,5 cm de neige » ; l'unité du cumul dit « mm d'eau » ; la note sous la liste, une fois, si un jour au moins gèle. Un jour de pluie garde sa phrase.
+- **Phase inconnue.** « Précipitations », « 4,2 mm de précipitations » : l'écran ne devine pas.
+- **Alerte « pluie à venir ».** Le sujet suit la phase de la **première heure mouillée**, le cumul celle de la fenêtre : « Neige attendue dès lundi 17h selon ARPEGE : 1,4 cm de neige (2,0 mm d'eau) sur 24 h. » ; le titre de la notification dit « Neige à venir », « Pluie et neige à venir » ou « Précipitations à venir » ; le réglage de la veille dit « Pluie ou neige à venir ».
+- **Ce qui ne bouge pas** (BACKLOG, K15, « Écarts constatés ») : les règles d'alerte de l'utilisateur, le nowcast, l'éventail d'ensemble, les tableaux de valeurs, la phrase d'ouverture de l'onglet « 15 jours », la colonne « Pluie » des lieux suivis, la comparaison de lieux, le bilan « pluie moins ET0 » du sol, la ligne « Sur 24 h » des widgets Android, et les colonnes du CSV (qui dit seulement, dans sa ligne d'unités, que les mm sont de l'eau).
+
 ## 7. Rédaction de l'interface
 
 - Nommer les choses par ce que l'utilisateur reconnaît. « Relevé du 17/08 à 14h », pas « cache hit, TTL expired ».
@@ -1269,6 +1322,7 @@ Un **bloc** à la fin du feuillet « Sol, neige et eau » (6.17), pas un feuille
 - Les noms de modèles `AROME`, `AROME France`, `ICON-D2`, `ARPEGE`, `ICON-EU`, `ECMWF IFS`, `GFS` sont conservés tels quels. Ne pas les traduire ni les vulgariser, l'audience les cherche.
 - Une justification dit le vrai critère, chiffré. Un critère défavorable au modèle retenu est dit aussi, à part (« Moins juste ici sur le vent… »).
 - Espaces insécables entre un nombre et son unité, et avant les deux-points.
+- Ne jamais écrire « pluie » pour de l'eau dont la donnée dit qu'elle tombe en neige ou en mélange, ni pour une phase que la donnée ne dit pas : « précipitations » (6.28).
 
 ## 8. Mouvement
 

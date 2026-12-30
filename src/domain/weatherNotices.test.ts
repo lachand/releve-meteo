@@ -151,9 +151,15 @@ describe('violentEpisodes', () => {
 
 describe('rainAhead', () => {
   const TIMELINE = buildHourlyTimeline('2026-09-28T09:00', 30);
-  function points(rain: (index: number) => number | null): AlertPoint[] {
+  function points(
+    rain: (index: number) => number | null,
+    extra: (index: number) => {
+      snowfall?: number | null;
+      weatherCode?: number | null;
+    } = () => ({}),
+  ): AlertPoint[] {
     return TIMELINE.map((time, index) => ({
-      ...hourlyPoint(time, { precipitation: rain(index) }),
+      ...hourlyPoint(time, { precipitation: rain(index), ...extra(index) }),
       model: 'arome' as const,
     }));
   }
@@ -164,8 +170,50 @@ describe('rainAhead', () => {
       points((i) => (i === 4 ? 1.2 : i === 10 ? 2 : 0)),
       NOW,
     );
-    expect(found).toMatchObject({ start: '2026-09-28T13:00', model: 'arome' });
+    expect(found).toMatchObject({
+      start: '2026-09-28T13:00',
+      model: 'arome',
+      startPhase: 'rain',
+      phase: 'rain',
+      snowCm: 0,
+    });
     expect(found?.totalMm).toBeCloseTo(3.2);
+  });
+
+  it('dit neige quand l eau annoncee tombe en neige, avec la hauteur en centimetres', () => {
+    const found = rainAhead(
+      points(
+        (i) => (i === 4 ? 1.2 : i === 10 ? 2 : 0),
+        (i) => ({ snowfall: i === 4 ? 0.84 : i === 10 ? 1.4 : 0 }),
+      ),
+      NOW,
+    );
+    expect(found).toMatchObject({ start: '2026-09-28T13:00', startPhase: 'snow', phase: 'snow' });
+    expect(found?.snowCm).toBeCloseTo(2.24);
+    expect(found?.totalMm).toBeCloseTo(3.2);
+  });
+
+  it('dit la phase de la premiere heure et celle de la fenetre : pluie d abord, neige ensuite', () => {
+    const found = rainAhead(
+      points(
+        (i) => (i === 4 ? 1.2 : i === 10 ? 2 : 0),
+        (i) => ({ snowfall: i === 10 ? 1.4 : 0 }),
+      ),
+      NOW,
+    );
+    expect(found).toMatchObject({ start: '2026-09-28T13:00', startPhase: 'rain', phase: 'mixed' });
+    expect(found?.snowCm).toBeCloseTo(1.4);
+  });
+
+  it('dit precipitations, sans inventer de pluie, quand rien ne dit ce qui tombe', () => {
+    const found = rainAhead(
+      points(
+        (i) => (i === 4 ? 1.2 : 0),
+        () => ({ snowfall: null, weatherCode: 3 }),
+      ),
+      NOW,
+    );
+    expect(found).toMatchObject({ startPhase: 'unknown', phase: 'unknown', snowCm: null });
   });
 
   it('se tait quand la pluie vient plus tard, ou reste sous le seuil', () => {

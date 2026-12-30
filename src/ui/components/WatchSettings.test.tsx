@@ -181,7 +181,7 @@ describe('WatchSettings', () => {
     render(<WatchSettings watch={on} />);
     await userEvent.click(screen.getByRole('checkbox', { name: /Phénomènes violents à venir/ }));
     expect(on.setNotify).toHaveBeenLastCalledWith({ risks: true });
-    await userEvent.click(screen.getByRole('checkbox', { name: /Pluie à venir/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Pluie ou neige à venir/ }));
     expect(on.setNotify).toHaveBeenLastCalledWith({ rain: true });
     await userEvent.click(screen.getByRole('checkbox', { name: /Pollens à un niveau élevé/ }));
     expect(on.setNotify).toHaveBeenLastCalledWith({ pollen: true });

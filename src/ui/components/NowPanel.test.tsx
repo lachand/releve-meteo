@@ -300,7 +300,8 @@ describe('NowPanel', () => {
     expect(readingValue('Pression')).toBe(MISSING);
     expect(readingValue('Nébulosité')).toBe(MISSING);
     expect(readingValue('Visibilité')).toBe(MISSING);
-    expect(readingValue('Pluie')).toBe(MISSING);
+    // Sans cumul, la phase est inconnue : le releve ne s appelle pas « Pluie » par defaut.
+    expect(readingValue('Précipitations')).toBe(MISSING);
     for (const label of [
       'Rafales',
       'Humidité',
@@ -308,9 +309,56 @@ describe('NowPanel', () => {
       'Pression',
       'Nébulosité',
       'Visibilité',
-      'Pluie',
+      'Précipitations',
     ]) {
       expect(readingValue(label)).not.toBe('0');
     }
+  });
+
+  describe('pluie, neige ou melange', () => {
+    function renderPoint(values: HourlyValues) {
+      return render(
+        <NowPanel
+          point={blendedPoint(values)}
+          confidence={null}
+          windUnit="kmh"
+          explanation={NO_EXPLANATION}
+          manual={false}
+          onExplain={vi.fn()}
+        />,
+      );
+    }
+
+    it('dit Précipitations en mm d eau et la neige en cm quand il neige', () => {
+      renderPoint({ precipitation: 0.8, snowfall: 1.1, weatherCode: 73 });
+      expect(readingValue('Précipitations')).toBe('0,8mm/h d’eau');
+      expect(readingValue('Neige')).toBe('1,1cm/h');
+      expect(screen.queryByText('Pluie')).not.toBeInTheDocument();
+    });
+
+    it('dit pluie et neige melees : l etiquette du temps, le symbole et la neige', () => {
+      const { container } = renderPoint({ precipitation: 2, snowfall: 0.7, weatherCode: 61 });
+      expect(screen.getByText(/Pluie et neige mêlées/)).toBeInTheDocument();
+      expect(container.querySelector('svg[data-phase="mixed"]')).not.toBeNull();
+      expect(readingValue('Précipitations')).toBe('2mm/h d’eau');
+      expect(readingValue('Neige')).toBe('0,7cm/h');
+    });
+
+    it('ne met pas de zero dans la neige quand le code seul dit neige', () => {
+      renderPoint({ precipitation: 1, snowfall: null, weatherCode: 73 });
+      expect(readingValue('Neige')).toBe(MISSING);
+    });
+
+    it('ne dit pas pluie quand la phase est inconnue, et n ajoute pas de neige', () => {
+      renderPoint({ precipitation: 1, snowfall: null, weatherCode: 3 });
+      expect(readingValue('Précipitations')).toBe('1mm/h');
+      expect(screen.queryByText('Neige')).not.toBeInTheDocument();
+    });
+
+    it('garde Pluie et mm/h pour de la pluie', () => {
+      renderPoint({ precipitation: 0.6, snowfall: 0, weatherCode: 61 });
+      expect(readingValue('Pluie')).toBe('0,6mm/h');
+      expect(screen.queryByText('Neige')).not.toBeInTheDocument();
+    });
   });
 });

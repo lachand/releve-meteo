@@ -2,7 +2,7 @@ import type { PhenomenonEpisode } from '../domain/phenomena';
 import type { LightningNear } from '../domain/lightning';
 import type { PollenPeak, RainAhead } from '../domain/weatherNotices';
 import { POLLEN_LABELS } from './airQualityPresentation';
-import { formatDayHour, formatInteger, formatOneDecimal } from './format';
+import { formatDayHour, formatInteger } from './format';
 import { MODEL_LABELS } from './modelLabels';
 import {
   PHENOMENON_LABELS,
@@ -10,6 +10,7 @@ import {
   episodePeriod,
   evidenceSentence,
 } from './phenomenaPresentation';
+import { cumulPhrase, rainNoticeSubject } from './precipitationPresentation';
 
 /*
  * Textes des notifications de risques, de pluie et de pollens : chacun nomme
@@ -32,9 +33,13 @@ export function violentSentence(episode: PhenomenonEpisode): string {
   return `${capitalize(episodePeriod(episode))}. ${evidenceSentence(episode)}${source}`;
 }
 
-/** « Pluie attendue dès lundi 13h selon AROME : 3,2 mm sur 24 h. » */
+/**
+ * « Pluie attendue dès lundi 13h selon AROME : 3,2 mm sur 24 h. » ; pour de la neige : « Neige attendue
+ * dès lundi 13h selon AROME : 2,2 cm de neige (3,2 mm d'eau) sur 24 h. »
+ */
 export function rainSentence(rain: RainAhead): string {
-  return `Pluie attendue dès ${formatDayHour(rain.start)} selon ${MODEL_LABELS[rain.model]}\u00a0: ${formatOneDecimal(rain.totalMm)}\u00a0mm sur 24\u00a0h.`;
+  const total = cumulPhrase({ waterMm: rain.totalMm, snowCm: rain.snowCm, phase: rain.phase });
+  return `${rainNoticeSubject(rain.startPhase)} dès ${formatDayHour(rain.start)} selon ${MODEL_LABELS[rain.model]}\u00a0: ${total} sur 24\u00a0h.`;
 }
 
 const lightningTime = new Intl.DateTimeFormat('fr-FR', {

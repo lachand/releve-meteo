@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { classifyPrecipitation, phaseInputOfPoint } from '../../domain/precipitationPhase';
 import type { ForecastBundle, Preferences } from '../../domain/types';
 import {
   MISSING,
@@ -12,6 +13,7 @@ import {
 import type { CascadeView } from '../hooks/useCascadeView';
 import { hourlyColumns } from '../hourlyColumns';
 import { MODEL_LABELS, modelColorVar } from '../modelPresentation';
+import { SNOW_WATER_NOTE, stripRowLabel } from '../precipitationPresentation';
 import { WeatherSymbol } from '../symbols/WeatherSymbol';
 import { WindArrow } from '../symbols/WindArrow';
 import { weatherCodeLabel } from '../weatherCodePresentation';
@@ -35,6 +37,9 @@ const PROBABILITY_WORTH_SHOWING = 10;
 /** Echelle de la barre de pluie : 8 mm/h remplit la case. */
 const RAIN_FULL_SCALE_MM = 8;
 
+/** Neige fraiche, cm, en dessous de laquelle la ligne de neige est omise : des traces, pas de la neige. */
+const SNOW_WORTH_SHOWING_CM = 0.1;
+
 export function HourlyStrip({
   bundle,
   cascade,
@@ -54,6 +59,14 @@ export function HourlyStrip({
   const showProbability = columns.some((c) => {
     const probability = c.point.precipitationProbability.value;
     return probability !== null && probability >= PROBABILITY_WORTH_SHOWING;
+  });
+  // Pluie, neige ou melange, heure par heure : lu dans les quantites, le code de temps en second.
+  const phases = columns.map((c) => classifyPrecipitation(phaseInputOfPoint(c.point)).phase);
+  const frozen = phases.some((phase) => phase === 'snow' || phase === 'mixed');
+  // Une ligne de neige seulement quand une heure en annonce une hauteur : jamais de 0 cm par defaut.
+  const showSnow = columns.some((c) => {
+    const snow = c.point.snowfall.value;
+    return snow !== null && snow >= SNOW_WORTH_SHOWING_CM;
   });
 
   return (
@@ -87,12 +100,13 @@ export function HourlyStrip({
             <th scope="row" className={styles.rowHead}>
               Temps
             </th>
-            {columns.map((c) => (
+            {columns.map((c, position) => (
               <td key={c.index} className={styles.col} data-new-day={c.newDay || undefined}>
                 <WeatherSymbol
                   code={c.point.weatherCode}
                   cloudCover={c.point.cloudCover.value}
                   isDay={c.point.isDay}
+                  phase={phases[position]}
                   size={30}
                 />
                 {weatherCodeLabel(c.point.weatherCode) === null && (
@@ -119,7 +133,7 @@ export function HourlyStrip({
           </tr>
           <tr>
             <th scope="row" className={styles.rowHead}>
-              Pluie
+              {stripRowLabel(phases)}
             </th>
             {columns.map((c) => {
               const mm = c.point.precipitation.value;
@@ -140,6 +154,29 @@ export function HourlyStrip({
               );
             })}
           </tr>
+          {showSnow && (
+            <tr>
+              <th scope="row" className={styles.rowHead}>
+                Neige
+              </th>
+              {columns.map((c) => {
+                const snow = c.point.snowfall.value;
+                return (
+                  <td key={c.index} className={styles.col} data-new-day={c.newDay || undefined}>
+                    <span
+                      data-donnee
+                      className={
+                        snow !== null && snow >= SNOW_WORTH_SHOWING_CM ? styles.wet : styles.dry
+                      }
+                    >
+                      {snow === null ? MISSING : formatCompact(snow)}
+                      {snow !== null && <span className="visually-hidden"> cm</span>}
+                    </span>
+                  </td>
+                );
+              })}
+            </tr>
+          )}
           {showProbability && (
             <tr>
               <th scope="row" className={styles.rowHead}>
@@ -214,6 +251,12 @@ export function HourlyStrip({
           </tr>
         </tbody>
       </table>
+      {(frozen || showSnow) && (
+        <p className={styles.legend}>
+          {SNOW_WATER_NOTE}
+          {showSnow && ' La ligne «\u00a0Neige\u00a0» est en centimètres.'}
+        </p>
+      )}
       <p className={styles.legend}>
         Vent en {unit}, rafales en petit. La flèche montre où va le vent, plus épaisse quand il
         forcit ; « du SO » dit d’où il vient. Un filet tireté marque chaque changement de modèle.

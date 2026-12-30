@@ -50,6 +50,7 @@ import {
   violentSentence,
   violentTitle,
 } from '../ui/noticePresentation';
+import { rainNoticeTitle } from '../ui/precipitationPresentation';
 import { sharedPlaceSearch } from '../ui/sharedPlace';
 import { loadLightningNear, readActiveMask } from './lightningWatch';
 import type { MaskReader } from './lightningWatch';
@@ -209,7 +210,11 @@ interface Notices {
     readonly title: string;
     readonly body: string;
   }[];
-  readonly rain: { readonly key: string; readonly sentence: string } | null;
+  readonly rain: {
+    readonly key: string;
+    readonly title: string;
+    readonly sentence: string;
+  } | null;
   readonly pollen: { readonly key: string; readonly sentence: string } | null;
 }
 
@@ -228,7 +233,14 @@ function noticesFor(
       title: `${placeLabel(entry)} · ${violentTitle(episode)}`,
       body: violentSentence(episode),
     })),
-    rain: rain === null ? null : { key: rainKey(id, rain.start), sentence: rainSentence(rain) },
+    rain:
+      rain === null
+        ? null
+        : {
+            key: rainKey(id, rain.start),
+            title: rainNoticeTitle(rain.startPhase),
+            sentence: rainSentence(rain),
+          },
     pollen:
       pollen.length === 0
         ? null
@@ -345,7 +357,7 @@ export async function collectWatchNotifications(
     if (instantRain && notices.rain !== null) {
       found.push({
         key: notices.rain.key,
-        title: `${placeLabel(entry)} · Pluie à venir`,
+        title: `${placeLabel(entry)} · ${notices.rain.title}`,
         body: notices.rain.sentence,
         url,
       });

@@ -369,6 +369,15 @@ describe('hourlyTable : les colonnes', () => {
     expect(comments.some((line) => line.includes('vent et rafales en kt'))).toBe(true);
   });
 
+  it("dit que les millimetres de pluie sont des millimetres d'eau, neige comprise en equivalent eau", () => {
+    const hourly = parts(hourlyTable([column('2026-09-28T14:00')], CONTEXT, 1).content).comments;
+    const unitsHourly = hourly.find((line) => line.includes('Unités')) ?? '';
+    expect(unitsHourly).toContain("pluie en mm d'eau (la neige y est comptée en équivalent eau)");
+    const daily = parts(dailyTable([day('2026-09-28')], null, CONTEXT).content).comments;
+    const unitsDaily = daily.find((line) => line.includes('Unités')) ?? '';
+    expect(unitsDaily).toContain("pluie en mm d'eau (la neige y est comptée en équivalent eau)");
+  });
+
   it("garde le code de temps d'un temps que l'application ne sait pas nommer, sans inventer d'etiquette", () => {
     const row = record(
       hourlyTable([column('2026-09-28T14:00', { weatherCode: 999 })], CONTEXT, 1).content,

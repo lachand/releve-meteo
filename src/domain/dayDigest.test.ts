@@ -11,6 +11,8 @@ function points(
   hour: (index: number) => {
     temperature?: number | null;
     rain?: number | null;
+    snow?: number | null;
+    code?: number | null;
     gust?: number | null;
   },
 ): AlertPoint[] {
@@ -20,6 +22,8 @@ function points(
       ...hourlyPoint(time, {
         temperature: 'temperature' in over ? (over.temperature ?? null) : 15,
         precipitation: 'rain' in over ? (over.rain ?? null) : 0,
+        snowfall: 'snow' in over ? (over.snow ?? null) : 0,
+        weatherCode: 'code' in over ? (over.code ?? null) : 1,
         windGust: 'gust' in over ? (over.gust ?? null) : 20,
       }),
       model: 'arome' as const,
@@ -42,8 +46,47 @@ describe('dayDigest', () => {
       tempMin: 10,
       tempMax: 33,
       rainMm: 1.2,
+      snowCm: 0,
+      phase: 'rain',
       gustMax: 62,
     });
+  });
+
+  it('dit neige quand l eau tombe en neige, avec la hauteur de neige en centimetres', () => {
+    // Heures 12 et 13 : 1 mm d eau et 0,7 cm de neige, soit toute l eau en neige.
+    const digest = dayDigest({
+      points: points((i) => ({
+        rain: i === 12 || i === 13 ? 1 : 0,
+        snow: i === 12 || i === 13 ? 0.7 : 0,
+      })),
+      now: NOW,
+    });
+    expect(digest?.rainMm).toBe(2);
+    expect(digest?.snowCm).toBeCloseTo(1.4);
+    expect(digest?.phase).toBe('snow');
+  });
+
+  it('dit melange quand la pluie et la neige tombent dans les 24 heures', () => {
+    const digest = dayDigest({
+      points: points((i) => ({
+        rain: i === 12 || i === 20 ? 1 : 0,
+        snow: i === 20 ? 0.7 : 0,
+      })),
+      now: NOW,
+    });
+    expect(digest?.rainMm).toBe(2);
+    expect(digest?.snowCm).toBeCloseTo(0.7);
+    expect(digest?.phase).toBe('mixed');
+  });
+
+  it('ne dit pas pluie quand rien ne dit ce qui tombe : phase inconnue, neige null', () => {
+    const digest = dayDigest({
+      points: points((i) => ({ rain: i === 12 ? 1 : 0, snow: null, code: 3 })),
+      now: NOW,
+    });
+    expect(digest?.rainMm).toBe(1);
+    expect(digest?.snowCm).toBeNull();
+    expect(digest?.phase).toBe('unknown');
   });
 
   it('ignore ce qui depasse la fenetre de 24 h ou precede l heure courante', () => {
@@ -63,7 +106,20 @@ describe('dayDigest', () => {
       points: points(() => ({ temperature: null, rain: null, gust: null })),
       now: NOW,
     });
-    expect(digest).toEqual({ tempMin: null, tempMax: null, rainMm: null, gustMax: null });
+    expect(digest).toEqual({
+      tempMin: null,
+      tempMax: null,
+      rainMm: null,
+      snowCm: 0,
+      phase: 'unknown',
+      gustMax: null,
+    });
+    // Sans aucune neige annoncee non plus : null, pas 0.
+    const bare = dayDigest({
+      points: points(() => ({ temperature: null, rain: null, snow: null, gust: null })),
+      now: NOW,
+    });
+    expect(bare?.snowCm).toBeNull();
   });
 
   it('ne rend rien sans point a venir', () => {

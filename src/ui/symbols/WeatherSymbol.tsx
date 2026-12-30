@@ -1,4 +1,6 @@
 import type { ReactElement } from 'react';
+import type { PrecipitationPhase } from '../../domain/precipitationPhase';
+import { MIXED_LABEL } from '../precipitationPresentation';
 import { weatherCodeLabel } from '../weatherCodePresentation';
 
 /*
@@ -275,6 +277,34 @@ function coverOf(code: 0 | 1 | 2 | 3, cloudCover: number | null): 0 | 1 | 2 | 3 
   return cloudCover < 85 ? 2 : 3;
 }
 
+/**
+ * Pluie et neige melees : deux gouttes encadrent un flocon, aux memes colonnes que trois gouttes. Aucun
+ * code WMO d'Open-Meteo ne le dit : il se lit dans les quantites (domain/precipitationPhase.ts).
+ */
+function MixedMarks() {
+  return (
+    <>
+      <g stroke={RAIN} strokeWidth={2.1}>
+        <path d="M11.8 22 l-1.6 4" />
+        <path d="M21.8 22 l-1.6 4" />
+      </g>
+      <Flake x={16} y={26.5} />
+    </>
+  );
+}
+
+function mixedBody(): ReactElement {
+  return (
+    <>
+      <RainCloud />
+      <MixedMarks />
+    </>
+  );
+}
+
+/** A partir de ce code, l'orage : le melange ne le remplace jamais. */
+const THUNDERSTORM_MIN_CODE = 95;
+
 function symbolBody(code: number, cloudCover: number | null, night: boolean): ReactElement | null {
   switch (code) {
     case 0:
@@ -397,6 +427,11 @@ interface WeatherSymbolProps {
    */
   readonly decorative?: boolean;
   readonly className?: string;
+  /**
+   * Phase deduite des quantites annoncees. Seul le melange change le dessin : une goutte et un flocon
+   * remplacent le symbole du code (sauf un code d'orage), que le code ait dit pluie, neige ou rien.
+   */
+  readonly phase?: PrecipitationPhase;
 }
 
 /** Pictogramme du temps, ou rien si le code est absent ou inconnu. */
@@ -407,16 +442,15 @@ export function WeatherSymbol({
   size = 28,
   decorative = false,
   className,
+  phase,
 }: WeatherSymbolProps) {
-  if (code === null) {
-    return null;
-  }
+  const mixed = phase === 'mixed' && (code === null || code < THUNDERSTORM_MIN_CODE);
   const night = isDay === false;
-  const body = symbolBody(code, cloudCover, night);
+  const body = mixed ? mixedBody() : code === null ? null : symbolBody(code, cloudCover, night);
   if (body === null) {
     return null;
   }
-  const label = weatherCodeLabel(code);
+  const label = mixed ? MIXED_LABEL : weatherCodeLabel(code);
   return (
     <svg
       className={className}
@@ -429,6 +463,7 @@ export function WeatherSymbol({
       strokeLinecap="round"
       data-symbol={code}
       data-night={night ? '' : undefined}
+      data-phase={mixed ? 'mixed' : undefined}
       {...(decorative || label === null
         ? { 'aria-hidden': true }
         : { role: 'img', 'aria-label': label })}

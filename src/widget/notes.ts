@@ -1,6 +1,12 @@
 import type { AlertPoint } from '../domain/alerts';
 import { evaluateAlerts } from '../domain/alerts';
 import { detectPhenomena } from '../domain/phenomena';
+import type { PrecipitationPhase } from '../domain/precipitationPhase';
+import {
+  classifyPrecipitation,
+  phaseInputOfPoint,
+  summarizePrecipitation,
+} from '../domain/precipitationPhase';
 import { modelSpreadAt, evaluateSpreadAlerts } from '../domain/spreadAlerts';
 import { leadHoursFrom, localIsoFromUtc } from '../domain/time';
 import type { LocalIsoHour, ModelId } from '../domain/types';
@@ -25,6 +31,7 @@ import {
   PHENOMENON_LABELS,
   RISK_LABELS,
 } from '../ui/phenomenaPresentation';
+import { cumulPhrase, precipitationHeading } from '../ui/precipitationPresentation';
 import {
   VIGILANCE_LEVEL_WORDS,
   VIGILANCE_PHENOMENON_LABELS,
@@ -81,8 +88,14 @@ function whenPhrase(time: LocalIsoHour, now: Date): string {
 export interface NextRain {
   /** Premiere heure pluvieuse dans la fenetre, null quand il ne pleut pas. */
   readonly start: LocalIsoHour | null;
-  /** Cumul sur la fenetre, mm ; les heures sans valeur ne comptent pas. */
+  /** Eau tombee sur la fenetre, mm (neige en equivalent eau) ; les heures sans valeur ne comptent pas. */
   readonly totalMm: number;
+  /** Neige fraiche sur la fenetre, cm ; null quand aucune heure n'en annonce la hauteur. */
+  readonly snowCm: number | null;
+  /** Ce qui tombe a la premiere heure pluvieuse (« dry » quand il ne pleut pas). */
+  readonly startPhase: PrecipitationPhase;
+  /** Ce qui tombe sur la fenetre. */
+  readonly phase: PrecipitationPhase;
   /** Modele qui porte la premiere heure pluvieuse, ou la premiere heure connue. */
   readonly model: ModelId;
 }
@@ -102,10 +115,38 @@ export function nextRain(points: readonly AlertPoint[], now: Date): NextRain | n
     return null;
   }
   const first = known.find((point) => (point.precipitation.value ?? 0) >= RAIN_HOUR_MM);
+  const summary = summarizePrecipitation(window.map(phaseInputOfPoint));
   return {
     start: first?.time ?? null,
     totalMm: known.reduce((sum, point) => sum + (point.precipitation.value ?? 0), 0),
+    snowCm: summary.snowCm,
+    startPhase: first === undefined ? 'dry' : classifyPrecipitation(phaseInputOfPoint(first)).phase,
+    phase: summary.phase,
     model: (first ?? firstKnown).model,
+  };
+}
+
+/** La note de pluie, de neige ou de temps sec des NOTE_RAIN_HOURS prochaines heures, source dite. */
+export function rainNote(rain: NextRain, now: Date): WidgetNote {
+  const source = `selon ${MODEL_LABELS[rain.model]}`;
+  if (rain.start === null) {
+    return {
+      kind: 'rain',
+      level: 'info',
+      text: `Pas de pluie sur les ${NOTE_RAIN_HOURS} prochaines heures, ${source}.`,
+      short: `Sec sur ${NOTE_RAIN_HOURS} h`,
+    };
+  }
+  const when = `${precipitationHeading(rain.startPhase)} ${whenPhrase(rain.start, now)}`;
+  const total = cumulPhrase(
+    { waterMm: rain.totalMm, snowCm: rain.snowCm, phase: rain.phase },
+    formatCompact,
+  );
+  return {
+    kind: 'rain',
+    level: 'info',
+    text: `${when}, ${total} sur ${NOTE_RAIN_HOURS} h, ${source}.`,
+    short: when,
   };
 }
 
@@ -169,22 +210,7 @@ export function widgetNotes(input: {
   // 4. La pluie des 24 prochaines heures, ou son absence.
   const rain = nextRain(points, now);
   if (rain !== null) {
-    const source = `selon ${MODEL_LABELS[rain.model]}`;
-    notes.push(
-      rain.start === null
-        ? {
-            kind: 'rain',
-            level: 'info',
-            text: `Pas de pluie sur les ${NOTE_RAIN_HOURS} prochaines heures, ${source}.`,
-            short: `Sec sur ${NOTE_RAIN_HOURS} h`,
-          }
-        : {
-            kind: 'rain',
-            level: 'info',
-            text: `Pluie ${whenPhrase(rain.start, now)}, ${formatCompact(rain.totalMm)} mm sur ${NOTE_RAIN_HOURS} h, ${source}.`,
-            short: `Pluie ${whenPhrase(rain.start, now)}`,
-          },
-    );
+    notes.push(rainNote(rain, now));
   }
 
   // 5. Ce que vaut ici le modele retenu, mesure sur les 30 derniers jours.

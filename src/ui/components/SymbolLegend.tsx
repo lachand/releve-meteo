@@ -1,3 +1,4 @@
+import { MIXED_LABEL } from '../precipitationPresentation';
 import { WeatherSymbol } from '../symbols/WeatherSymbol';
 import { WindArrow } from '../symbols/WindArrow';
 import { weatherCodeLabel } from '../weatherCodePresentation';
@@ -31,6 +32,10 @@ export function SymbolLegend() {
             <span>{weatherCodeLabel(code)}</span>
           </li>
         ))}
+        <li className={styles.item}>
+          <WeatherSymbol code={61} phase="mixed" size={32} decorative />
+          <span>{MIXED_LABEL}</span>
+        </li>
         {NIGHT_CODES.map((code) => (
           <li key={`nuit-${code}`} className={styles.item}>
             <WeatherSymbol code={code} isDay={false} size={32} decorative />
@@ -48,8 +53,10 @@ export function SymbolLegend() {
       </ul>
       <p className={styles.note}>
         Plus il y a de gouttes ou de flocons, plus la pluie ou la neige est forte ; un cristal de
-        glace signale le verglas. La flèche montre où va le vent et s’épaissit quand il forcit ; le
-        texte « du SO » dit d’où il vient, comme dans les bulletins.
+        glace signale le verglas. Une goutte et un flocon côte à côte disent un mélange de pluie et
+        de neige, que Relevé lit dans les quantités annoncées : aucun code de temps ne le dit. La
+        flèche montre où va le vent et s’épaissit quand il forcit ; le texte « du SO » dit d’où il
+        vient, comme dans les bulletins.
       </p>
     </div>
   );

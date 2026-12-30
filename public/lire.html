@@ -227,6 +227,35 @@
       </section>
 
       <section>
+        <h2>Pluie, neige et millimètres</h2>
+        <p>
+          Les <strong>millimètres sont des millimètres d’eau</strong>. Pour la neige, ils disent
+          l’eau qu’elle donnerait fondue, comme pour la pluie : « 2 mm d’eau » peut être 2 mm de
+          pluie ou de la neige qui fondrait en 2 mm. La hauteur de
+          <strong>neige fraîche</strong> est une autre grandeur, donnée à part, en
+          <strong>centimètres</strong>. Open-Meteo la calcule à un rapport fixe, 0,7 cm de neige par
+          millimètre d’eau (7 cm de neige pour 10 mm d’eau) : c’est le rapport du modèle, pas celui
+          du terrain. Une neige froide et légère fait plus de centimètres, une neige lourde et
+          humide moins.
+        </p>
+        <p>
+          Relevé dit ce que la <strong>prévision du modèle</strong> annonce de l’eau qui tombe, et
+          rien de plus : de la pluie, de la neige, ou de la pluie et de la neige mêlées. Aucun code
+          de temps ne dit le mélange, il se lit donc dans les quantités. Quand au plus un dixième de
+          l’eau tombe en neige, c’est de la pluie ; quand au moins neuf dixièmes, de la neige ;
+          entre les deux, un mélange (un symbole à part, une goutte, un flocon, une goutte). Ces
+          deux seuils sont un choix de Relevé, pas une valeur du modèle. Quand le code de temps et
+          les quantités se contredisent, Relevé dit le mélange : le modèle annonce les deux. Quand
+          rien ne dit ce qui tombe, l’écran écrit « précipitations » et non « pluie ».
+        </p>
+        <p>
+          C’est une lecture de la prévision, jamais une observation : le radar de pluie n’est pas
+          concerné, et sa teinte « neige » dit seulement où il neige. Pour la pluie ou le temps sec,
+          rien n’a changé dans les phrases.
+        </p>
+      </section>
+
+      <section>
         <h2>Le bulletin à une autre heure</h2>
         <p>
           Sous « Maintenant », la feuille « Quand ? » répond à « et ce soir ? demain à 14 h ? ». Une
@@ -490,9 +519,9 @@
             culture ni celle de votre jardin. Le bilan du jour est la pluie du jour moins l’ET0 du
             jour, en millimètres, chacune arrondie au dixième ; celui des sept jours est la somme
             des sept bilans, donné seulement si les sept jours ont leurs 24 heures. La pluie est
-            celle d’ICON, comme l’ET0 : elle peut différer de celle du modèle retenu. Un bilan
-            négatif veut dire que l’air pourrait reprendre plus d’eau que la pluie n’en apporte ; il
-            ne dit rien de l’eau du sol.
+            celle d’ICON, comme l’ET0 (le cumul d’eau, neige fondue comprise) : elle peut différer
+            de celle du modèle retenu. Un bilan négatif veut dire que l’air pourrait reprendre plus
+            d’eau que la pluie n’en apporte ; il ne dit rien de l’eau du sol.
           </dd>
           <dt>Ce que le modèle ne donne pas</dt>
           <dd>

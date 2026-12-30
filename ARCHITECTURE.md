@@ -472,7 +472,7 @@ Catalogue déclaratif, seule source de connaissance par modèle : libellé, prod
 
 ### 3.10 `phenomena.ts`
 
-`detectPhenomena(points)` regroupe en épisodes les heures à risque (deux heures calmes ou moins entre deux heures à risque : même épisode) pour huit phénomènes, chacun avec ses seuils nommés (`PHENOMENON_THRESHOLDS`) et sa valeur de pointe : orage (code 95-99, CAPE 500 / 1000 / 2000 J/kg avec pluie), forte pluie (4 et 7,6 mm/h), neige (cumul horaire ou code), pluie verglaçante (codes 56/57/66/67, ou pluie sans neige par température négative), gel (2, 0, -5 °C), brouillard (visibilité 1000 / 200 m, code 45/48, ou air saturé et vent faible), vent fort (rafales 60 / 80 / 100 km/h), chaleur (30 / 33 / 36 °C). Chaque épisode porte le modèle de son point de pointe.
+`detectPhenomena(points)` regroupe en épisodes les heures à risque (deux heures calmes ou moins entre deux heures à risque : même épisode) pour huit phénomènes, chacun avec ses seuils nommés (`PHENOMENON_THRESHOLDS`) et sa valeur de pointe : orage (code 95-99, CAPE 500 / 1000 / 2000 J/kg avec pluie), forte pluie (4 et 7,6 mm/h), neige (cumul horaire ou code), pluie verglaçante (codes 56/57/66/67, ou pluie sans neige par température négative), gel (2, 0, -5 °C), brouillard (visibilité 1000 / 200 m, code 45/48, ou air saturé et vent faible), vent fort (rafales 60 / 80 / 100 km/h), chaleur (30 / 33 / 36 °C). Chaque épisode porte le modèle de son point de pointe. Les codes de neige viennent de `precipitationPhase.ts` (§3.30), qui lit en plus le mélange de pluie et de neige.
 
 ### 3.11 `ensemble.ts`, `nowcast.ts`, `dailyBlend.ts`
 
@@ -993,6 +993,34 @@ export function altitudeGapMetres(station: ObsStation, elevation: number): numbe
 - **Le choix de la station est déterministe** : `nearbyStations` garde les stations à **50 km ou moins**, de la plus proche à la plus lointaine, **à distance égale par numéro**. La distance est arrondie au dixième de kilomètre et **c'est cette valeur qui se compare au rayon** : celle que l'écran montre est celle qui a décidé. Le client en lit trois au plus (`probeCount`), l'une après l'autre : **trois stations sans capteur plus proches qu'une qui mesure la cacheraient** (limite connue, dite par la fiche ; pour Lyon, Tête d'Or ne mesure pas le sol et Bron le mesure, voir §4.26).
 - **Âge** : une mesure est dite **ancienne** au-delà de 90 minutes et **n'est plus utilisée** au-delà de 180 minutes ou quand elle ne dit rien du sol ni de la neige (`isUsable`). Ces deux seuils sont des choix de l'application, pas des valeurs du service ; une mesure datée du futur (horloge décalée) vaut 0 minute. La lecture réelle a rendu, à 11 h 05 UTC, la mesure de 10 h 00 (`reference_time` à 10 h 10) : **la mesure de H heures n'est sans doute publiée qu'à H h 10**, donc au plus 70 minutes d'âge avant la suivante, sous le seuil de 90 minutes (une seule lecture ne le prouve pas ; un essai garde ce raisonnement).
 - Tests : `stationObs.test.ts` (**29, 100 % de couverture**, écrits avant le module), les distances de référence recalculées à part (Python, rayon de 6 371 km) ; les quatre stations des essais sont des **lignes réelles de la liste** du service (`tests/fixtures/stationObs.ts`, lue le 29 décembre 2026) ; la mesure horaire des essais est **la copie de l'enregistrement réel de Lyon-Bron** (une station qui mesure le sol) ou, sans aucune valeur de sol ni de neige, **de Lyon-Tête d'Or** (une station qui ne le mesure pas), lus le 29 décembre 2026 (`tests/fixtures/stationObs.ts`, `tests/fixtures/live/meteofrance-obs-horaire-lyon-bron.json` et `tests/fixtures/live/meteofrance-obs-horaire-lyon-tete-d-or.json`, voir §4.26), dont seuls changent la station, les instants et les valeurs de sol et de neige.
+
+### 3.30 `precipitationPhase.ts`
+
+Pluie, neige ou pluie et neige mêlées (K15) : ce que la prévision d'un modèle dit de la phase de l'eau qui tombe. Pur : aucune horloge, aucune dépendance. Il lit trois grandeurs d'une heure ou d'un jour **du même modèle** (le cumul en mm d'eau, la neige en cm, le code de temps) et rend une phase. Aucune n'est une mesure : c'est une lecture de la prévision, et l'écran le dit.
+
+```ts
+export const SNOW_CM_PER_MM_WATER: 0.7;   // rapport fixe d'Open-Meteo : 7 cm de neige pour 10 mm d'eau
+export const WET_MIN_MM: 0.1;             // une heure ou un jour est mouillé à partir de là
+export const MIXED_SNOW_SHARE: { min: 0.1; max: 0.9 };
+export const SNOW_WEATHER_CODES: ReadonlySet<number>;   // 71, 73, 75, 77, 85, 86 ; `phenomena.ts` les importe
+export type PrecipitationPhase = 'dry' | 'rain' | 'snow' | 'mixed' | 'unknown';
+export interface PhaseInput { precipitationMm: number | null; snowfallCm: number | null; weatherCode: number | null }
+export interface PhaseReading { phase: PrecipitationPhase; snowShare: number | null; basis: 'amounts' | 'code' | null }
+export interface PrecipitationSummary { waterMm: number | null; snowCm: number | null; phase: PrecipitationPhase }
+export function classifyPrecipitation(input: PhaseInput): PhaseReading;
+export function summarizePrecipitation(hours: readonly PhaseInput[]): PrecipitationSummary;
+export function phaseInputOfPoint(point: Pick<HourlyPoint, 'precipitation' | 'snowfall' | 'weatherCode'>): PhaseInput;
+export function phaseInputOfDay(day: Pick<DailyPoint, 'precipitationSum' | 'snowfallSum' | 'weatherCode'>): PhaseInput;
+```
+
+- **Les millimètres sont des millimètres d'eau.** `precipitation` d'Open-Meteo est le total de la pluie, des averses et de la neige, la neige comptée en équivalent eau ; `snowfall` est la hauteur de neige fraîche en **centimètres**, au rapport fixe de 0,7 cm par mm (« 7 cm snow = 10 mm precipitation water equivalent »). Ce rapport est celui du modèle, pas celui du terrain.
+- **La phase se lit d'abord dans les quantités.** La part de l'eau tombée en neige vaut `(snowfallCm / 0,7) / precipitationMm`, **plafonnée à 1** ; jusqu'à 10 % c'est de la pluie, à partir de 90 % de la neige, entre les deux un **mélange** (`MIXED_SNOW_SHARE`, deux seuils de Relevé, bornes comprises, avec une tolérance de 1e-9 : 5,67 cm sur 9 mm font 0,8999999999999999 en virgule flottante). Sous 0,1 mm, **sec**, quel que soit le code.
+- **Le code de temps ne vient qu'après.** Sans cumul ou sans neige annoncés, il ne sait dire que pluie (51 à 57, 61 à 67, 80 à 82, 95 à 99) ou neige (71 à 77, 85, 86). **Un code que les quantités ne confirment pas donne le mélange** (le modèle annonce les deux). Aucun code d'Open-Meteo ne dit le mélange (ni le 68 ni le 69 de la table OMM) : **il ne se lit que dans les quantités**.
+- **Rien de connu, phase inconnue.** `unknown` se dit « précipitations », jamais « pluie » par défaut ; une heure sans cumul ni code est sautée par `summarizePrecipitation` (comme dans les autres cumuls : l'absence de donnée n'est ni du sec ni de la pluie).
+- **Une fenêtre** (les 24 heures d'une alerte, un jour de trois heures en trois heures) : mélange si une heure l'est ou si la pluie et la neige s'y trouvent ; inconnue si une heure mouillée n'a pas de phase ; sinon la phase commune ; sinon sèche si toutes les heures le sont, inconnue s'il n'y a rien.
+- **`null` n'est pas `0`** : `waterMm` et `snowCm` valent `null` quand **aucune** heure n'a de valeur, jamais zéro ; une neige annoncée à 0 est une valeur.
+- **Qui s'en sert** : `dayDigest.ts` (`snowCm`, `phase` du résumé d'un lieu), `weatherNotices.ts` (`RainAhead.snowCm`, `.startPhase`, `.phase`), `phenomena.ts` (les codes de neige) et, dans `src/widget/`, `notes.ts`. La présentation (pur, `src/ui/`) : `precipitationPresentation.ts` (les phrases, la note « Les millimètres sont des millimètres d'eau », les titres de ligne, d'alerte et de notification) ; l'interface s'en sert dans `NowPanel`, `HourlyStrip`, `DailyList`, `WeatherSymbol` (le symbole du mélange, `phase="mixed"`) et `SymbolLegend`.
+- Tests : `precipitationPhase.test.ts` (**62, 100 % de couverture**, écrits avant le module), `precipitationPresentation.test.ts` (22) ; 50 mutations dont 46 détectées au premier passage, 2 survivantes tuées par un essai ajouté (les bornes sans la tolérance d'arrondi), 2 équivalentes (BACKLOG, « Écarts constatés »).
 
 ## 4. Couche données
 

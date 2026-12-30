@@ -42,12 +42,25 @@ function ready(
 }
 
 const SNAPSHOTS: readonly FavouriteSnapshot[] = [
-  ready('Lyon', 21.4, { tempMin: 12, tempMax: 22, rainMm: 4.2, gustMax: 48 }),
-  ready('Brest', 15.6, { tempMin: 11, tempMax: 16, rainMm: 0, gustMax: 71 }, 'ecmwf', 'Chez nous'),
+  ready('Lyon', 21.4, {
+    tempMin: 12,
+    tempMax: 22,
+    rainMm: 4.2,
+    snowCm: 0,
+    phase: 'rain',
+    gustMax: 48,
+  }),
+  ready(
+    'Brest',
+    15.6,
+    { tempMin: 11, tempMax: 16, rainMm: 0, snowCm: 0, phase: 'dry', gustMax: 71 },
+    'ecmwf',
+    'Chez nous',
+  ),
   ready(
     'Nice',
     null,
-    { tempMin: null, tempMax: null, rainMm: null, gustMax: null },
+    { tempMin: null, tempMax: null, rainMm: null, snowCm: null, phase: 'unknown', gustMax: null },
     'arome',
     null,
     null,
@@ -174,7 +187,7 @@ describe('FavouritesTable', () => {
           ready(
             'Pluvieux',
             12,
-            { tempMin: 9, tempMax: 13, rainMm: 6, gustMax: 40 },
+            { tempMin: 9, tempMax: 13, rainMm: 6, snowCm: 0, phase: 'rain', gustMax: 40 },
             'arome',
             null,
             63,
@@ -182,7 +195,7 @@ describe('FavouritesTable', () => {
           ready(
             'Inconnu',
             12,
-            { tempMin: 9, tempMax: 13, rainMm: 0, gustMax: 40 },
+            { tempMin: 9, tempMax: 13, rainMm: 0, snowCm: 0, phase: 'dry', gustMax: 40 },
             'arome',
             null,
             1234,

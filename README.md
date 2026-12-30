@@ -83,6 +83,17 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   il en a complété un autre, le modèle donneur. Une valeur absente est une
   cellule vide, jamais 0. Fabriqué sur l'appareil, téléchargé sur le web, remis
   à la feuille de partage dans l'application Android ; rien n'est envoyé.
+- **Pluie, neige, pluie et neige mêlées.** Les millimètres affichés sont des
+  millimètres d'eau, la neige y étant comptée en équivalent eau ; la neige
+  fraîche s'écrit à part, en centimètres, au rapport fixe d'Open-Meteo de 0,7
+  cm par millimètre d'eau (un rapport de modèle, pas une mesure de terrain).
+  La phase se lit dans les quantités annoncées : pluie, neige, ou « pluie et
+  neige mêlées » (un symbole à part, une goutte et un flocon), jamais « de
+  pluie » sous un symbole de neige ; quand rien ne dit ce qui tombe, l'écran
+  dit « précipitations ». Sur Maintenant, le relevé horaire, les jours, le
+  résumé des lieux suivis, l'alerte « pluie ou neige à venir » et la note de
+  pluie du widget. Pas encore sur les autres surfaces ni sur la ligne
+  « Sur 24 h » que l'application Android écrit elle-même (BACKLOG, K15).
 - **Juger les modèles chez vous.** « Qu'y a-t-il dehors ? », sous
   « Maintenant » : un geste (il pleut, sec, brouillard, neige) fige ce que
   chaque modèle prévoyait pour l'heure, et le dit tout de suite. Dans

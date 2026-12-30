@@ -1,5 +1,11 @@
 import type { PhenomenonEpisode, PhenomenonKind } from './phenomena';
 import type { AlertPoint } from './alerts';
+import type { PrecipitationPhase } from './precipitationPhase';
+import {
+  classifyPrecipitation,
+  phaseInputOfPoint,
+  summarizePrecipitation,
+} from './precipitationPhase';
 import { localIsoFromUtc, leadHoursFrom } from './time';
 import type { LocalIsoHour } from './types';
 
@@ -116,8 +122,14 @@ export const RAIN_TOTAL_HOURS = 24;
 export interface RainAhead {
   /** Premiere heure pluvieuse dans les prochaines heures. */
   readonly start: LocalIsoHour;
-  /** Cumul sur RAIN_TOTAL_HOURS, mm. */
+  /** Eau tombee sur RAIN_TOTAL_HOURS, mm : pluie, averses et neige en equivalent eau. */
   readonly totalMm: number;
+  /** Neige fraiche sur la meme fenetre, cm ; null quand aucune heure n'en annonce la hauteur. */
+  readonly snowCm: number | null;
+  /** Ce qui tombe a la premiere heure pluvieuse : le sujet de « Pluie attendue dès ... ». */
+  readonly startPhase: PrecipitationPhase;
+  /** Ce qui tombe sur toute la fenetre : le mot du cumul. */
+  readonly phase: PrecipitationPhase;
   /** Modele qui porte la premiere heure pluvieuse. */
   readonly model: AlertPoint['model'];
 }
@@ -142,7 +154,15 @@ export function rainAhead(points: readonly AlertPoint[], now: Date): RainAhead |
     return null;
   }
   const totalMm = upcoming.reduce((sum, point) => sum + (point.precipitation.value ?? 0), 0);
-  return { start: first.time, totalMm, model: first.model };
+  const window = summarizePrecipitation(upcoming.map(phaseInputOfPoint));
+  return {
+    start: first.time,
+    totalMm,
+    snowCm: window.snowCm,
+    startPhase: classifyPrecipitation(phaseInputOfPoint(first)).phase,
+    phase: window.phase,
+    model: first.model,
+  };
 }
 
 /** Une pluie a venir est notifiee une fois par lieu et par plage de six heures. */

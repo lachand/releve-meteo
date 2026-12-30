@@ -79,7 +79,7 @@ function NoticeSettings({ watch }: { readonly watch: BackgroundWatch }) {
           checked={notify.rain}
           onChange={(event) => setNotify({ rain: event.target.checked })}
         />
-        <span>Pluie à venir : au plus tard dans les trois heures en mode immédiat.</span>
+        <span>Pluie ou neige à venir : au plus tard dans les trois heures en mode immédiat.</span>
       </label>
       <label className={styles.checkRow}>
         <input

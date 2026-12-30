@@ -182,7 +182,7 @@ const FORMAT_LINE =
   'Format : séparateur virgule ; décimale point ; UTF-8 ; les lignes qui commencent par # sont des commentaires';
 
 function unitsLine(unit: Preferences['units']['wind'], wind: string): string {
-  return `Unités : température en °C ; pluie en mm ; ${wind} en ${windUnitLabel(unit)} ; direction du vent en degrés (d'où il vient ; 0 nord ; 90 est). Cellule vide : valeur absente (jamais 0)`;
+  return `Unités : température en °C ; pluie en mm d'eau (la neige y est comptée en équivalent eau) ; ${wind} en ${windUnitLabel(unit)} ; direction du vent en degrés (d'où il vient ; 0 nord ; 90 est). Cellule vide : valeur absente (jamais 0)`;
 }
 
 function windSuffix(unit: Preferences['units']['wind']): string {

@@ -1,3 +1,4 @@
+import { SNOW_WEATHER_CODES } from './precipitationPhase';
 import type { HourlyPoint, LocalIsoHour, ModelId } from './types';
 
 /*
@@ -50,7 +51,6 @@ const LEVEL_RANK: Readonly<Record<RiskLevel, number>> = { low: 1, moderate: 2, h
 
 const THUNDER_CODES = new Set([95, 96, 99]);
 const FREEZING_CODES = new Set([56, 57, 66, 67]);
-const SNOW_CODES = new Set([71, 73, 75, 77, 85, 86]);
 const FOG_CODES = new Set([45, 48]);
 
 export interface HourlyRisk {
@@ -125,7 +125,10 @@ function snowAt(p: Point): HourlyRisk | null {
   if (snow !== null && snow >= t.moderateCmH) {
     return { level: 'moderate', value: snow };
   }
-  if ((snow !== null && snow > 0) || (p.weatherCode !== null && SNOW_CODES.has(p.weatherCode))) {
+  if (
+    (snow !== null && snow > 0) ||
+    (p.weatherCode !== null && SNOW_WEATHER_CODES.has(p.weatherCode))
+  ) {
     return { level: 'low', value: snow };
   }
   return null;

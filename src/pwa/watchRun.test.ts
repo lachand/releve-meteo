@@ -295,6 +295,7 @@ describe('collectWatchNotifications', () => {
     function forecastWith(patch: {
       gusts?: Record<number, number>;
       rain?: Record<number, number>;
+      snow?: Record<number, number>;
     }) {
       const hourly: Record<string, unknown> = { ...forecastLyon.hourly };
       for (const key of Object.keys(hourly)) {
@@ -307,6 +308,9 @@ describe('collectWatchNotifications', () => {
         }
         if (key.startsWith('precipitation_') && !key.includes('probability')) {
           hourly[key] = values.map((_, i) => patch.rain?.[i] ?? 0);
+        }
+        if (patch.snow !== undefined && key.startsWith('snowfall_')) {
+          hourly[key] = values.map((_, i) => patch.snow?.[i] ?? 0);
         }
       }
       return { ...forecastLyon, hourly };
@@ -377,6 +381,24 @@ describe('collectWatchNotifications', () => {
       expect(
         await collectWatchNotifications(state([NO_RULES], known, false, settings), NOW),
       ).toEqual([]);
+    });
+
+    it('des la detection : la neige qui arrive dit neige, en centimetres, et non pluie', async () => {
+      server.use(
+        http.get(FORECAST_URL, () =>
+          HttpResponse.json(forecastWith({ rain: { 41: 2 }, snow: { 41: 1.4 } })),
+        ),
+      );
+      const settings = { rain: true, mode: 'instant' } as const;
+      const found = await collectWatchNotifications(state([NO_RULES], {}, false, settings), NOW);
+      expect(found).toHaveLength(1);
+      expect(found[0]).toMatchObject({
+        key: `pluie|${ID}|2026-09-28|2`,
+        title: 'Lyon · Neige à venir',
+      });
+      expect(found[0]?.body).toMatch(
+        /^Neige attendue dès lundi 17h selon [A-Z].*1,4.cm de neige \(2,0.mm d’eau\) sur 24.h\.$/u,
+      );
     });
 
     it('des la detection : la pluie qui arrive dans les trois heures, une fois par plage de six heures', async () => {

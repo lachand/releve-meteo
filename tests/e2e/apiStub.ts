@@ -10,6 +10,8 @@ import { withGustsAndSnow } from '../fixtures/gridExtras';
 import type { RawGridPoint } from '../fixtures/gridExtras';
 import { shiftedRelay } from '../fixtures/relay';
 import { shiftedObservations, withoutStations } from '../fixtures/river';
+import { withSnow } from '../fixtures/snowForecast';
+import type { RawForecast } from '../fixtures/snowForecast';
 import { soilResponse } from '../fixtures/soil';
 import type { RelayFile } from '../fixtures/relay';
 import { stationPointPayload } from '../fixtures/stationPoint';
@@ -55,6 +57,13 @@ export interface StubOptions {
   readonly clock?: 'fixed' | 'external';
   /** Fait echouer la prevision principale (etat d'erreur). */
   readonly failForecast?: boolean;
+  /**
+   * De la neige, puis un melange de pluie et de neige, dans la prevision principale : la capture reelle
+   * de Lyon avec des heures et deux jours reecrits A LA MAIN (tests/fixtures/snowForecast.ts, pas une
+   * capture : aucune capture versionnee ne porte de neige). Le 28 septembre de 15 h a 20 h et le 29 de
+   * 6 h a 10 h.
+   */
+  readonly forecastSnow?: boolean;
   /** Fait echouer la verification (exercice du repli). */
   readonly failVerification?: boolean;
   /**
@@ -262,6 +271,10 @@ export async function stubApis(page: Page, options: StubOptions = {}): Promise<v
     }
     if (options.failForecast === true) {
       return route.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } });
+    }
+    if (options.forecastSnow === true) {
+      const body = JSON.parse(fixture('forecast-lyon.json').toString('utf-8')) as RawForecast;
+      return route.fulfill(json(Buffer.from(JSON.stringify(withSnow(body)))));
     }
     return route.fulfill(json(fixture('forecast-lyon.json')));
   });

@@ -9,7 +9,7 @@ import type { VigilanceWarning } from '../domain/vigilance';
 import type { WatchEntry } from '../domain/watch';
 import { loadEntryForecast } from '../pwa/watchRun';
 import type { EntryForecast } from '../pwa/watchRun';
-import { NOTE_RAIN_HOURS, WIDGET_NOTES_MAX, nextRain, widgetNotes } from './notes';
+import { NOTE_RAIN_HOURS, WIDGET_NOTES_MAX, nextRain, rainNote, widgetNotes } from './notes';
 
 // 15 h 27 locale le 28 septembre 2026 : l'instant des fixtures enregistrees.
 const NOW = new Date('2026-09-28T13:27:00Z');
@@ -43,9 +43,12 @@ async function forecastOf(entry: WatchEntry): Promise<EntryForecast> {
 }
 
 const TIMELINE = buildHourlyTimeline('2026-09-28T15:00', 40);
-function rainPoints(rain: (index: number) => number | null): AlertPoint[] {
+function rainPoints(
+  rain: (index: number) => number | null,
+  extra: (index: number) => { snowfall?: number | null; weatherCode?: number | null } = () => ({}),
+): AlertPoint[] {
   return TIMELINE.map((time, index) => ({
-    ...hourlyPoint(time, { precipitation: rain(index) }),
+    ...hourlyPoint(time, { precipitation: rain(index), ...extra(index) }),
     model: 'arome' as const,
   }));
 }
@@ -58,6 +61,32 @@ describe('nextRain', () => {
     );
     expect(rain).toMatchObject({ start: '2026-09-28T18:00', model: 'arome' });
     expect(rain?.totalMm).toBeCloseTo(3.2);
+  });
+
+  it('dit la phase de la premiere heure et de la fenetre, et la neige annoncee', () => {
+    expect(
+      nextRain(
+        rainPoints((i) => (i === 3 ? 1.2 : i === 10 ? 2 : 0)),
+        NOW,
+      ),
+    ).toMatchObject({ startPhase: 'rain', phase: 'rain', snowCm: 0 });
+    const snow = nextRain(
+      rainPoints(
+        (i) => (i === 3 ? 1 : 0),
+        (i) => ({ snowfall: i === 3 ? 0.7 : 0 }),
+      ),
+      NOW,
+    );
+    expect(snow).toMatchObject({ startPhase: 'snow', phase: 'snow' });
+    expect(snow?.snowCm).toBeCloseTo(0.7);
+    const mixed = nextRain(
+      rainPoints(
+        (i) => (i === 3 ? 1 : i === 10 ? 2 : 0),
+        (i) => ({ snowfall: i === 10 ? 1.4 : 0 }),
+      ),
+      NOW,
+    );
+    expect(mixed).toMatchObject({ startPhase: 'rain', phase: 'mixed' });
   });
 
   it('dit le temps sec quand aucune heure n atteint le seuil', () => {
@@ -91,6 +120,61 @@ describe('nextRain', () => {
     );
     expect(rain?.start).toBeNull();
     expect(rain?.totalMm).toBe(0);
+  });
+});
+
+describe('rainNote', () => {
+  const base = { start: '2026-09-28T18:00', totalMm: 3.2, snowCm: 0, model: 'arome' } as const;
+
+  it('garde le texte d avant pour la pluie', () => {
+    expect(rainNote({ ...base, startPhase: 'rain', phase: 'rain' }, NOW)).toEqual({
+      kind: 'rain',
+      level: 'info',
+      text: 'Pluie à 18h, 3,2\u00a0mm sur 24 h, selon AROME.',
+      short: 'Pluie à 18h',
+    });
+  });
+
+  it('dit neige, en centimetres, avec l eau qu elle donne fondue', () => {
+    expect(rainNote({ ...base, snowCm: 2.24, startPhase: 'snow', phase: 'snow' }, NOW)).toEqual({
+      kind: 'rain',
+      level: 'info',
+      text: 'Neige à 18h, 2,2\u00a0cm de neige (3,2\u00a0mm d’eau) sur 24 h, selon AROME.',
+      short: 'Neige à 18h',
+    });
+  });
+
+  it('dit pluie et neige pour un melange, precipitations quand la phase est inconnue', () => {
+    expect(rainNote({ ...base, snowCm: 1.4, startPhase: 'rain', phase: 'mixed' }, NOW).text).toBe(
+      'Pluie à 18h, 3,2\u00a0mm d’eau, pluie et neige mêlées (dont 1,4\u00a0cm de neige) sur 24 h, selon AROME.',
+    );
+    expect(
+      rainNote({ ...base, snowCm: null, startPhase: 'unknown', phase: 'unknown' }, NOW),
+    ).toMatchObject({
+      text: 'Précipitations à 18h, 3,2\u00a0mm de précipitations sur 24 h, selon AROME.',
+      short: 'Précipitations à 18h',
+    });
+  });
+
+  it('dit le temps sec quand aucune heure n atteint le seuil', () => {
+    expect(
+      rainNote(
+        {
+          start: null,
+          totalMm: 0,
+          snowCm: 0,
+          startPhase: 'dry',
+          phase: 'dry',
+          model: 'arome',
+        },
+        NOW,
+      ),
+    ).toEqual({
+      kind: 'rain',
+      level: 'info',
+      text: 'Pas de pluie sur les 24 prochaines heures, selon AROME.',
+      short: 'Sec sur 24 h',
+    });
   });
 });
 
