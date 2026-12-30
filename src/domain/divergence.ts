@@ -1,5 +1,7 @@
 import { fieldValue } from './confidence';
 import { MODEL_ORDER } from './models';
+import { phaseInputOfPoint, summarizePrecipitation } from './precipitationPhase';
+import type { PrecipitationPhase } from './precipitationPhase';
 import { RAIN_EVENT_THRESHOLD_MM } from './reliability';
 import type { ModelVerification } from './reliability';
 import type { ForecastBundle, ModelId, Provenance, WeatherVariable } from './types';
@@ -146,6 +148,24 @@ export function divergenceOutlook(
     }
   }
   return { fromIndex, toIndex, variables };
+}
+
+/**
+ * Ce que les modeles annoncent sur la fenetre : de la pluie, de la neige, un melange. Tous les modeles et toutes
+ * les heures de la fenetre y comptent, car les grandeurs comparees sont des millimetres d'EAU sans phase :
+ * l'ecran dit « pluie » tant que tous annoncent de la pluie (ou du sec), « précipitations » sinon. Sans aucune
+ * heure, rien ne le dit : inconnue.
+ */
+export function divergencePhase(
+  bundle: ForecastBundle,
+  outlook: Pick<Divergence, 'fromIndex' | 'toIndex'>,
+): PrecipitationPhase {
+  const inputs = MODEL_ORDER.flatMap((model) =>
+    (bundle.series[model]?.hourly.slice(outlook.fromIndex, outlook.toIndex) ?? []).map(
+      phaseInputOfPoint,
+    ),
+  );
+  return summarizePrecipitation(inputs).phase;
 }
 
 export interface TrackRecordEntry {

@@ -98,6 +98,31 @@ describe('rainOutlookValues', () => {
   it('laisse un tiret pour une heure sans aucun membre', () => {
     expect(rainOutlookValues(hours, 51).rows[2]?.cells).toEqual([MISSING, MISSING, MISSING]);
   });
+
+  it('garde les mots d avant pour la pluie et le sec', () => {
+    for (const phase of ['dry', 'rain'] as const) {
+      const data = rainOutlookValues(hours, 51, phase);
+      expect(data.columns[1]).toBe('Membres annonçant de la pluie');
+      expect(data.rows[0]?.cells).toEqual(['30 %', `0,2${NBSP}mm`, `1,4${NBSP}mm`]);
+    }
+  });
+
+  it('dit précipitations, en millimètres d eau, quand la prévision annonce de la neige ou ne dit pas', () => {
+    for (const phase of ['snow', 'mixed', 'unknown'] as const) {
+      const data = rainOutlookValues(hours, 51, phase);
+      expect(data.caption).toBe(
+        'Probabilité de précipitations heure par heure sur 3 heures, ensemble ECMWF de 51 membres (prévue)',
+      );
+      expect(data.columns).toEqual([
+        'Heure',
+        'Membres annonçant des précipitations',
+        'Cumul probable',
+        'Cumul dans 1 cas sur 10',
+      ]);
+      expect(data.rows[0]?.cells).toEqual(['30 %', `0,2${NBSP}mm d’eau`, `1,4${NBSP}mm d’eau`]);
+      expect(data.rows[2]?.cells).toEqual([MISSING, MISSING, MISSING]);
+    }
+  });
 });
 
 describe('solarValues', () => {
@@ -130,8 +155,40 @@ describe('solarValues', () => {
 
 describe('placeComparisonValues', () => {
   const hours = (model: ComparisonHour['model'], temperature: number | null): ComparisonHour[] => [
-    { time: '2026-09-28T10:00', temperature, precipitation: 0, model },
-    { time: '2026-09-28T11:00', temperature: null, precipitation: null, model },
+    {
+      time: '2026-09-28T10:00',
+      temperature,
+      precipitation: 0,
+      snowfall: 0,
+      weatherCode: 1,
+      model,
+    },
+    {
+      time: '2026-09-28T11:00',
+      temperature: null,
+      precipitation: null,
+      snowfall: null,
+      weatherCode: null,
+      model,
+    },
+  ];
+  const snowHours = (model: ComparisonHour['model']): ComparisonHour[] => [
+    {
+      time: '2026-09-28T10:00',
+      temperature: -1,
+      precipitation: 1.4,
+      snowfall: 1,
+      weatherCode: 73,
+      model,
+    },
+    {
+      time: '2026-09-28T11:00',
+      temperature: null,
+      precipitation: null,
+      snowfall: null,
+      weatherCode: null,
+      model,
+    },
   ];
   const first = { name: 'Lyon', hours: hours('arome', 14.2) };
   const second = { name: 'Brest', hours: hours('arpege', 11) };
@@ -148,6 +205,32 @@ describe('placeComparisonValues', () => {
     expect(data.caption).toBe('Pluie par heure, Lyon et Brest, 48 heures (prévue)');
     expect(data.rows[0]?.cells[0]).toBe(`0,0${NBSP}mm`);
     expect(data.rows[1]?.cells[0]).toBe(MISSING);
+  });
+
+  it('dit précipitations par heure, en millimètres d’eau, quand un lieu annonce de la neige', () => {
+    const snowy = { name: 'Chamonix', hours: snowHours('arome') };
+    const data = placeComparisonValues('rain', first, snowy);
+    expect(data.caption).toBe('Précipitations par heure, Lyon et Chamonix, 48 heures (prévue)');
+    expect(data.rows[0]?.cells).toEqual([
+      `0,0${NBSP}mm d’eau`,
+      'AROME',
+      `1,4${NBSP}mm d’eau`,
+      'AROME',
+    ]);
+    expect(data.rows[1]?.cells[0]).toBe(MISSING);
+  });
+
+  it('garde « Pluie par heure » quand aucun des deux lieux n’annonce de neige', () => {
+    expect(placeComparisonValues('rain', first, second).caption).toBe(
+      'Pluie par heure, Lyon et Brest, 48 heures (prévue)',
+    );
+  });
+
+  it('ne change pas la température quand il neige', () => {
+    const snowy = { name: 'Chamonix', hours: snowHours('arome') };
+    expect(placeComparisonValues('temperature', first, snowy).caption).toBe(
+      'Température, Lyon et Chamonix, 48 heures (prévue)',
+    );
   });
 
   it('ne dit pas de modèle pour une heure que le second lieu n’a pas', () => {
@@ -197,5 +280,37 @@ describe('nowcastValues', () => {
       ['10h15', `0,4${NBSP}mm`],
       ['10h30', MISSING],
     ]);
+  });
+
+  const steps = [
+    { time: '2026-09-28T10:00', value: 0 },
+    { time: '2026-09-28T10:15', value: 0.4 },
+    { time: '2026-09-28T10:30', value: null },
+  ];
+
+  it('garde le mot pluie, en millimètres, pour la pluie et le sec', () => {
+    for (const phase of ['dry', 'rain'] as const) {
+      const data = nowcastValues(steps, phase);
+      expect(data.caption).toBe('Pluie au quart d’heure sur deux heures (prévue, AROME 1,3 km)');
+      expect(data.columns).toEqual(['Heure', 'Pluie']);
+      expect(data.rows[1]?.cells).toEqual([`0,4${NBSP}mm`]);
+    }
+  });
+
+  it('dit neige, pluie et neige ou précipitations, en millimètres d’eau', () => {
+    const cases = [
+      ['snow', 'Neige'],
+      ['mixed', 'Pluie et neige'],
+      ['unknown', 'Précipitations'],
+    ] as const;
+    for (const [phase, heading] of cases) {
+      const data = nowcastValues(steps, phase);
+      expect(data.caption).toBe(
+        `${heading} au quart d’heure sur deux heures (prévue, AROME 1,3 km)`,
+      );
+      expect(data.columns).toEqual(['Heure', heading]);
+      expect(data.rows[1]?.cells).toEqual([`0,4${NBSP}mm d’eau`]);
+      expect(data.rows[2]?.cells).toEqual([MISSING]);
+    }
   });
 });

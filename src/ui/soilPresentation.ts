@@ -77,7 +77,7 @@ export function layerLabel(fromCm: number, toCm: number): string {
 /** Des centimetres entiers, jamais « 0 cm » pour une neige que `hasSnow` reconnait. */
 const centimetres = (metres: number): string => unit(String(Math.round(metres * 100)), 'cm');
 
-/** Pluie, ET0 et bilan d'un jour, en millimetres au dixieme. */
+/** Precipitations, ET0 et bilan d'un jour, en millimetres au dixieme. */
 export function millimetresCell(value: number | null): string {
   return value === null ? MISSING : unit(formatOneDecimal(value), 'mm');
 }
@@ -132,16 +132,19 @@ export function snowSentence(outlook: SnowOutlook): string {
     : `Neige au sol : ${centimetres(current)} maintenant.`;
 }
 
-/** Le bilan « pluie moins ET0 » des sept jours, ou ce qui l'en empeche. */
+/**
+ * Le bilan « precipitations moins ET0 » des sept jours, ou ce qui l'en empeche. La serie d'ICON donne de l'eau
+ * tombee sans dire sa phase : le mot est « precipitations », jamais « pluie » pour une neige.
+ */
 export function balanceSentence(balance: WaterBalance): string {
   const { total, days } = balance;
   if (total !== null) {
-    return `Pluie moins ET0 sur 7\u00a0jours : ${balanceCell(total.balance)} (pluie ${millimetresCell(total.precipitation)}, ET0 ${millimetresCell(total.et0)}).`;
+    return `Précipitations moins ET0 sur 7\u00a0jours : ${balanceCell(total.balance)} (précipitations ${millimetresCell(total.precipitation)}, ET0 ${millimetresCell(total.et0)}).`;
   }
   const complete = days.filter((day) => day.balance !== null).length;
   return complete === 0
-    ? `Bilan pluie moins ET0 indisponible : ${SOIL_MODEL_NAME} ne donne pas ces valeurs pour ce point.`
-    : `Bilan pluie moins ET0 sur 7\u00a0jours incomplet : ${complete} jour${complete > 1 ? 's sur 7 ont leurs' : ' sur 7 a ses'} 24\u00a0heures.`;
+    ? `Bilan précipitations moins ET0 indisponible : ${SOIL_MODEL_NAME} ne donne pas ces valeurs pour ce point.`
+    : `Bilan précipitations moins ET0 sur 7\u00a0jours incomplet : ${complete} jour${complete > 1 ? 's sur 7 ont leurs' : ' sur 7 a ses'} 24\u00a0heures.`;
 }
 
 /** Ce que le modele donne pour ce point : une quantite absente de bout en bout est dite, pas tue. */
@@ -171,7 +174,7 @@ export function missingSoilSentence(provision: SoilProvision): string | null {
     ...(provision.temperature ? [] : ['la température du sol']),
     ...(provision.moisture ? [] : ['l’humidité du sol']),
     ...(provision.snow ? [] : ['la hauteur de neige']),
-    ...(provision.water ? [] : ['la pluie et l’évapotranspiration']),
+    ...(provision.water ? [] : ['les précipitations et l’évapotranspiration']),
   ];
   const last = missing.at(-1);
   if (last === undefined) {
@@ -221,7 +224,7 @@ export const ET0_NOTE =
   'ET0 : évapotranspiration de référence (formule FAO-56 Penman-Monteith, calculée par Open-Meteo à partir d’ICON), l’eau qu’un gazon court et bien alimenté rendrait à l’air. Ce n’est ni la consommation d’une culture, ni celle de votre jardin.';
 
 export const BALANCE_FORMULA =
-  'Bilan du jour = pluie du jour moins ET0 du jour, en millimètres, chacune arrondie au dixième. Bilan sur 7 jours = somme des 7 bilans, donné seulement si les 7 jours ont leurs 24 heures. La pluie est celle d’ICON, comme l’ET0 : elle peut différer de celle du modèle retenu plus haut. Un bilan négatif veut dire que l’air pourrait reprendre plus d’eau que la pluie n’en apporte ; il ne dit rien de l’eau du sol.';
+  'Bilan du jour = précipitations du jour moins ET0 du jour, en millimètres, chacune arrondie au dixième. Bilan sur 7 jours = somme des 7 bilans, donné seulement si les 7 jours ont leurs 24 heures. Les précipitations sont celles d’ICON, comme l’ET0, neige comprise, en équivalent eau : ICON ne dit pas ici si c’est de la pluie ou de la neige, et elles peuvent différer de celles du modèle retenu plus haut. Un bilan négatif veut dire que l’air pourrait reprendre plus d’eau que les précipitations n’en apportent ; il ne dit rien de l’eau du sol.';
 
 export const SOIL_STALE_NOTE =
   'Ces valeurs viennent d’une copie gardée sur l’appareil, que le service n’a pas pu renouveler.';

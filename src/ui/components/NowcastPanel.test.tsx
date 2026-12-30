@@ -94,3 +94,76 @@ describe('NowcastPanel', () => {
     expect(screen.getByText('AROME 1,3 km, pas de 15 min')).toBeInTheDocument();
   });
 });
+
+describe('NowcastPanel, selon ce qui tombe', () => {
+  const times = ['2026-08-17T13:45', '2026-08-17T14:00', '2026-08-17T14:15', '2026-08-17T14:30'];
+  const wet = readyState(times, [0, 0, 0.5, 0.5]);
+
+  it('dit la neige, compte en millimètres d’eau, et nomme le graphique de même', () => {
+    render(<NowcastPanel state={wet} now={NOW} phase="snow" />);
+    expect(
+      screen.getByText('Neige dans 30 min, jusqu’à 0,5 mm d’eau par quart d’heure.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: "Neige par quart d'heure sur deux heures" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /^Pluie/ })).not.toBeInTheDocument();
+  });
+
+  it('dit pourquoi le mot vient de la prévision horaire, pour la neige et pour un mélange', () => {
+    const { rerender } = render(<NowcastPanel state={wet} now={NOW} phase="snow" />);
+    expect(
+      screen.getByText(/Le quart d’heure ne donne que l’eau tombée, neige comprise/),
+    ).toBeInTheDocument();
+    rerender(<NowcastPanel state={wet} now={NOW} phase="mixed" />);
+    expect(screen.getByText(/ce qui tombe se lit dans la prévision horaire/)).toBeInTheDocument();
+  });
+
+  it('dit précipitations quand la prévision horaire ne dit pas ce qui tombe', () => {
+    render(<NowcastPanel state={wet} now={NOW} phase="unknown" />);
+    expect(
+      screen.getByText('Précipitations dans 30 min, jusqu’à 0,5 mm d’eau par quart d’heure.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/ne dit pas si c’est de la pluie ou de la neige/)).toBeInTheDocument();
+  });
+
+  it('garde la ligne de source d avant et les mots d avant pour la pluie', () => {
+    render(<NowcastPanel state={wet} now={NOW} phase="rain" />);
+    expect(screen.getByText('AROME 1,3 km, pas de 15 min')).toBeInTheDocument();
+    expect(
+      screen.getByText('Pluie dans 30 min, jusqu’à 0,5 mm par quart d’heure.'),
+    ).toBeInTheDocument();
+  });
+
+  it('dit l indisponibilité avec le mot de ce qui tombe', () => {
+    render(
+      <NowcastPanel
+        state={{ status: 'error', failure: { kind: 'network' } }}
+        now={NOW}
+        phase="snow"
+      />,
+    );
+    expect(
+      screen.getByText('Neige au quart d’heure indisponible pour le moment.'),
+    ).toBeInTheDocument();
+  });
+
+  it('donne le tableau des valeurs en millimètres d’eau, sous le titre de la phase', async () => {
+    render(<NowcastPanel state={readyState(times, [null, 0, 0.5, 0.5])} now={NOW} phase="mixed" />);
+    await openValues();
+    const table = screen.getByRole('table', {
+      name: /Pluie et neige au quart d’heure sur deux heures \(prévue/,
+    });
+    expect(
+      within(table)
+        .getAllByRole('row')
+        .map((row) => row.textContent?.replace(/\u00a0/g, ' ')),
+    ).toEqual([
+      'HeurePluie et neige',
+      '13h45\u2013',
+      '14h0 mm d’eau',
+      '14h150,5 mm d’eau',
+      '14h300,5 mm d’eau',
+    ]);
+  });
+});

@@ -90,7 +90,7 @@ describe('cellules', () => {
     expect(layerLabel(9, 27)).toBe(`9 à 27${NBSP}cm`);
   });
 
-  it('dit pluie, ET0 et bilan en millimetres, le bilan signe', () => {
+  it('dit précipitations, ET0 et bilan en millimetres, le bilan signe', () => {
     expect(millimetresCell(2.4)).toBe(`2,4${NBSP}mm`);
     expect(millimetresCell(0)).toBe(`0,0${NBSP}mm`);
     expect(millimetresCell(null)).toBe(MISSING);
@@ -181,13 +181,13 @@ describe('snowSentence', () => {
 });
 
 describe('balanceSentence', () => {
-  it('dit le bilan des sept jours avec la pluie et l ET0 qui le font', () => {
+  it('dit le bilan des sept jours avec les précipitations et l ET0 qui le font', () => {
     const balance: WaterBalance = {
       days: [day('2026-09-28', 2.4, 1.2)],
       total: { precipitation: 8.1, et0: 20.4, balance: -12.3 },
     };
     expect(balanceSentence(balance)).toBe(
-      `Pluie moins ET0 sur 7${NBSP}jours : \u221212,3${NBSP}mm (pluie 8,1${NBSP}mm, ET0 20,4${NBSP}mm).`,
+      `Précipitations moins ET0 sur 7${NBSP}jours : \u221212,3${NBSP}mm (précipitations 8,1${NBSP}mm, ET0 20,4${NBSP}mm).`,
     );
   });
 
@@ -197,17 +197,17 @@ describe('balanceSentence', () => {
       total: null,
     };
     expect(balanceSentence(two)).toBe(
-      `Bilan pluie moins ET0 sur 7${NBSP}jours incomplet : 2 jours sur 7 ont leurs 24${NBSP}heures.`,
+      `Bilan précipitations moins ET0 sur 7${NBSP}jours incomplet : 2 jours sur 7 ont leurs 24${NBSP}heures.`,
     );
     const one: WaterBalance = { days: [day('2026-09-28', 2.4, 1.2)], total: null };
     expect(balanceSentence(one)).toBe(
-      `Bilan pluie moins ET0 sur 7${NBSP}jours incomplet : 1 jour sur 7 a ses 24${NBSP}heures.`,
+      `Bilan précipitations moins ET0 sur 7${NBSP}jours incomplet : 1 jour sur 7 a ses 24${NBSP}heures.`,
     );
   });
 
   it('dit l indisponibilite quand aucun jour n est complet', () => {
     expect(balanceSentence({ days: [day('2026-09-28', null, null)], total: null })).toBe(
-      `Bilan pluie moins ET0 indisponible : ${SOIL_MODEL_NAME} ne donne pas ces valeurs pour ce point.`,
+      `Bilan précipitations moins ET0 indisponible : ${SOIL_MODEL_NAME} ne donne pas ces valeurs pour ce point.`,
     );
     expect(balanceSentence({ days: [], total: null })).toContain('indisponible');
   });
@@ -259,7 +259,7 @@ describe('provision et absences', () => {
     expect(
       missingSoilSentence({ temperature: false, moisture: false, snow: false, water: false }),
     ).toBe(
-      `Non fourni par ${SOIL_MODEL_NAME} pour ce point : la température du sol, l’humidité du sol, la hauteur de neige et la pluie et l’évapotranspiration.`,
+      `Non fourni par ${SOIL_MODEL_NAME} pour ce point : la température du sol, l’humidité du sol, la hauteur de neige et les précipitations et l’évapotranspiration.`,
     );
   });
 });
@@ -286,7 +286,9 @@ describe('textes de reserve', () => {
   });
 
   it('ecrivent la formule du bilan et ce qu est l ET0', () => {
-    expect(BALANCE_FORMULA).toContain('Bilan du jour = pluie du jour moins ET0 du jour');
+    expect(BALANCE_FORMULA).toContain('Bilan du jour = précipitations du jour moins ET0 du jour');
+    // La serie d'ICON ne dit pas ce qui tombe : la neige y est de l'eau, et la fiche le dit.
+    expect(BALANCE_FORMULA).toContain('neige comprise, en équivalent eau');
     expect(BALANCE_FORMULA).toContain('somme des 7 bilans');
     expect(ET0_NOTE).toContain('FAO-56 Penman-Monteith');
     expect(ET0_NOTE).toContain('Ce n’est ni la consommation d’une culture');

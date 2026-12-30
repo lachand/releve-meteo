@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { buildBundle, buildHourlyTimeline } from '../../tests/factories';
 import type { HourlyValues } from '../../tests/factories';
-import { DIVERGENCE_HORIZON_HOURS, divergenceOutlook, localTrackRecord } from './divergence';
+import {
+  DIVERGENCE_HORIZON_HOURS,
+  divergenceOutlook,
+  divergencePhase,
+  localTrackRecord,
+} from './divergence';
 import type { ModelVerification } from './reliability';
 import type { ModelId, WeatherVariable } from './types';
 
@@ -247,6 +252,59 @@ function verification(
     ...overrides,
   };
 }
+
+describe('divergencePhase, ce que les modèles annoncent sur la fenêtre', () => {
+  const RAIN = { precipitation: 1.2, snowfall: 0, weatherCode: 61 } as const;
+  // 1,2 mm d'eau pour 0,84 cm de neige : toute l'eau est tombee en neige (0,7 cm par mm).
+  const SNOW = { precipitation: 1.2, snowfall: 0.84, weatherCode: 73 } as const;
+
+  const phaseOf = (
+    byModel: Partial<Record<ModelId, (index: number) => HourlyValues>>,
+    nowIndex = 0,
+  ): string => {
+    const bundle = bundleOf(byModel);
+    return divergencePhase(bundle, divergenceOutlook(bundle, nowIndex));
+  };
+
+  it('dit sec quand aucun modèle n’annonce rien', () => {
+    expect(phaseOf({ arome: () => ({}), arpege: () => ({}) })).toBe('dry');
+  });
+
+  it('dit pluie quand les modèles n’annoncent que de la pluie', () => {
+    expect(phaseOf({ arome: (i) => (i === 15 ? RAIN : {}), arpege: () => ({}) })).toBe('rain');
+  });
+
+  it('dit neige quand les modèles n’annoncent que de la neige', () => {
+    expect(
+      phaseOf({ arome: (i) => (i === 15 ? SNOW : {}), arpege: (i) => (i === 15 ? SNOW : {}) }),
+    ).toBe('snow');
+  });
+
+  it('dit mélange dès qu’un modèle annonce de la pluie et un autre de la neige', () => {
+    expect(
+      phaseOf({ arome: (i) => (i === 15 ? RAIN : {}), gfs: (i) => (i === 16 ? SNOW : {}) }),
+    ).toBe('mixed');
+  });
+
+  it('compte tous les modèles : un seul qui annonce de la neige suffit à la dire', () => {
+    expect(
+      phaseOf({ arome: () => ({}), arpege: () => ({}), gfs: (i) => (i === 3 ? SNOW : {}) }),
+    ).toBe('snow');
+  });
+
+  it('ne lit que la fenêtre : ni avant maintenant, ni après la dernière heure', () => {
+    const snowOutside = (i: number): HourlyValues => (i === 2 || i === 40 ? SNOW : {});
+    expect(phaseOf({ arome: snowOutside, arpege: snowOutside }, 5)).toBe('dry');
+  });
+
+  it('dit inconnue quand une heure mouillée ne dit pas ce qui tombe, et sans aucun modèle', () => {
+    const noPhase = { precipitation: 1.2, snowfall: null, weatherCode: null } as const;
+    expect(phaseOf({ arome: (i) => (i === 15 ? noPhase : {}), arpege: () => ({}) })).toBe(
+      'unknown',
+    );
+    expect(phaseOf({})).toBe('unknown');
+  });
+});
 
 describe('localTrackRecord', () => {
   it('rend l’erreur moyenne de chaque modèle comparé, dans l’ordre demandé', () => {

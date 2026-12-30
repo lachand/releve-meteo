@@ -31,6 +31,8 @@ describe('summarizeDays', () => {
         tempMax: { value: 17.5 },
         tempMin: { value: null },
         precipitationSum: { value: null },
+        snowfallSum: { value: null },
+        weatherCode: null,
       },
     ] as unknown as readonly BlendedDay[];
     expect(summarizeDays(blended)).toEqual([
@@ -41,8 +43,28 @@ describe('summarizeDays', () => {
         tempMin: null,
         rain: null,
         confidence: null,
+        // Ni cumul, ni neige, ni code de temps : on ne sait pas ce qui tombe, jamais « pluie » par defaut.
+        phase: 'unknown',
       },
     ]);
+  });
+
+  it('garde ce qui tombe chaque jour : pluie, neige ou sec', () => {
+    const blendedDay = (date: string, rain: number, snow: number, code: number) => ({
+      date,
+      model: 'arome',
+      tempMax: { value: 3 },
+      tempMin: { value: -2 },
+      precipitationSum: { value: rain },
+      snowfallSum: { value: snow },
+      weatherCode: code,
+    });
+    const blended = [
+      blendedDay('2026-10-04', 6, 0, 61),
+      blendedDay('2026-10-05', 6, 4.2, 73),
+      blendedDay('2026-10-06', 0, 0, 3),
+    ] as unknown as readonly BlendedDay[];
+    expect(summarizeDays(blended).map((summary) => summary.phase)).toEqual(['rain', 'snow', 'dry']);
   });
 
   it('garde la confiance dite pour chaque jour', () => {
@@ -53,6 +75,8 @@ describe('summarizeDays', () => {
         tempMax: { value: 17 },
         tempMin: { value: 9 },
         precipitationSum: { value: 0 },
+        snowfallSum: { value: 0 },
+        weatherCode: 3,
       },
     ] as unknown as readonly BlendedDay[];
     expect(summarizeDays(blended, () => 'high')[0]?.confidence).toBe('high');
@@ -108,6 +132,19 @@ describe('isOutlookIssue', () => {
       isOutlookIssue({ issuedAt: 1, days: [{ ...day('2026-10-04'), confidence: 'tres haute' }] }),
     ).toBe(false);
   });
+
+  it('accepte ce qui tombe quand c est une phase connue, et un enregistrement qui ne le dit pas', () => {
+    expect(isOutlookIssue(issue(1, [day('2026-10-04')]))).toBe(true);
+    for (const phase of ['dry', 'rain', 'snow', 'mixed', 'unknown'] as const) {
+      expect(isOutlookIssue(issue(1, [day('2026-10-04', { phase })]))).toBe(true);
+    }
+    expect(isOutlookIssue({ issuedAt: 1, days: [{ ...day('2026-10-04'), phase: 'grele' }] })).toBe(
+      false,
+    );
+    expect(isOutlookIssue({ issuedAt: 1, days: [{ ...day('2026-10-04'), phase: null }] })).toBe(
+      false,
+    );
+  });
 });
 
 describe('pickReference', () => {
@@ -154,6 +191,49 @@ describe('driftOf', () => {
       rain: { before: 0.4, now: 6, delta: 5.6 },
     });
     expect(drift.moved.map((d) => d.date)).toEqual(['2026-10-04', '2026-10-05']);
+  });
+
+  describe('ce que disent les deux previsions', () => {
+    const phaseOf = (
+      before: DaySummary['phase'],
+      now: DaySummary['phase'],
+    ): DaySummary['phase'] => {
+      const drift = driftOf({
+        current: [day('2026-10-04', { rain: 6, ...(now === undefined ? {} : { phase: now }) })],
+        reference: issue(24, [
+          day('2026-10-04', { rain: 0.4, ...(before === undefined ? {} : { phase: before }) }),
+        ]),
+        now: NOW,
+      });
+      return drift.days[0]?.phase;
+    };
+
+    it('dit pluie tant que les deux previsions n annoncent que de la pluie ou du sec', () => {
+      expect(phaseOf('rain', 'rain')).toBe('rain');
+      expect(phaseOf('dry', 'rain')).toBe('rain');
+      expect(phaseOf('dry', 'dry')).toBe('dry');
+      // Une prevision gardee avant que la phase soit dite n en a pas : seule l actuelle compte.
+      expect(phaseOf(undefined, 'rain')).toBe('rain');
+      expect(phaseOf(undefined, 'snow')).toBe('snow');
+    });
+
+    it('dit la phase actuelle quand elle est de la neige, d un melange ou inconnue', () => {
+      expect(phaseOf('rain', 'snow')).toBe('snow');
+      expect(phaseOf('dry', 'mixed')).toBe('mixed');
+      expect(phaseOf('snow', 'snow')).toBe('snow');
+      expect(phaseOf('mixed', 'unknown')).toBe('unknown');
+    });
+
+    it('ne dit plus pluie quand la veille annoncait de la neige : inconnue, jamais pluie', () => {
+      expect(phaseOf('snow', 'rain')).toBe('unknown');
+      expect(phaseOf('mixed', 'dry')).toBe('unknown');
+      expect(phaseOf('unknown', 'rain')).toBe('unknown');
+    });
+
+    it('dit inconnue quand la prevision actuelle ne dit pas ce qui tombe', () => {
+      expect(phaseOf('rain', undefined)).toBe('unknown');
+      expect(phaseOf(undefined, undefined)).toBe('unknown');
+    });
   });
 
   it('dit stable quand rien ne depasse les seuils', () => {

@@ -6,6 +6,7 @@ import {
   SNOW_WATER_NOTE,
   conditionLabel,
   cumulPhrase,
+  precipitationComplement,
   precipitationHeading,
   precipitationNoun,
   precipitationReadingLabel,
@@ -14,7 +15,10 @@ import {
   snowHeightPhrase,
   stripRowLabel,
   waterAmountPhrase,
+  waterUnit,
   wetHoursPhrase,
+  wetNoun,
+  wetPartitive,
 } from './precipitationPresentation';
 
 const PHASES: readonly PrecipitationPhase[] = ['dry', 'rain', 'snow', 'mixed', 'unknown'];
@@ -60,6 +64,53 @@ describe('stripRowLabel', () => {
     expect(stripRowLabel(['dry', 'snow'])).toBe('Précip.');
     expect(stripRowLabel(['rain', 'mixed'])).toBe('Précip.');
     expect(stripRowLabel(['rain', 'unknown'])).toBe('Précip.');
+  });
+});
+
+describe('wetNoun et wetPartitive : le mot d une probabilite d ensemble, qui ne dit pas sa phase', () => {
+  it('garde pluie tant que la prevision n annonce que de la pluie ou du sec', () => {
+    expect(PHASES.map(wetNoun)).toEqual([
+      'pluie',
+      'pluie',
+      'précipitations',
+      'précipitations',
+      'précipitations',
+    ]);
+  });
+
+  it('en donne la tournure « annoncent de la pluie » ou « annoncent des précipitations »', () => {
+    expect(PHASES.map(wetPartitive)).toEqual([
+      'de la pluie',
+      'de la pluie',
+      'des précipitations',
+      'des précipitations',
+      'des précipitations',
+    ]);
+  });
+});
+
+describe('precipitationComplement', () => {
+  it('dit ce qui tombe apres « cumul de » ou « heures de » : pluie, neige, pluie et de neige', () => {
+    expect(PHASES.map(precipitationComplement)).toEqual([
+      'pluie',
+      'pluie',
+      'neige',
+      'pluie et de neige',
+      'précipitations',
+    ]);
+  });
+});
+
+describe('waterUnit', () => {
+  it('garde « mm » tant que tout est de la pluie ou du sec', () => {
+    expect(waterUnit([])).toBe('mm');
+    expect(waterUnit(['dry', 'rain', 'dry'])).toBe('mm');
+  });
+
+  it('dit « mm d eau » des qu une neige, un melange ou une phase inconnue s y trouve', () => {
+    expect(waterUnit(['dry', 'snow'])).toBe('mm d’eau');
+    expect(waterUnit(['rain', 'mixed'])).toBe('mm d’eau');
+    expect(waterUnit(['unknown'])).toBe('mm d’eau');
   });
 });
 

@@ -5,6 +5,7 @@ import type { AlertRule } from '../domain/types';
 import type { AirHit } from '../domain/airAlerts';
 import type { ProbabilityHit } from '../domain/probabilityAlerts';
 import {
+  ALERT_VARIABLE_LABELS,
   PAUSE_CHOICE_LABELS,
   airHitSentence,
   alertUnit,
@@ -35,6 +36,13 @@ describe('ruleSentence', () => {
     ).toBe('Température sous \u22121,5\u00a0°C');
     expect(alertUnit('precipitation', 'kt')).toBe('mm');
   });
+
+  it('dit précipitations pour la grandeur en millimètres : la neige y est comptée en eau', () => {
+    expect(ALERT_VARIABLE_LABELS.precipitation).toBe('Précipitations en une heure');
+    expect(ruleSentence({ ...gusts, variable: 'precipitation', threshold: 5 }, 'kmh')).toBe(
+      'Précipitations en une heure au-dessus de 5\u00a0mm',
+    );
+  });
 });
 
 describe('ruleSentence, ecart entre modeles', () => {
@@ -51,7 +59,7 @@ describe('ruleSentence, ecart entre modeles', () => {
       'Modèles en désaccord de plus de 3\u00a0°C sur la température',
     );
     expect(ruleSentence({ ...spread, variable: 'precipitation', threshold: 1.5 }, 'kmh')).toBe(
-      'Modèles en désaccord de plus de 1,5\u00a0mm sur la pluie en une heure',
+      'Modèles en désaccord de plus de 1,5\u00a0mm sur les précipitations en une heure',
     );
     expect(ruleSentence({ ...spread, variable: 'wind', threshold: 40 }, 'kt')).toBe(
       'Modèles en désaccord de plus de 21,6\u00a0kt sur les rafales',

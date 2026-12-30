@@ -1,3 +1,4 @@
+import { upcomingPhase } from '../../domain/precipitationPhase';
 import { EnsembleSpaghetti } from '../components/EnsembleSpaghetti';
 import { HourlyStrip } from '../components/HourlyStrip';
 import { PrecipitationChart } from '../components/PrecipitationChart';
@@ -9,13 +10,19 @@ import { Timeline48h } from '../components/Timeline48h';
 import { WindRose } from '../components/WindRose';
 import type { HourlyColumn } from '../hourlyColumns';
 import { hourlyColumns } from '../hourlyColumns';
+import { wetNoun } from '../precipitationPresentation';
 import { hourlyTable } from '../tableExport';
 import { exportContext } from './exportContext';
 import { Section } from './Section';
 import styles from './Views.module.css';
 import type { ForecastViewModel } from './viewModel';
 
+/** Heures de la probabilite de pluie de l'ensemble : « 72 heures ». */
+const RAIN_OUTLOOK_HOURS = 72;
+
 export function HoursView({ vm }: { readonly vm: ForecastViewModel }) {
+  // Les membres de l'ensemble comptent de l'eau sans dire sa phase : le mot vient de la prevision retenue.
+  const rainPhase = upcomingPhase(vm.cascade.points, vm.now, RAIN_OUTLOOK_HOURS);
   // Les memes colonnes que celles des deux tableaux : le fichier dit ce que l'ecran montre.
   const hours72 = hourlyColumns(vm.bundle, vm.cascade, 72, 1);
   const days10 = hourlyColumns(vm.bundle, vm.cascade, 240, 3);
@@ -40,8 +47,12 @@ export function HoursView({ vm }: { readonly vm: ForecastViewModel }) {
       <Section eyebrow="72 heures" title="Température : les trajectoires de l’ensemble">
         <EnsembleSpaghetti spaghetti={vm.temperatureSpaghetti} />
       </Section>
-      <Section eyebrow="72 heures" title="Probabilité de pluie, heure par heure">
-        <RainOutlookChart hours={vm.rainOutlook} memberCount={vm.ensembleMembers} />
+      <Section eyebrow="72 heures" title={`Probabilité de ${wetNoun(rainPhase)}, heure par heure`}>
+        <RainOutlookChart
+          hours={vm.rainOutlook}
+          memberCount={vm.ensembleMembers}
+          phase={rainPhase}
+        />
       </Section>
       <Section
         eyebrow="72 heures"

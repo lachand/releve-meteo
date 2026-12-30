@@ -3,6 +3,7 @@ import { confidenceAt } from '../domain/confidence';
 import { blendDaily } from '../domain/dailyBlend';
 import { leadHoursFrom, localIsoFromUtc } from '../domain/time';
 import { dayDigest } from '../domain/dayDigest';
+import type { PrecipitationPhase } from '../domain/precipitationPhase';
 import type { ConfidenceLevel, LocalIsoHour, ModelId, WeatherVariable } from '../domain/types';
 import type { VigilanceWarning } from '../domain/vigilance';
 import type { WatchEntry } from '../domain/watch';
@@ -86,8 +87,13 @@ export interface WidgetHour {
 export interface WidgetDay {
   readonly tempMin: number | null;
   readonly tempMax: number | null;
+  /** L'eau tombee sur 24 h, en mm : de l'eau, neige comprise en equivalent eau. */
   readonly rainMm: number | null;
   readonly gustMax: number | null;
+  /** La neige fraiche sur 24 h, en cm, null quand le modele n'en donne pas la hauteur. */
+  readonly snowCm: number | null;
+  /** Ce qui tombe : le Kotlin (WidgetFormat.precipitation) choisit ses mots d'apres elle. */
+  readonly phase: PrecipitationPhase;
 }
 
 export interface WidgetPlace {

@@ -1,4 +1,6 @@
 import { MODEL_ORDER } from './models';
+import { PRECIPITATION_PHASES, classifyPrecipitation, phaseInputOfDay } from './precipitationPhase';
+import type { PrecipitationPhase } from './precipitationPhase';
 import { localIsoFromUtc } from './time';
 import type { BlendedDay } from './dailyBlend';
 import type { ModelId } from './types';
@@ -44,8 +46,13 @@ export interface DaySummary {
   readonly model: ModelId;
   readonly tempMax: number | null;
   readonly tempMin: number | null;
-  /** Cumul de pluie du jour, mm. */
+  /** Cumul de pluie du jour, mm : de l'eau tombee, neige comprise (equivalent eau). */
   readonly rain: number | null;
+  /**
+   * Ce qui tombe ce jour-la, d'apres le cumul, la neige et le code de temps du jour. Absent des previsions gardees
+   * avant que la phase soit dite : elles ne sont jamais lues comme de la pluie pour autant.
+   */
+  readonly phase?: PrecipitationPhase;
   /** Confiance dite pour la temperature de ce jour, ou absente (anciens enregistrements, modeles seuls). */
   readonly confidence?: DayConfidence | null;
 }
@@ -67,6 +74,7 @@ export function summarizeDays(
     tempMin: day.tempMin.value,
     rain: day.precipitationSum.value,
     confidence: confidenceOf(day.date),
+    phase: classifyPrecipitation(phaseInputOfDay(day)).phase,
   }));
 }
 
@@ -88,7 +96,8 @@ function isDaySummary(value: unknown): value is DaySummary {
     isNullableNumber(day.rain) &&
     (day.confidence === undefined ||
       day.confidence === null ||
-      DAY_CONFIDENCES.includes(day.confidence))
+      DAY_CONFIDENCES.includes(day.confidence)) &&
+    (day.phase === undefined || (PRECIPITATION_PHASES as readonly unknown[]).includes(day.phase))
   );
 }
 
@@ -156,6 +165,11 @@ export interface DayDrift {
   readonly tempMax: Change | null;
   readonly tempMin: Change | null;
   readonly rain: Change | null;
+  /**
+   * Ce que disent les deux previsions du jour : pluie ou sec quand elles n'annoncent que cela, sinon la phase actuelle
+   * (neige, melange) ou inconnue. Les millimetres de `rain` sont de l'eau tombee dans tous les cas.
+   */
+  readonly phase: PrecipitationPhase;
   readonly modelBefore: ModelId;
   readonly modelNow: ModelId;
   readonly modelChanged: boolean;
@@ -181,6 +195,26 @@ function change(before: number | null, now: number | null): Change | null {
     return null;
   }
   return { before, now, delta: Math.round((now - before) * 10) / 10 };
+}
+
+function isRainOrDry(phase: PrecipitationPhase): boolean {
+  return phase === 'rain' || phase === 'dry';
+}
+
+/**
+ * La phase que disent les deux previsions d'un meme jour. Sans phase actuelle, on ne sait pas ce qui tombe.
+ * Une prevision gardee sans phase compte pour rien : seule l'actuelle parle. Si la veille annoncait de la neige,
+ * un melange ou une phase inconnue, une prevision actuelle de pluie ou de sec ne dit pas tout : inconnue.
+ */
+function driftPhase(
+  before: PrecipitationPhase | undefined,
+  now: PrecipitationPhase | undefined,
+): PrecipitationPhase {
+  const current = now ?? 'unknown';
+  if (before === undefined || isRainOrDry(before)) {
+    return current;
+  }
+  return isRainOrDry(current) ? 'unknown' : current;
 }
 
 function rainMoved(rain: Change | null): boolean {
@@ -229,6 +263,7 @@ export function driftOf(input: {
           tempMax,
           tempMin,
           rain,
+          phase: driftPhase(before.phase, day.phase),
           modelBefore: before.model,
           modelNow: day.model,
           modelChanged: before.model !== day.model,

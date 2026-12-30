@@ -1,6 +1,8 @@
 import { hoursInclude, isValidHours } from './alertSchedule';
 import type { AlertPoint } from './alerts';
 import type { EnsembleHourly } from './ensemble';
+import { phaseInputOfPoint, summarizePrecipitation } from './precipitationPhase';
+import type { PrecipitationPhase } from './precipitationPhase';
 import { localIsoFromUtc, utcMsFromLocalIso } from './time';
 import type { AlertHours, LocalIsoHour, ModelId, SlotThresholds } from './types';
 import { lastCoveredIndex, whenWindow } from './whenPicks';
@@ -135,7 +137,13 @@ function fits(point: AlertPoint, thresholds: SlotThresholds): boolean {
 
 /** Les valeurs extremes d'un creneau, pour les seules grandeurs qui ont un seuil (les autres : null). */
 export interface SlotValues {
+  /** Plus forte eau tombee en une heure sur le creneau, mm : de l'eau, neige comprise en equivalent eau. */
   readonly rainMaxMm: number | null;
+  /**
+   * Ce qui tombe sur le creneau d'apres les heures du modele (pluie, neige, melange, sec), ou null quand la
+   * pluie n'a pas de seuil. Jamais « pluie » par defaut : une phase que le modele ne dit pas reste inconnue.
+   */
+  readonly rainPhase: PrecipitationPhase | null;
   readonly gustMaxKmh: number | null;
   readonly tempMinC: number | null;
   readonly tempMaxC: number | null;
@@ -260,6 +268,8 @@ function slotOf(run: Run, thresholds: SlotThresholds): Slot {
     filledBy: fillersOf(run.points, fields),
     values: {
       rainMaxMm: rain?.max ?? null,
+      rainPhase:
+        rain === null ? null : summarizePrecipitation(run.points.map(phaseInputOfPoint)).phase,
       gustMaxKmh: gust?.max ?? null,
       tempMinC: temperature?.min ?? null,
       tempMaxC: temperature?.max ?? null,

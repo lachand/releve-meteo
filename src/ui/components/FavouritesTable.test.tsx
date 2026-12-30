@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { hourlyPoint } from '../../../tests/factories';
 import type { Place } from '../../domain/types';
 import type { FavouriteSnapshot } from '../hooks/useFavouriteSnapshots';
+import { SNOW_WATER_NOTE } from '../precipitationPresentation';
 import { FavouritesTable } from './FavouritesTable';
 
 function place(name: string, alias: string | null = null): Place {
@@ -344,5 +345,88 @@ describe('FavouritesTable', () => {
       );
       expect(screen.getByText('Metz').closest('tr')).toHaveTextContent('prévision indisponible');
     });
+  });
+});
+
+describe('FavouritesTable, la colonne des précipitations dit ce qui tombe', () => {
+  const snowy = ready(
+    'Chamonix',
+    -3,
+    { tempMin: -8, tempMax: -2, rainMm: 6, snowCm: 4.2, phase: 'snow', gustMax: 30 },
+    'arome',
+    null,
+    73,
+  );
+  const mixed = ready(
+    'Annecy',
+    1,
+    { tempMin: -1, tempMax: 3, rainMm: 8, snowCm: 2.8, phase: 'mixed', gustMax: 30 },
+    'arome',
+    null,
+    61,
+  );
+  const open = (snapshots: readonly FavouriteSnapshot[]) =>
+    render(
+      <FavouritesTable
+        snapshots={snapshots}
+        activePlaceId={null}
+        windUnit="kmh"
+        onOpen={vi.fn()}
+      />,
+    );
+
+  it('garde « Pluie » et « mm » quand chaque lieu n annonce que de la pluie ou du sec', () => {
+    open(SNAPSHOTS);
+    const header = screen.getByRole('columnheader', { name: /Pluie/ });
+    expect(header).toHaveTextContent('Pluie mm');
+    expect(header).not.toHaveTextContent('Précip.');
+    expect(screen.queryByText(SNOW_WATER_NOTE)).not.toBeInTheDocument();
+  });
+
+  it('ne change pas le mot pour un lieu dont la prévision n a aucun cumul', () => {
+    // Nice a une phase inconnue, mais pas un millimètre connu : un trou ne dit pas ce qui tombe.
+    open(SNAPSHOTS.filter((snapshot) => snapshot.place.name === 'Nice'));
+    expect(screen.getByRole('columnheader', { name: /Pluie/ })).toHaveTextContent('Pluie mm');
+  });
+
+  it('dit « Précip. » et « mm d’eau » dès qu un lieu annonce de la neige, avec la note', () => {
+    open([...SNAPSHOTS, snowy]);
+    const header = screen.getByRole('columnheader', { name: /Précip\./ });
+    expect(header).toHaveTextContent('Précip. mm d’eau');
+    expect(screen.queryByRole('columnheader', { name: /^Pluie/ })).not.toBeInTheDocument();
+    expect(screen.getByText(SNOW_WATER_NOTE)).toBeInTheDocument();
+  });
+
+  it('écrit la hauteur de neige sous le cumul d’eau du lieu qui en annonce, et d’aucun autre', () => {
+    open([...SNAPSHOTS, snowy, mixed]);
+    const cell = (name: string) =>
+      within(
+        screen.getByRole('button', { name: new RegExp(name) }).closest('tr') as HTMLElement,
+      ).getAllByRole('cell')[3] as HTMLElement;
+    expect(cell('Chamonix')).toHaveTextContent('6 4,2 cm de neige');
+    expect(cell('Annecy')).toHaveTextContent('8 2,8 cm de neige');
+    expect(cell('Lyon')).toHaveTextContent(/^4,2$/);
+    expect(cell('Lyon')).not.toHaveTextContent('cm');
+  });
+
+  it('ne dit pas de hauteur quand le modèle n en donne pas, et garde le cumul d’eau', () => {
+    const noHeight = ready(
+      'Briançon',
+      -2,
+      { tempMin: -6, tempMax: 0, rainMm: 4, snowCm: null, phase: 'snow', gustMax: 20 },
+      'arome',
+      null,
+      73,
+    );
+    open([noHeight]);
+    const row = screen.getByRole('button', { name: /Briançon/ }).closest('tr') as HTMLElement;
+    expect(within(row).getAllByRole('cell')[3]).toHaveTextContent(/^4$/);
+  });
+
+  it('trie toujours sur l’eau tombée, quelle que soit la phase', async () => {
+    const user = userEvent.setup();
+    open([snowy, SNAPSHOTS[0] as FavouriteSnapshot, mixed]);
+    await user.click(screen.getByRole('button', { name: /Précip\./ }));
+    expect(rowNames()).toEqual(['Lyon', 'Chamonix', 'Annecy']);
   });
 });

@@ -253,6 +253,18 @@
           concerné, et sa teinte « neige » dit seulement où il neige. Pour la pluie ou le temps sec,
           rien n’a changé dans les phrases.
         </p>
+        <p>
+          La même règle vaut partout où Relevé compte de l’eau tombée : le cumul de la semaine, le
+          tableau de vos lieux, la comparaison de deux lieux, la pluie au quart d’heure, le créneau
+          sec, la probabilité heure par heure et sur 15 jours, l’écart entre les modèles, la
+          prévision qui a bougé, vos créneaux et le bilan du sol. Un mot change alors (« pluie »
+          devient « précipitations », « mm » devient « mm d’eau ») et la note sur les millimètres
+          est dite une fois. Quelques écrans gardent « pluie » parce qu’ils parlent d’une pluie
+          mesurée ou écrite par vous, ou d’une règle qui lui est propre : la fiabilité (« Pluie ou
+          sec J+1 » et la probabilité de pluie annoncée), la pluie tombée à la station, vos relevés,
+          l’observation rapide, vos seuils de créneau et la couche « Pluie » de la carte, qui
+          renvoie à la couche « Neige ».
+        </p>
       </section>
 
       <section>
@@ -273,9 +285,11 @@
         </p>
         <p>
           La ligne « Pluie » vient de l’ensemble (51 scénarios du modèle ECMWF), pas du modèle
-          retenu : elle dit combien de scénarios annoncent de la pluie à cette heure. Quand
-          l’ensemble ne donne rien pour cette heure, la phrase le dit : ce n’est pas « 0 % ». Et si
-          aucun modèle ne couvre l’heure choisie, la réponse dit « pas de prévision » : aucune
+          retenu : elle dit combien de scénarios annoncent de la pluie à cette heure. Les scénarios
+          comptent l’eau tombée sans dire si c’est de la pluie ou de la neige : la ligne s’appelle «
+          Précipitations » quand le modèle retenu annonce autre chose que de la pluie à cette heure.
+          Quand l’ensemble ne donne rien pour cette heure, la phrase le dit : ce n’est pas « 0 % ».
+          Et si aucun modèle ne couvre l’heure choisie, la réponse dit « pas de prévision » : aucune
           valeur n’est inventée.
         </p>
       </section>
@@ -512,16 +526,17 @@
             valeur de la source). Sur une maille de plusieurs kilomètres, la hauteur ne rend pas le
             relief.
           </dd>
-          <dt>Pluie moins ET0</dt>
+          <dt>Précipitations moins ET0</dt>
           <dd>
             L’ET0 est l’évapotranspiration de référence (formule FAO-56 Penman-Monteith) : l’eau
             qu’un gazon court et bien alimenté rendrait à l’air. Ce n’est ni la consommation d’une
-            culture ni celle de votre jardin. Le bilan du jour est la pluie du jour moins l’ET0 du
-            jour, en millimètres, chacune arrondie au dixième ; celui des sept jours est la somme
-            des sept bilans, donné seulement si les sept jours ont leurs 24 heures. La pluie est
-            celle d’ICON, comme l’ET0 (le cumul d’eau, neige fondue comprise) : elle peut différer
-            de celle du modèle retenu. Un bilan négatif veut dire que l’air pourrait reprendre plus
-            d’eau que la pluie n’en apporte ; il ne dit rien de l’eau du sol.
+            culture ni celle de votre jardin. Le bilan du jour est les précipitations du jour moins
+            l’ET0 du jour, en millimètres, chacune arrondie au dixième ; celui des sept jours est la
+            somme des sept bilans, donné seulement si les sept jours ont leurs 24 heures. Les
+            précipitations sont celles d’ICON, comme l’ET0 (le cumul d’eau, neige fondue comprise,
+            sans dire si c’est de la pluie ou de la neige) : elles peuvent différer de celles du
+            modèle retenu. Un bilan négatif veut dire que l’air pourrait reprendre plus d’eau que
+            les précipitations n’en apportent ; il ne dit rien de l’eau du sol.
           </dd>
           <dt>Ce que le modèle ne donne pas</dt>
           <dd>

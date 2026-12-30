@@ -53,7 +53,7 @@ describe('SoilPanel', () => {
       screen.getByText('Pas de neige au sol maintenant, ni annoncée sur les sept jours.'),
     ).toBeInTheDocument();
     // Pluie : 6 mm le 30 (14 h a 19 h) et 2,4 mm le 2 octobre ; ET0 : le total de sept jours de jour.
-    expect(screen.getByText(/^Pluie moins ET0 sur 7 jours : /)).toBeInTheDocument();
+    expect(screen.getByText(/^Précipitations moins ET0 sur 7 jours : /)).toBeInTheDocument();
     expect(container.querySelectorAll('[data-provenance="forecast"]').length).toBeGreaterThan(10);
     expect(
       container.querySelectorAll('[data-provenance]:not([data-provenance="forecast"])'),
@@ -70,7 +70,7 @@ describe('SoilPanel', () => {
   it('donne trois tableaux nommes, au clavier, dont chaque valeur porte sa provenance', () => {
     panel(ready(series()));
     for (const name of [
-      'Pluie et évapotranspiration, jour par jour',
+      'Précipitations et évapotranspiration, jour par jour',
       'Température du sol, maintenant et sur 48 heures',
       'Humidité du sol, maintenant et sur 48 heures',
     ]) {
@@ -88,7 +88,7 @@ describe('SoilPanel', () => {
   it('range l eau jour par jour : sept lignes, la pluie du troisieme jour, le bilan signe', () => {
     panel(ready(series()));
     const region = screen.getByRole('region', {
-      name: 'Pluie et évapotranspiration, jour par jour',
+      name: 'Précipitations et évapotranspiration, jour par jour',
     });
     const rows = within(region).getAllByRole('row');
     // L'en-tete, puis sept jours.
@@ -118,7 +118,9 @@ describe('SoilPanel', () => {
 
   it('ecrit la formule du bilan, nomme le modele et dit qu il n est pas le modele retenu', () => {
     panel(ready(series()));
-    expect(screen.getByText(/Bilan du jour = pluie du jour moins ET0 du jour/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Bilan du jour = précipitations du jour moins ET0 du jour/),
+    ).toBeInTheDocument();
     expect(screen.getByText(/FAO-56 Penman-Monteith/)).toBeInTheDocument();
     expect(
       screen.getByText(/Source : ICON, le modèle du service météorologique allemand/),
@@ -178,7 +180,7 @@ describe('SoilPanel', () => {
     );
     expect(
       screen.getByText(
-        'Non fourni par ICON (DWD) pour ce point : la température du sol, l’humidité du sol, la hauteur de neige et la pluie et l’évapotranspiration.',
+        'Non fourni par ICON (DWD) pour ce point : la température du sol, l’humidité du sol, la hauteur de neige et les précipitations et l’évapotranspiration.',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
@@ -188,11 +190,11 @@ describe('SoilPanel', () => {
     panel(ready(series({ days: 5 })));
     expect(
       screen.getByText(
-        /^Bilan pluie moins ET0 sur 7 jours incomplet : 5 jours sur 7 ont leurs 24 heures\.$/,
+        /^Bilan précipitations moins ET0 sur 7 jours incomplet : 5 jours sur 7 ont leurs 24 heures\.$/,
       ),
     ).toBeInTheDocument();
     const region = screen.getByRole('region', {
-      name: 'Pluie et évapotranspiration, jour par jour',
+      name: 'Précipitations et évapotranspiration, jour par jour',
     });
     expect(within(region).getAllByRole('row')).toHaveLength(6); // en-tete + cinq jours
   });

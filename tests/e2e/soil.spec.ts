@@ -13,7 +13,7 @@ import { openSheetIn, test } from './fixtures';
  */
 
 const SHEET = 'Sol, neige et eau';
-const WATER = 'Pluie et évapotranspiration, jour par jour';
+const WATER = 'Précipitations et évapotranspiration, jour par jour';
 const TEMPERATURE = 'Température du sol, maintenant et sur 48 heures';
 const MOISTURE = 'Humidité du sol, maintenant et sur 48 heures';
 
@@ -57,7 +57,7 @@ test('Lyon : le feuillet est replie, puis dit le sol et l’eau d’ICON, nommes
   // Le bilan : 6,0 + 2,4 = 8,4 mm de pluie, 7 x 2,5 = 17,5 mm d'ET0, soit moins 9,1 mm.
   await expect(
     panel.getByText(
-      /^Pluie moins ET0 sur 7\sjours : \u22129,1\smm \(pluie 8,4\smm, ET0 17,5\smm\)\.$/,
+      /^Précipitations moins ET0 sur 7\sjours : \u22129,1\smm \(précipitations 8,4\smm, ET0 17,5\smm\)\.$/,
     ),
   ).toHaveAttribute('data-provenance', 'forecast');
 
@@ -68,7 +68,7 @@ test('Lyon : le feuillet est replie, puis dit le sol et l’eau d’ICON, nommes
   await expect(panel.getByText(/Ce n’est pas le modèle retenu plus haut/)).toBeVisible();
   await expect(panel.getByText(/Rien ici n’est un conseil d’arrosage/)).toBeVisible();
   await expect(
-    panel.getByText(/Bilan du jour = pluie du jour moins ET0 du jour, en millimètres/),
+    panel.getByText(/Bilan du jour = précipitations du jour moins ET0 du jour, en millimètres/),
   ).toBeVisible();
   await expect(panel.getByText(/FAO-56 Penman-Monteith/)).toBeVisible();
 

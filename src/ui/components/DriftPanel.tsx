@@ -1,5 +1,6 @@
 import { dayDriftSentence, driftHeadline } from '../driftPresentation';
 import type { DriftState } from '../hooks/useForecastDrift';
+import { SNOW_WATER_NOTE, waterUnit } from '../precipitationPresentation';
 import styles from './DriftPanel.module.css';
 
 /**
@@ -34,6 +35,9 @@ export function DriftPanel({ state }: { readonly state: DriftState }) {
         Comparaison avec la prévision que cet appareil avait gardée, du modèle retenu chaque jour.
         Un jour de plus ou de moins dans la prévision n’est pas un écart.
       </p>
+      {waterUnit(drift.days.map((day) => day.phase)) !== 'mm' && (
+        <p className={styles.caption}>{SNOW_WATER_NOTE}</p>
+      )}
     </div>
   );
 }

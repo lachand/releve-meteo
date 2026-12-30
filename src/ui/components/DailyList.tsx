@@ -23,6 +23,7 @@ import {
 } from '../precipitationPresentation';
 import { WeatherSymbol } from '../symbols/WeatherSymbol';
 import { convertWindSpeed, windUnitLabel } from '../windUnit';
+import { daysAreFrozen } from '../weekPresentation';
 import styles from './DailyList.module.css';
 
 interface DailyListProps {
@@ -71,7 +72,8 @@ export function DailyList({ days, ensemble, windUnit, today }: DailyListProps) {
   const ensembleByDate = new Map((ensemble ?? []).map((day) => [day.date, day]));
   // Pluie, neige ou melange, jour par jour : lu dans les quantites, le code de temps en second.
   const phases = days.map((day) => classifyPrecipitation(phaseInputOfDay(day)).phase);
-  const anyFrozen = phases.some((phase) => phase === 'snow' || phase === 'mixed');
+  // La meme lecture que la page : l'eventail d'ensemble ne redit pas la note quand la liste la donne.
+  const anyFrozen = daysAreFrozen(days);
 
   return (
     <>

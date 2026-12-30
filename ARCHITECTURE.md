@@ -1011,6 +1011,8 @@ export function classifyPrecipitation(input: PhaseInput): PhaseReading;
 export function summarizePrecipitation(hours: readonly PhaseInput[]): PrecipitationSummary;
 export function phaseInputOfPoint(point: Pick<HourlyPoint, 'precipitation' | 'snowfall' | 'weatherCode'>): PhaseInput;
 export function phaseInputOfDay(day: Pick<DailyPoint, 'precipitationSum' | 'snowfallSum' | 'weatherCode'>): PhaseInput;
+export const PRECIPITATION_PHASES: readonly PrecipitationPhase[];   // K18 : pour valider une phase relue du stockage
+export function upcomingPhase(points: readonly (PhasePoint | null)[], now: Date, hours: number): PrecipitationPhase;   // K18
 ```
 
 - **Les millimètres sont des millimètres d'eau.** `precipitation` d'Open-Meteo est le total de la pluie, des averses et de la neige, la neige comptée en équivalent eau ; `snowfall` est la hauteur de neige fraîche en **centimètres**, au rapport fixe de 0,7 cm par mm (« 7 cm snow = 10 mm precipitation water equivalent »). Ce rapport est celui du modèle, pas celui du terrain.
@@ -1021,6 +1023,17 @@ export function phaseInputOfDay(day: Pick<DailyPoint, 'precipitationSum' | 'snow
 - **`null` n'est pas `0`** : `waterMm` et `snowCm` valent `null` quand **aucune** heure n'a de valeur, jamais zéro ; une neige annoncée à 0 est une valeur.
 - **Qui s'en sert** : `dayDigest.ts` (`snowCm`, `phase` du résumé d'un lieu), `weatherNotices.ts` (`RainAhead.snowCm`, `.startPhase`, `.phase`), `phenomena.ts` (les codes de neige) et, dans `src/widget/`, `notes.ts`. La présentation (pur, `src/ui/`) : `precipitationPresentation.ts` (les phrases, la note « Les millimètres sont des millimètres d'eau », les titres de ligne, d'alerte et de notification) ; l'interface s'en sert dans `NowPanel`, `HourlyStrip`, `DailyList`, `WeatherSymbol` (le symbole du mélange, `phase="mixed"`) et `SymbolLegend`.
 - Tests : `precipitationPhase.test.ts` (**62, 100 % de couverture**, écrits avant le module), `precipitationPresentation.test.ts` (22) ; 50 mutations dont 46 détectées au premier passage, 2 survivantes tuées par un essai ajouté (les bornes sans la tolérance d'arrondi), 2 équivalentes (BACKLOG, « Écarts constatés »).
+- **K18 : la même lecture, aux autres surfaces.** Chaque lecture reste **pure** et rend une `PrecipitationPhase` ; aucune ne devine, et une phase absente reste « inconnue » :
+  - `upcomingPhase(points, now, hours)` : les heures du modèle retenu de l'heure courante (qui a commencé jusqu'à une heure plus tôt) à `hours` heures plus tard ; **sans aucune heure dans la fenêtre : inconnue, jamais sec**. Sert au quart d'heure (nowcast), dont la requête (`minutely_15=precipitation`) ne porte ni neige ni code de temps.
+  - `comparisonPhase(...series)` (`dayDigest.ts`) sur les `ComparisonHour` d'un ou de deux lieux (champs `snowfall` et `weatherCode` ajoutés) : sec, pluie, neige ou mélange pour tous les lieux ensemble (un lieu en pluie et l'autre en neige font un mélange) ; **sans aucune heure, inconnue, jamais sec**.
+  - `dryWindowPhase({ points, now })` (`dryWindow.ts`) sur les heures de **jour** qui restent aujourd'hui (l'heure courante comprise) : le périmètre même du créneau, pour que l'écran dise « pluie » ou « précipitations » d'après les heures qu'il vient de juger ; **sans heure de jour, inconnue**.
+  - `divergencePhase(bundle, outlook)` (`divergence.ts`) sur **tous les modèles**, de l'heure de début à l'heure de fin de l'écart : un seul modèle qui annonce de la neige suffit à la dire.
+  - `DaySummary.phase?` et `DayDrift.phase` (`forecastDrift.ts`) : la phase de chaque jour gardée avec la prévision de la veille. **Facultative en lecture** (`isDaySummary` accepte son absence : un enregistrement d'avant K18 reste valide) et validée contre `PRECIPITATION_PHASES` ; `driftPhase(before, now)` : sans phase la veille se lit comme pluie ou sec, **une veille de neige, de mélange ou inconnue qui devient pluie ou sec s'écrit « inconnue »**, jamais « pluie ».
+  - `SlotValues.rainPhase` (`slots.ts`) : la phase des heures du créneau, `null` quand la pluie n'a pas de seuil (rien à dire).
+  - `phenomena.ts` : `liquidMm` (privée) ne compte que la **part liquide** pour la forte pluie (l'eau tombée en neige n'est pas une forte pluie ; phase inconnue : tout le cumul, par prudence ; sans hauteur de neige, le code de neige décide).
+  - Présentation (pur, `src/ui/`) : `precipitationPresentation.ts` gagne `precipitationComplement`, `wetNoun`, `wetPartitive` et `waterUnit` (« mm » pour la pluie et le sec, « mm d'eau » sinon) ; `weekPresentation.ts` (`weekCumulSentence`, `daysPhase`). **Tant qu'il ne tombe que de la pluie ou rien, chaque phrase est celle d'avant** (essais d'égalité dans chaque fichier de test).
+- **Widget** : la charge utile (`src/widget/payload.ts`) type `WidgetDay` avec `snowCm` et `phase` (le résumé `dayDigest` les portait déjà) ; le Kotlin les lit comme **facultatifs** (`WidgetDay.snowCm`, `WidgetDay.phase`, valeurs par défaut `null`), et `WidgetFormat.precipitation(day, mm)` choisit ses mots : un contenu sans phase, la pluie et le sec disent « de pluie » comme avant. Un essai (`payload.test.ts`) verrouille les six clés de `day`.
+- Tests K18 : environ 125 essais de plus (4 670 à 4 799), domaine toujours à 100 % de couverture.
 
 ## 4. Couche données
 

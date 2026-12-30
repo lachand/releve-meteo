@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildBundle, buildHourlyTimeline } from '../../tests/factories';
 import type { HourlyValues } from '../../tests/factories';
 import { divergenceOutlook } from '../domain/divergence';
+import type { PrecipitationPhase } from '../domain/precipitationPhase';
 import type { ModelVerification } from '../domain/reliability';
 import type { ModelId, WeatherVariable } from '../domain/types';
 import {
@@ -19,6 +20,7 @@ function cardsOf(
     readonly windUnit?: 'kmh' | 'kt';
     readonly verification?: VerificationInput;
     readonly hours?: number;
+    readonly phase?: PrecipitationPhase;
   } = {},
 ): readonly DivergenceCard[] {
   const bundle = buildBundle({
@@ -29,6 +31,7 @@ function cardsOf(
   return divergenceCards(divergenceOutlook(bundle, 0, options.hours), {
     windUnit: options.windUnit ?? 'kmh',
     verification: options.verification ?? PENDING,
+    ...(options.phase === undefined ? {} : { phase: options.phase }),
   });
 }
 
@@ -255,6 +258,83 @@ describe('divergenceCards, la pluie', () => {
     });
     expect(cardFor(cards, 'temperature').rain).toBeNull();
     expect(cardFor(cards, 'wind').rain).toBeNull();
+  });
+});
+
+describe('divergenceCards, la pluie, selon ce que les modèles annoncent', () => {
+  const RAIN = {
+    arome: (i: number) => ({ precipitation: i === 15 ? 1.2 : 0 }),
+    icon_d2: (i: number) => ({ precipitation: i === 15 ? 0.4 : 0 }),
+    arpege: () => ({ precipitation: 0 }),
+    gfs: () => ({ precipitation: 0.1 }),
+  };
+
+  it('garde les mots d’avant pour la pluie, pour le sec et sans phase', () => {
+    const before = cardFor(cardsOf(RAIN), 'precipitation');
+    for (const phase of ['dry', 'rain'] as const) {
+      expect(cardFor(cardsOf(RAIN, { phase }), 'precipitation')).toEqual(before);
+    }
+    expect(before.rain).toContain('annoncent de la pluie (0,2\u00a0mm ou plus)');
+    expect(before.peak).toBe(
+      'Plus forte pluie annoncée sur 24\u00a0h\u00a0: 1,2\u00a0mm en une heure, selon AROME.',
+    );
+  });
+
+  it('dit précipitations, en millimètres d’eau, quand ils annoncent de la neige ou un mélange', () => {
+    for (const phase of ['snow', 'mixed', 'unknown'] as const) {
+      const card = cardFor(cardsOf(RAIN, { phase }), 'precipitation');
+      expect(card.rain).toBe(
+        'À cette heure, AROME et ICON-D2 annoncent des précipitations (0,2\u00a0mm d’eau ou plus)\u00a0; GFS et ARPEGE n’en annoncent pas.',
+      );
+      expect(card.peak).toBe(
+        'Plus fortes précipitations annoncées sur 24\u00a0h\u00a0: 1,2\u00a0mm d’eau en une heure, selon AROME.',
+      );
+      expect(card.headline).toBe(
+        'Plus grand écart lundi 15h\u00a0: 1,2\u00a0mm d’eau entre AROME (1,2\u00a0mm d’eau) et ARPEGE (0,0\u00a0mm d’eau).',
+      );
+      expect(card.rows.map((row) => row.value)).toEqual([
+        '1,2\u00a0mm d’eau',
+        '0,4\u00a0mm d’eau',
+        '0,1\u00a0mm d’eau',
+        '0,0\u00a0mm d’eau',
+      ]);
+    }
+  });
+
+  it('accorde le verbe avec un seul modèle de chaque côté', () => {
+    const card = cardFor(
+      cardsOf(
+        {
+          arome: (i) => ({ precipitation: i === 15 ? 1.2 : 0 }),
+          arpege: () => ({ precipitation: 0 }),
+        },
+        { phase: 'snow' },
+      ),
+      'precipitation',
+    );
+    expect(card.rain).toBe(
+      'À cette heure, AROME annonce des précipitations (0,2\u00a0mm d’eau ou plus)\u00a0; ARPEGE n’en annonce pas.',
+    );
+  });
+
+  it('dit les modèles d’accord en millimètres d’eau, et ne change ni la température ni le vent', () => {
+    const agree = cardFor(
+      cardsOf(
+        { arome: () => ({ precipitation: 1 }), arpege: () => ({ precipitation: 1 }) },
+        { phase: 'snow' },
+      ),
+      'precipitation',
+    );
+    expect(agree.headline).toBe(
+      'Les modèles s’accordent à moins de 0,1\u00a0mm d’eau sur 24\u00a0h.',
+    );
+    const cards = cardsOf({ ...TEMPERATURE_GAP }, { phase: 'snow' });
+    expect(cardFor(cards, 'temperature').headline).toContain('3,4\u00a0°C entre ECMWF IFS');
+  });
+
+  it('garde le renvoi vers la colonne « Pluie ou sec J+1 » de la fiabilité, qui ne mesure que la pluie', () => {
+    const card = cardFor(cardsOf(RAIN, { phase: 'snow' }), 'precipitation');
+    expect(card.record?.text).toContain('« Pluie ou sec J+1 »');
   });
 });
 

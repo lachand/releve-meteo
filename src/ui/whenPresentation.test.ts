@@ -209,6 +209,35 @@ describe('whenAnswer', () => {
       );
     });
 
+    it('dit précipitations, en mm d’eau, quand l’heure demandée annonce de la neige', () => {
+      for (const phase of ['snow', 'mixed', 'unknown'] as const) {
+        expect(plain(answer({ rain: hour(), phase }).rain ?? '')).toBe(
+          'Précipitations : 40 % des 30 scénarios de l’ensemble annoncent des précipitations (0,1 mm d’eau ou plus), et 1 sur 10 atteint 1,2 mm d’eau ou plus.',
+        );
+      }
+      expect(
+        plain(
+          answer({ rain: hour({ probability: 0, p90: 0, median: 0 }), phase: 'snow' }).rain ?? '',
+        ),
+      ).toBe(
+        'Précipitations : aucun des 30 scénarios de l’ensemble n’annonce de précipitations (0,1 mm d’eau ou plus).',
+      );
+      expect(plain(answer({ rain: hour({ p90: null }), phase: 'mixed' }).rain ?? '')).toBe(
+        'Précipitations : 40 % des 30 scénarios de l’ensemble annoncent des précipitations (0,1 mm d’eau ou plus).',
+      );
+      expect(answer({ rain: null, phase: 'snow' }).rain).toBe(
+        'Précipitations : pas de scénario d’ensemble pour cette heure.',
+      );
+    });
+
+    it('garde les mots d’avant pour la pluie, le sec et sans phase', () => {
+      const before = plain(answer({ rain: hour() }).rain ?? '');
+      for (const phase of ['dry', 'rain'] as const) {
+        expect(plain(answer({ rain: hour(), phase }).rain ?? '')).toBe(before);
+      }
+      expect(before).toContain('annoncent de la pluie (0,1 mm ou plus)');
+    });
+
     it('dit l’absence de scénario, jamais 0 %, quand l’heure n’en a pas', () => {
       const missing = 'Pluie : pas de scénario d’ensemble pour cette heure.';
       expect(answer({ rain: null }).rain).toBe(missing);

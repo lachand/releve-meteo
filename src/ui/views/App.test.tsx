@@ -1025,14 +1025,14 @@ describe('App', { timeout: 30000 }, () => {
     expect(
       screen.getByText('Pas de neige au sol maintenant, ni annoncée sur les sept jours.'),
     ).toBeInTheDocument();
-    expect(screen.getByText(/^Pluie moins ET0 sur 7 jours : /)).toBeInTheDocument();
+    expect(screen.getByText(/^Précipitations moins ET0 sur 7 jours : /)).toBeInTheDocument();
     // Le modele est nomme, et dit different du modele retenu : la provenance reste lisible.
     expect(
       screen.getByText(/Source : ICON, le modèle du service météorologique allemand/),
     ).toBeInTheDocument();
     expect(screen.getByText(/Ce n’est pas le modèle retenu plus haut/)).toBeInTheDocument();
     const water = screen.getByRole('region', {
-      name: 'Pluie et évapotranspiration, jour par jour',
+      name: 'Précipitations et évapotranspiration, jour par jour',
     });
     expect(within(water).getAllByRole('row')).toHaveLength(8);
     expect(

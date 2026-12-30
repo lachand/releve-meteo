@@ -1,13 +1,16 @@
 import { lazy } from 'react';
 import { briefingAt } from '../../domain/briefing';
-import { bestDryWindow } from '../../domain/dryWindow';
+import { bestDryWindow, dryWindowPhase } from '../../domain/dryWindow';
 import { solarOutlook } from '../../domain/solarOutlook';
 import { mountainOutlook } from '../../domain/mountainOutlook';
 import { anomalyAgainst } from '../../domain/normals';
+import { upcomingPhase } from '../../domain/precipitationPhase';
 import { lastCoveredIndex, whenWindow } from '../../domain/whenPicks';
 import { briefingSentence } from '../briefingPresentation';
+import { dryWindowTitle } from '../dryWindowPresentation';
 import { useQuickObservations } from '../hooks/useQuickObservations';
 import { NORMALS_CAVEAT, normalSentence } from '../normalsPresentation';
+import { precipitationHeading } from '../precipitationPresentation';
 import { RECORDS_SHEET_TITLE } from '../recordsPresentation';
 import { RIVER_CLOSED_NOTE } from '../riverPresentation';
 import { STATION_OBS_CLOSED_NOTE } from '../stationObsView';
@@ -80,6 +83,9 @@ const RecordsPanel = lazy(() =>
 
 export const PHENOMENA_HORIZON_HOURS = 72;
 
+/** Heures du nowcast (« Deux prochaines heures ») : celles dont la prevision horaire dit ce qui tombe. */
+const NOWCAST_HOURS = 2;
+
 export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
   const { cascade } = vm;
   // Lu une fois au montage, ecrit a chaque geste : l'objet rendu est stable (voir le hook).
@@ -123,6 +129,14 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
   const recordsDay = vm.days.find((day) => day.date === vm.today);
 
   const dryWindow = bestDryWindow({
+    points: cascade.points.filter((point) => point !== null),
+    now: vm.now,
+  });
+  // Ce qui tombe, pour dire « pluie » ou « précipitations » : le quart d'heure ne donne que de l'eau, sa nature
+  // se lit dans la prevision horaire du modele retenu ; le creneau juge les heures de jour qui restent.
+  const nowcastPhase = upcomingPhase(cascade.points, vm.now, NOWCAST_HOURS);
+  const nowcastTitle = `${precipitationHeading(nowcastPhase)} au quart d’heure`;
+  const dryPhase = dryWindowPhase({
     points: cascade.points.filter((point) => point !== null),
     now: vm.now,
   });
@@ -212,13 +226,13 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
       )}
 
       {vm.quick ? (
-        <Section eyebrow="Deux prochaines heures" title="Pluie au quart d’heure">
-          <NowcastPanel state={vm.nowcast} now={vm.now} />
+        <Section eyebrow="Deux prochaines heures" title={nowcastTitle}>
+          <NowcastPanel state={vm.nowcast} now={vm.now} phase={nowcastPhase} />
         </Section>
       ) : (
         <div className={styles.twoColumns}>
-          <Section eyebrow="Deux prochaines heures" title="Pluie au quart d’heure">
-            <NowcastPanel state={vm.nowcast} now={vm.now} />
+          <Section eyebrow="Deux prochaines heures" title={nowcastTitle}>
+            <NowcastPanel state={vm.nowcast} now={vm.now} phase={nowcastPhase} />
           </Section>
           <Section eyebrow={`${PHENOMENA_HORIZON_HOURS} heures`} title="Phénomènes à surveiller">
             <PhenomenaPanel episodes={vm.episodes} horizonHours={PHENOMENA_HORIZON_HOURS} />
@@ -228,8 +242,8 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
       )}
 
       {!(dryWindow.status === 'none' && dryWindow.reason === 'night') && (
-        <Section eyebrow="Aujourd’hui" title="Sortir sans pluie">
-          <DryWindowPanel window={dryWindow} windUnit={vm.windUnit} />
+        <Section eyebrow="Aujourd’hui" title={dryWindowTitle(dryPhase)}>
+          <DryWindowPanel window={dryWindow} windUnit={vm.windUnit} phase={dryPhase} />
         </Section>
       )}
 

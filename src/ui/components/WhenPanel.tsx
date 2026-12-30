@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { briefingAt } from '../../domain/briefing';
 import type { ConfidenceVerdict } from '../../domain/confidence';
 import type { RainOutlookHour } from '../../domain/ensemble';
+import { classifyPrecipitation, phaseInputOfPoint } from '../../domain/precipitationPhase';
 import { calendarDaysBetween } from '../../domain/time';
 import type { ForecastBundle, LocalIsoHour } from '../../domain/types';
 import { lastCoveredIndex, whenPicks, whenWindow } from '../../domain/whenPicks';
@@ -103,6 +104,8 @@ export function WhenPanel({ bundle, cascade, confidence, rainOutlook }: WhenPane
       rainOutlook === null
         ? undefined
         : (rainOutlook.find((hour) => hour.time === shownTime) ?? null),
+    // Ce qui tombe a cette heure, d'apres le modele retenu : les scenarios de l'ensemble ne le disent pas.
+    phase: point === null ? 'dry' : classifyPrecipitation(phaseInputOfPoint(point)).phase,
   });
 
   const request = (index: number, immediately: boolean) => {

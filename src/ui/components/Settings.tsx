@@ -126,8 +126,8 @@ export function Settings({
               onChange={(event) => onSetQuickReading(event.target.checked)}
             />
             <span>
-              Lecture rapide : l’accueil ne garde que le bulletin du moment, la pluie au quart
-              d’heure et le créneau sec, en grand. Les vigilances, vos alertes et le bulletin
+              Lecture rapide : l’accueil ne garde que le bulletin du moment, les précipitations au
+              quart d’heure et le créneau sec, en grand. Les vigilances, vos alertes et le bulletin
               d’avalanche, si vous l’avez réglé, restent affichés, et toutes les autres vues restent
               à un onglet.
             </span>

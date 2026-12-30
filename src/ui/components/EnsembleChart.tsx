@@ -1,6 +1,7 @@
 import type { ChartConfiguration } from 'chart.js';
 import { useEffect, useRef } from 'react';
 import type { EnsembleDay } from '../../domain/ensemble';
+import type { PrecipitationPhase } from '../../domain/precipitationPhase';
 import {
   Chart,
   TOOLTIP_STYLE,
@@ -18,12 +19,29 @@ import {
   formatPercent,
   formatTemperature,
 } from '../format';
+import {
+  SNOW_WATER_NOTE,
+  precipitationReadingLabel,
+  stripRowLabel,
+  waterUnit,
+  wetNoun,
+} from '../precipitationPresentation';
 import { ChartValues } from './ChartValues';
 import styles from './EnsembleChart.module.css';
 
 interface EnsembleChartProps {
   readonly days: readonly EnsembleDay[];
   readonly memberCount: number;
+  /**
+   * Ce que la prevision deterministe annonce sur ces jours. Les membres comptent l'eau tombee sans dire sa
+   * phase : « pluie » tant que la prevision n'annonce que de la pluie, « précipitations » (mm d'eau) sinon.
+   */
+  readonly phase?: PrecipitationPhase;
+  /**
+   * Dire une fois ce que sont les millimetres quand ce n'est plus de la pluie simple. Faux quand la page
+   * le dit deja ailleurs (la liste des jours) : les mots et l'unite du graphique ne changent pas.
+   */
+  readonly withNote?: boolean;
 }
 
 /**
@@ -32,7 +50,15 @@ interface EnsembleChartProps {
  * médian ; en barres, la part des membres qui annoncent au moins 1 mm.
  * La bande s'élargit avec l'échéance : c'est l'incertitude, rendue visible.
  */
-export function EnsembleChart({ days, memberCount }: EnsembleChartProps) {
+export function EnsembleChart({
+  days,
+  memberCount,
+  phase = 'dry',
+  withNote = true,
+}: EnsembleChartProps) {
+  const noun = wetNoun(phase);
+  const unit = waterUnit([phase]);
+  const wetLabel = precipitationReadingLabel(phase);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -109,7 +135,7 @@ export function EnsembleChart({ days, memberCount }: EnsembleChartProps) {
           },
           {
             type: 'bar',
-            label: 'Probabilité de pluie',
+            label: `Probabilité de ${noun}`,
             data: days.map((d) => (d.rainProbability === null ? null : d.rainProbability * 100)),
             backgroundColor: gridColor(),
             borderColor: ink(),
@@ -131,7 +157,7 @@ export function EnsembleChart({ days, memberCount }: EnsembleChartProps) {
           x: axisX(15),
           y: { ...axisY('°C'), position: 'left' },
           rain: {
-            ...axisY('% pluie'),
+            ...axisY(`% ${stripRowLabel([phase]).toLowerCase()}`),
             position: 'right',
             min: 0,
             max: 100,
@@ -151,7 +177,7 @@ export function EnsembleChart({ days, memberCount }: EnsembleChartProps) {
                 return [
                   `Max ${formatTemperature(day.tempMax?.median ?? null)} °C (${formatTemperature(day.tempMax?.p10 ?? null)} à ${formatTemperature(day.tempMax?.p90 ?? null)})`,
                   `Min ${formatTemperature(day.tempMin?.median ?? null)} °C (${formatTemperature(day.tempMin?.p10 ?? null)} à ${formatTemperature(day.tempMin?.p90 ?? null)})`,
-                  `Pluie ≥ 1 mm : ${formatPercent(day.rainProbability)}`,
+                  `${wetLabel} ≥ 1 ${unit} : ${formatPercent(day.rainProbability)}`,
                 ];
               },
             },
@@ -161,7 +187,7 @@ export function EnsembleChart({ days, memberCount }: EnsembleChartProps) {
     };
     const chart = new Chart(canvas, config);
     return () => chart.destroy();
-  }, [days]);
+  }, [days, noun, unit, wetLabel, phase]);
 
   if (days.length === 0) {
     return <p className={styles.empty}>Ensemble indisponible pour ce lieu.</p>;
@@ -173,7 +199,7 @@ export function EnsembleChart({ days, memberCount }: EnsembleChartProps) {
         <canvas
           ref={canvasRef}
           role="img"
-          aria-label={`Éventail de l'ensemble ECMWF sur ${days.length} jours : températures maximales et minimales avec leur incertitude, probabilité de pluie`}
+          aria-label={`Éventail de l'ensemble ECMWF sur ${days.length} jours : températures maximales et minimales avec leur incertitude, probabilité de ${noun}`}
         />
       </div>
       <figcaption className={styles.legend}>
@@ -187,10 +213,11 @@ export function EnsembleChart({ days, memberCount }: EnsembleChartProps) {
           <span className={styles.swatchHachure} /> 8 membres sur 10 (P10 à P90)
         </span>
         <span>
-          <span className={styles.swatchBar} /> probabilité de pluie ≥ 1 mm
+          <span className={styles.swatchBar} /> probabilité de {noun} ≥ 1 {unit}
         </span>
         <span className={styles.members}>ECMWF ENS, {memberCount} membres</span>
       </figcaption>
+      {unit !== 'mm' && withNote && <p className={styles.note}>{SNOW_WATER_NOTE}</p>}
       <ChartValues label="Éventail de l’ensemble ECMWF">
         <table>
           <caption>Ensemble ECMWF, quantiles journaliers (prévus)</caption>
@@ -201,8 +228,12 @@ export function EnsembleChart({ days, memberCount }: EnsembleChartProps) {
               <th scope="col">Max P10 à P90</th>
               <th scope="col">Min médiane</th>
               <th scope="col">Min P10 à P90</th>
-              <th scope="col">Pluie ≥ 1 mm</th>
-              <th scope="col">Pluie ≥ 10 mm</th>
+              <th scope="col">
+                {wetLabel} ≥ 1 {unit}
+              </th>
+              <th scope="col">
+                {wetLabel} ≥ 10 {unit}
+              </th>
             </tr>
           </thead>
           <tbody>

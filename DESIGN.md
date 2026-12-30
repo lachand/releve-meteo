@@ -105,7 +105,7 @@ Cette table est normative. Aucun composant ne doit inventer un autre encodage.
 | Donnée complétée par un autre modèle | Mention « Complété, faute de donnée chez X : champ : Y » | Complément silencieux |
 | Transition de modèle | Filet vertical tireté (graphiques, ruban horaire, frise) + nom du nouveau modèle | Aucun marqueur |
 | Condition météo (code WMO) | Pictogramme au trait d'encre (soleil, lune la nuit, nuage, gouttes, flocons, éclair, brouillard), lavis `--picto-*` discrets, intensité par le nombre de gouttes ou de flocons, + étiquette texte française (visible ou accessible) | Icône sans texte, icône en relief ou animée, soleil en pleine nuit |
-| Phase de l'eau qui tombe (K15) | Lue des **quantités** annoncées (part de l'eau tombée en neige), le code de temps ne décidant que sans quantité : pluie, neige, ou « pluie et neige mêlées » (une goutte, un flocon, une goutte, sous le nuage de pluie). Les mm sont dits **d'eau** dès qu'il y a de la neige, la neige fraîche s'écrit à part en **cm**, une phase inconnue se dit « précipitations » (6.28) | « de pluie » sous un symbole de neige, des mm de neige qui ne le disent pas, « pluie » par défaut quand la phase manque, un mélange présenté comme observé |
+| Phase de l'eau qui tombe (K15) | Lue des **quantités** annoncées (part de l'eau tombée en neige), le code de temps ne décidant que sans quantité : pluie, neige, ou « pluie et neige mêlées » (une goutte, un flocon, une goutte, sous le nuage de pluie). Les mm sont dits **d'eau** dès qu'il y a de la neige, la neige fraîche s'écrit à part en **cm**, une phase inconnue se dit « précipitations » (6.28) ; la même règle vaut partout où la donnée porte la phase, et « précipitations » partout où elle ne la porte pas (6.29) | « de pluie » sous un symbole de neige, des mm de neige qui ne le disent pas, « pluie » par défaut quand la phase manque, un mélange présenté comme observé |
 | Nébulosité | Pictogramme du ciel affiné par la nébulosité de l'heure (soleil seul, soleil et petit nuage, nuage devant le soleil, deux nuages) ; valeur chiffrée en % dans « Maintenant » | Huitièmes (octas) sans explication |
 | Vent | Flèche qui pointe là où va le vent, trait plus épais quand il forcit (seuils 20, 40, 60 km/h), cercle si calme (moins de 5 km/h) + vitesse chiffrée + « du SO » écrit (d'où il vient) | Flèche sans direction écrite, flèche animée, barbule sans explication |
 | Rose des vents | Un pétale par secteur, qui pointe d'où vient le vent, long du nombre d'heures, découpé par force (lavis sépia `--rose-1` à `--rose-4`, mêmes seuils que la flèche) ; calme au centre ; couronne de boussole graduée ; phrase de synthèse (« Vent dominant du sud : 34 heures sur 48, surtout faible ») et modèles des heures | Graphique polaire générique, aplats translucides sans repère |
@@ -1312,7 +1312,44 @@ Les deux seuils (10 % et 90 %) sont des **choix de Relevé** : rien dans Open-Me
 - **Jours.** « 6 h de neige · 4,9 cm de neige », « 5 h de pluie et de neige · 3,5 cm de neige » ; l'unité du cumul dit « mm d'eau » ; la note sous la liste, une fois, si un jour au moins gèle. Un jour de pluie garde sa phrase.
 - **Phase inconnue.** « Précipitations », « 4,2 mm de précipitations » : l'écran ne devine pas.
 - **Alerte « pluie à venir ».** Le sujet suit la phase de la **première heure mouillée**, le cumul celle de la fenêtre : « Neige attendue dès lundi 17h selon ARPEGE : 1,4 cm de neige (2,0 mm d'eau) sur 24 h. » ; le titre de la notification dit « Neige à venir », « Pluie et neige à venir » ou « Précipitations à venir » ; le réglage de la veille dit « Pluie ou neige à venir ».
-- **Ce qui ne bouge pas** (BACKLOG, K15, « Écarts constatés ») : les règles d'alerte de l'utilisateur, le nowcast, l'éventail d'ensemble, les tableaux de valeurs, la phrase d'ouverture de l'onglet « 15 jours », la colonne « Pluie » des lieux suivis, la comparaison de lieux, le bilan « pluie moins ET0 » du sol, la ligne « Sur 24 h » des widgets Android, et les colonnes du CSV (qui dit seulement, dans sa ligne d'unités, que les mm sont de l'eau).
+- **Ce qui ne bouge pas** : K15 n'avait changé que les surfaces qui chiffrent la pluie des heures et des jours ; **K18 a repris toutes les autres** (6.29). Les colonnes du CSV ne changent pas (sa ligne d'unités dit que les mm sont de l'eau).
+
+### 6.29 Dire ce qui tombe partout où la donnée le dit (K18)
+
+Demande de l'utilisateur du 2026-12-30 : « Mets à jour les écrans encore en pluie ». K15 avait laissé « pluie » sur les surfaces qui mêlent plusieurs sources ou comptent des membres ; K18 les reprend.
+
+**La règle.** Un texte qui chiffre la grandeur « précipitations » du modèle (l'eau tombée, la neige comptée en équivalent eau) dit **ce qui tombe quand la donnée qu'il a sous les yeux le porte**, et le mot neutre « précipitations » quand elle ne le porte pas. Il ne devine jamais : une phase absente ne devient pas « pluie ». Et **tant qu'il ne tombe que de la pluie ou rien, le texte reste exactement celui d'avant** (aucune capture visuelle ne change).
+
+| Ce que la donnée porte | Mot | Unité | Note « Les millimètres sont des millimètres d'eau… » |
+|---|---|---|---|
+| Pluie, ou temps sec | « pluie » (les mots d'avant, **à l'identique**) | mm | aucune |
+| Neige | « neige » ; un cumul se dit « 3 cm de neige (2,1 mm d'eau) » | mm d'eau | une fois par section |
+| Pluie et neige mêlées | « pluie et neige mêlées » | mm d'eau | une fois par section |
+| Phase inconnue, ou source qui ne la porte pas | « précipitations » (« 4,2 mm de précipitations ») | mm d'eau | une fois par section |
+
+**Une note par section, pas par page.** Chaque section titrée qui chiffre des millimètres d'eau explique ce qu'ils sont, parce qu'elle se lit seule (un feuillet s'ouvre sans les autres). Une exception, sur « 15 jours » : la liste des jours et l'éventail d'ensemble se suivent sous les yeux, et la note n'y est écrite qu'une fois, sous la liste (`daysAreFrozen`, `EnsembleChart.withNote`) ; l'éventail la garde quand la liste se tait, c'est-à-dire pour une phase inconnue.
+
+**D'où vient la phase, écran par écran.** Rien n'est lu ailleurs que dans la donnée affichée.
+
+| Écran | Phase lue sur |
+|---|---|
+| « 15 jours » (phrase d'ouverture) | les sept premiers jours (`weekCumulSentence`) : « Cumul de neige prévu, aujourd'hui compris : 12 cm de neige (17,1 mm d'eau) sur 7 jours, selon AROME. », et « Cumul de pluie prévu... » comme avant tant qu'il ne tombe que de la pluie |
+| Lieux suivis (tableau) | le résumé de 24 h de chaque lieu ; l'en-tête devient « Précip. » dès qu'un lieu annonce autre chose que de la pluie, la hauteur de neige s'écrit sous le cumul du **seul lieu qui en annonce**, **le tri reste sur l'eau tombée** |
+| Comparaison de lieux | les 48 heures de chaque lieu (`comparisonPhase`) : « Précipitations par heure » dès qu'un lieu annonce de la neige |
+| Quart d'heure (nowcast) | la **prévision horaire** des deux prochaines heures (`upcomingPhase`) : le quart d'heure ne donne que l'eau, et l'écran le dit sous le graphique |
+| Créneau sec, « Sortir sans... » | les heures de jour qui restent (`dryWindowPhase`) : « précipitations ou rafales » |
+| Éventail d'ensemble, « Quand ? » | la prévision de l'heure ou de la fenêtre : les membres de l'ensemble ne disent pas ce qui tombe, et la phrase le dit : « 40 % des 30 scénarios annoncent des précipitations » |
+| « Pourquoi les modèles divergent » | tous les modèles, sur la fenêtre de l'écart (`divergencePhase`) |
+| Dérive de la prévision | la phase de chaque jour, avant et maintenant (`driftPhase`) ; **une veille de neige n'est jamais relue « pluie »** |
+| Alertes, diagnostics | la grandeur « Précipitations en une heure », jamais « pluie » |
+| Valeurs des créneaux de l'utilisateur | les heures du créneau (`rainPhase`) : « Précipitations prévues : au plus 0,3 mm d'eau par heure » ; le **seuil** garde « Pluie, au plus (mm par heure) », c'est le mot que l'utilisateur a choisi |
+| Bilan du sol | aucune : la série d'ICON ne la porte pas, donc « précipitations moins ET0 » partout (le bilan compte l'eau tombée en neige, et la formule le dit) |
+
+**Exemple.** Deux lieux suivis dont un seul neige : l'en-tête « Pluie » devient « Précip. » (en mm d'eau), la hauteur « 2,8 cm de neige » s'écrit sous le cumul de ce lieu et d'aucun autre, la note qui explique les millimètres s'écrit une fois sous le tableau, et un clic sur l'en-tête trie toujours sur l'eau tombée.
+
+**Ce qui reste « pluie » à dessein** (BACKLOG, K18, « Écarts constatés ») : la vérification (« Pluie ou sec J+1 », étalonnage), les mesures et relevés (contrôle de pluie, stations, relevés personnels, « Il pleut »), les seuils de l'utilisateur, la couche « Pluie » de la carte (la neige a la sienne), les colonnes du CSV (un schéma que les tableurs relisent), « Forte pluie » et « Pluie verglaçante » (la part liquide), le résumé de la sauvegarde. La page « Lire les graphiques » (`lire.html`) les liste.
+
+**Widget Android.** La phrase « Sur 24 h » suit la même règle (Kotlin, `WidgetFormat.precipitation`) : « 3 cm de neige (2,1 mm d'eau) », « 3,2 mm d'eau, pluie et neige mêlées (dont 2 cm de neige) », « 2,4 mm de précipitations », et « 2,4 mm de pluie » pour la pluie, le sec et un contenu écrit avant les champs `snowCm` et `phase`. Les températures du widget s'écrivent avec le vrai signe moins ; la vignette compte ce signe comme un chiffre pour choisir la taille du texte.
 
 ## 7. Rédaction de l'interface
 

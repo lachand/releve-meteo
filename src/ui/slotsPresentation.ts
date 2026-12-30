@@ -5,6 +5,7 @@ import type { LocalIsoHour, ModelId, Preferences, SlotThresholds } from '../doma
 import { hoursPhrase } from './alertPresentation';
 import { formatCompact, formatHour, formatInteger } from './format';
 import { MODEL_LABELS } from './modelLabels';
+import { waterUnit } from './precipitationPresentation';
 import { whenDay, whenPhrase } from './whenPresentation';
 import { convertWindSpeed, windUnitLabel } from './windUnit';
 
@@ -128,13 +129,16 @@ export interface SlotValueCell {
 
 /** Les valeurs extremes du creneau pour les grandeurs qui ont un seuil, rafales dans l'unite choisie. */
 export function slotValueCells(slot: Slot, windUnit: WindUnit): readonly SlotValueCell[] {
-  const { rainMaxMm, gustMaxKmh, tempMinC, tempMaxC } = slot.values;
+  const { rainMaxMm, rainPhase, gustMaxKmh, tempMinC, tempMaxC } = slot.values;
   const cells: SlotValueCell[] = [];
   if (rainMaxMm !== null) {
+    // Les millimetres sont de l'eau tombee, neige comprise : « pluie » et « mm » tant que le creneau n'annonce
+    // que de la pluie (ou du sec), « precipitations » et « mm d'eau » des qu'il annonce de la neige ou ne le dit pas.
+    const unit = waterUnit([rainPhase ?? 'dry']);
     cells.push({
       key: 'rain',
-      label: 'Pluie prévue',
-      text: `au plus ${millimetres(rainMaxMm)}${NBSP}mm par heure`,
+      label: unit === 'mm' ? 'Pluie prévue' : 'Précipitations prévues',
+      text: `au plus ${millimetres(rainMaxMm)}${NBSP}${unit} par heure`,
     });
   }
   if (gustMaxKmh !== null) {

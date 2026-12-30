@@ -3,6 +3,7 @@ import type { Change, DayDrift, Drift } from '../domain/forecastDrift';
 import { localIsoFromUtc } from '../domain/time';
 import { formatCompact, formatHour, formatWeekday, localDateOf } from './format';
 import { MODEL_LABELS } from './modelPresentation';
+import { waterUnit, wetNoun } from './precipitationPresentation';
 
 /*
  * Phrases de « la prevision a bouge » : chaque ecart dit de combien, depuis
@@ -30,7 +31,10 @@ function temperature(label: string, change: Change): string {
   return `${label} ${formatCompact(Math.round(change.now * 10) / 10)}${NBSP}°C (${signed(change.delta)}${NBSP}°C, ${formatCompact(Math.round(change.before * 10) / 10)}${NBSP}°C annoncés)`;
 }
 
-/** « samedi : maximum 21 °C (+3 °C, 18 °C annoncés), pluie 6 mm (+5,6 mm, 0,4 mm annoncés) ». */
+/**
+ * « samedi : maximum 21 °C (+3 °C, 18 °C annoncés), pluie 6 mm (+5,6 mm, 0,4 mm annoncés) », ou
+ * « précipitations 6 mm d'eau (+5,6 mm d'eau, 0,4 mm d'eau annoncés) » quand le jour annonce de la neige.
+ */
 export function dayDriftSentence(day: DayDrift): string {
   const parts: string[] = [];
   if (day.fields.includes('tempMax') && day.tempMax !== null) {
@@ -40,8 +44,11 @@ export function dayDriftSentence(day: DayDrift): string {
     parts.push(temperature('minimum', day.tempMin));
   }
   if (day.fields.includes('rain') && day.rain !== null) {
+    // Les millimetres sont de l'eau tombee, neige comprise : « pluie » et « mm » tant que les previsions n'annoncent
+    // que de la pluie, « precipitations » et « mm d'eau » des qu'une annonce de la neige, un melange ou une phase inconnue.
+    const unit = `${NBSP}${waterUnit([day.phase])}`;
     parts.push(
-      `pluie ${formatCompact(Math.round(day.rain.now * 10) / 10)}${NBSP}mm (${signed(day.rain.delta)}${NBSP}mm, ${formatCompact(Math.round(day.rain.before * 10) / 10)}${NBSP}mm annoncés)`,
+      `${wetNoun(day.phase)} ${formatCompact(Math.round(day.rain.now * 10) / 10)}${unit} (${signed(day.rain.delta)}${unit}, ${formatCompact(Math.round(day.rain.before * 10) / 10)}${unit} annoncés)`,
     );
   }
   const model = day.modelChanged
@@ -57,7 +64,8 @@ export function driftHeadline(drift: Drift, now: Date): string {
     return `Aucun jour à comparer avec la prévision gardée ${since}.`;
   }
   if (drift.moved.length === 0) {
-    return `Prévision stable depuis ${since} : aucun jour ne bouge d’au moins ${DRIFT.temperatureDegrees}${NBSP}°C ou ${DRIFT.rainMm}${NBSP}mm, ni du sec au mouillé.`;
+    const unit = waterUnit(drift.days.map((day) => day.phase));
+    return `Prévision stable depuis ${since} : aucun jour ne bouge d’au moins ${DRIFT.temperatureDegrees}${NBSP}°C ou ${DRIFT.rainMm}${NBSP}${unit}, ni du sec au mouillé.`;
   }
   const count = drift.moved.length;
   return `${count}${NBSP}jour${count > 1 ? 's ont' : ' a'} bougé depuis la prévision gardée ${since}.`;

@@ -1,4 +1,4 @@
-import { SNOW_WEATHER_CODES } from './precipitationPhase';
+import { SNOW_WEATHER_CODES, classifyPrecipitation, phaseInputOfPoint } from './precipitationPhase';
 import type { HourlyPoint, LocalIsoHour, ModelId } from './types';
 
 /*
@@ -101,17 +101,34 @@ function thunderstormAt(p: Point): HourlyRisk | null {
   });
 }
 
-function heavyRainAt(p: Point): HourlyRisk | null {
-  const t = PHENOMENON_THRESHOLDS.heavyRain;
+/**
+ * Part liquide du cumul de l'heure, mm. `precipitation` compte la neige en equivalent eau : une forte chute
+ * de neige n'est pas une forte pluie. De la neige : rien ; un melange : sa part liquide ; du sec, de la pluie
+ * ou une phase inconnue : tout le cumul (la phase inconnue n'efface pas l'avertissement, par prudence).
+ */
+function liquidMm(p: Point): number | null {
   const precip = p.precipitation.value;
   if (precip === null) {
     return null;
   }
-  if (precip >= t.highMmH) {
-    return { level: 'high', value: precip };
+  const { phase, snowShare } = classifyPrecipitation(phaseInputOfPoint(p));
+  if (phase === 'snow') {
+    return 0;
   }
-  if (precip >= t.moderateMmH) {
-    return { level: 'moderate', value: precip };
+  return phase === 'mixed' && snowShare !== null ? precip * (1 - snowShare) : precip;
+}
+
+function heavyRainAt(p: Point): HourlyRisk | null {
+  const t = PHENOMENON_THRESHOLDS.heavyRain;
+  const rain = liquidMm(p);
+  if (rain === null) {
+    return null;
+  }
+  if (rain >= t.highMmH) {
+    return { level: 'high', value: rain };
+  }
+  if (rain >= t.moderateMmH) {
+    return { level: 'moderate', value: rain };
   }
   return null;
 }

@@ -1,3 +1,4 @@
+import { leadHoursFrom } from './time';
 import type { DailyPoint, HourlyPoint } from './types';
 
 /*
@@ -39,6 +40,15 @@ const RAIN_WEATHER_CODES: ReadonlySet<number> = new Set([
 ]);
 
 export type PrecipitationPhase = 'dry' | 'rain' | 'snow' | 'mixed' | 'unknown';
+
+/** Toutes les phases, pour relire un enregistrement garde sur l'appareil sans lui faire confiance. */
+export const PRECIPITATION_PHASES: readonly PrecipitationPhase[] = [
+  'dry',
+  'rain',
+  'snow',
+  'mixed',
+  'unknown',
+];
 
 export interface PhaseInput {
   /** Eau tombee, mm : pluie, averses et neige en equivalent eau. */
@@ -179,4 +189,30 @@ export function phaseInputOfDay(
     snowfallCm: day.snowfallSum.value,
     weatherCode: day.weatherCode,
   };
+}
+
+/** Les champs d'une heure du modele que lit `upcomingPhase`. */
+type PhasePoint = Pick<HourlyPoint, 'time' | 'precipitation' | 'snowfall' | 'weatherCode'>;
+
+/** Heures gardees avant l'heure courante : celle qui contient `now` a commence jusqu'a une heure plus tot. */
+const CURRENT_HOUR_LEAD = -1;
+
+/**
+ * Ce qui tombe dans les prochaines heures d'un lieu, d'apres les heures du modele retenu : de l'heure
+ * courante a `hours` heures plus tard. Une heure absente (null) est sautee ; sans aucune heure dans la
+ * fenetre la phase est inconnue, jamais « sec ».
+ */
+export function upcomingPhase(
+  points: readonly (PhasePoint | null)[],
+  now: Date,
+  hours: number,
+): PrecipitationPhase {
+  const window = points.filter((point): point is PhasePoint => {
+    if (point === null) {
+      return false;
+    }
+    const lead = leadHoursFrom(now, point.time);
+    return lead >= CURRENT_HOUR_LEAD && lead <= hours;
+  });
+  return summarizePrecipitation(window.map(phaseInputOfPoint)).phase;
 }

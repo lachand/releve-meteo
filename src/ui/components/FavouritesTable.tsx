@@ -1,8 +1,15 @@
 import { useRef, useState } from 'react';
+import type { PrecipitationPhase } from '../../domain/precipitationPhase';
 import type { Place, Preferences } from '../../domain/types';
 import { MISSING, formatCompact, formatInteger, formatTemperature } from '../format';
 import type { FavouriteSnapshot } from '../hooks/useFavouriteSnapshots';
 import { MODEL_LABELS } from '../modelLabels';
+import {
+  SNOW_WATER_NOTE,
+  snowHeightPhrase,
+  stripRowLabel,
+  waterUnit,
+} from '../precipitationPresentation';
 import { weatherCodeLabel } from '../weatherCodePresentation';
 import { convertWindSpeed, windUnitLabel } from '../windUnit';
 import styles from './FavouritesTable.module.css';
@@ -17,6 +24,12 @@ import styles from './FavouritesTable.module.css';
  * absente est un tiret et passe toujours en dernier, jamais un zero. Chaque
  * valeur est une prevision : `data-provenance="forecast"`, et le modele de
  * la ligne est nomme.
+ *
+ * Les millimetres sont de l'EAU tombee, neige comprise : tant qu'aucun lieu
+ * n'annonce de neige, la colonne s'appelle « Pluie » et compte en mm ; des
+ * qu'un lieu en annonce (ou que la phase ne se lit pas), elle devient
+ * « Précip. » en mm d'eau, la hauteur de neige se lit sous le cumul du lieu
+ * concerne, et la note qui explique les millimetres est dite une fois.
  */
 
 type SortKey = 'name' | 'now' | 'range' | 'rain' | 'gust';
@@ -32,6 +45,22 @@ interface Column {
 
 function displayName(place: Place): string {
   return place.alias ?? place.name;
+}
+
+/** Les phases des lieux qui ont un cumul : un lieu sans valeur ne dit pas ce qui tombe. */
+function phasesOf(snapshots: readonly FavouriteSnapshot[]): readonly PrecipitationPhase[] {
+  return snapshots.flatMap((snapshot) =>
+    snapshot.status === 'ready' && snapshot.digest !== null && snapshot.digest.rainMm !== null
+      ? [snapshot.digest.phase]
+      : [],
+  );
+}
+
+/** « 4,2 cm de neige » sous le cumul d'eau d'un lieu qui annonce de la neige ou un melange. */
+function snowLine(digest: ReadySnapshot['digest']): string | null {
+  return digest !== null && (digest.phase === 'snow' || digest.phase === 'mixed')
+    ? snowHeightPhrase(digest.snowCm)
+    : null;
 }
 
 /** Valeur de tri d'une ligne ; null : pas de valeur, la ligne va en dernier. */
@@ -88,6 +117,7 @@ function Cells({
 }) {
   const { digest, point, model } = snapshot;
   const gust = digest === null ? null : convertWindSpeed(digest.gustMax, windUnit);
+  const snow = snowLine(digest);
   const range =
     digest === null || digest.tempMin === null || digest.tempMax === null
       ? MISSING
@@ -102,6 +132,7 @@ function Cells({
       </td>
       <td data-donnee data-provenance="forecast">
         {formatCompact(digest?.rainMm ?? null)}
+        {snow !== null && <span className={styles.snow}> {snow}</span>}
       </td>
       <td data-donnee data-provenance="forecast">
         {formatInteger(gust)}
@@ -132,13 +163,15 @@ export function FavouritesTable({
 }: FavouritesTableProps) {
   const [sort, setSort] = useState<{ key: SortKey; direction: Direction } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
+  const phases = phasesOf(snapshots);
   const columns: readonly Column[] = [
     { key: 'name', label: 'Lieu' },
     { key: 'now', label: 'Actuel', unit: '°C' },
     { key: 'range', label: 'Sur 24 h', unit: '°C' },
-    { key: 'rain', label: 'Pluie', unit: 'mm' },
+    { key: 'rain', label: stripRowLabel(phases), unit: waterUnit(phases) },
     { key: 'gust', label: 'Rafales', unit: windUnitLabel(windUnit) },
   ];
+  const explainsWater = waterUnit(phases) !== 'mm';
   const hasFailure = snapshots.some((snapshot) => snapshot.status === 'error');
 
   // Ascendant, descendant, puis retour a l'ordre des favoris.
@@ -224,6 +257,7 @@ export function FavouritesTable({
           </tbody>
         </table>
       </div>
+      {explainsWater && <p className="note">{SNOW_WATER_NOTE}</p>}
       {onRetry !== undefined && hasFailure && (
         <p className={styles.retryRow}>
           <button

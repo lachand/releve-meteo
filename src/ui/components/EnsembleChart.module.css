@@ -60,6 +60,13 @@
   color: var(--encre-faible);
 }
 
+/* Ce que veulent dire les millimetres quand la prevision annonce de la neige. */
+.note {
+  margin: 0;
+  font-size: var(--pas-xs);
+  color: var(--encre-faible);
+}
+
 .empty {
   color: var(--encre-faible);
 }

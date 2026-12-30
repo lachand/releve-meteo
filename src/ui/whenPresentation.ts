@@ -1,11 +1,18 @@
 import type { Briefing } from '../domain/briefing';
 import type { RainOutlookHour } from '../domain/ensemble';
+import type { PrecipitationPhase } from '../domain/precipitationPhase';
 import type { SwitchReason } from '../domain/modelSelection';
 import type { LocalIsoHour, ModelId } from '../domain/types';
 import type { WhenPick } from '../domain/whenPicks';
 import { briefingSentence } from './briefingPresentation';
 import { formatCompact, formatDayShort, formatHour, formatPercent, formatWeekday } from './format';
 import { MODEL_LABELS } from './modelLabels';
+import {
+  precipitationReadingLabel,
+  waterUnit,
+  wetNoun,
+  wetPartitive,
+} from './precipitationPresentation';
 import { switchSentence } from './selectionExplanation';
 
 /*
@@ -74,6 +81,12 @@ export interface WhenAnswerInput {
   readonly switches: readonly WhenSwitch[];
   /** Pluie de l'ensemble a cette heure : undefined sans ensemble, null sans entree pour cette heure. */
   readonly rain: RainOutlookHour | null | undefined;
+  /**
+   * Ce que la prevision de cette heure annonce. Les scenarios de l'ensemble comptent l'eau tombee sans dire
+   * sa phase : la phrase dit « pluie » tant que l'heure est de la pluie ou du sec (et sans phase donnee), et
+   * « précipitations » en mm d'eau quand elle annonce de la neige, un melange ou une phase inconnue.
+   */
+  readonly phase?: PrecipitationPhase;
 }
 
 export interface WhenAnswer {
@@ -89,23 +102,27 @@ export interface WhenAnswer {
   readonly rain: string | null;
 }
 
-const RAIN_ABSENT = 'Pluie : pas de scénario d’ensemble pour cette heure.';
-
-function rainSentence(rain: RainOutlookHour | null | undefined): string | null {
+function rainSentence(
+  rain: RainOutlookHour | null | undefined,
+  phase: PrecipitationPhase,
+): string | null {
   if (rain === undefined) {
     return null;
   }
+  const label = precipitationReadingLabel(phase);
+  const unit = waterUnit([phase]);
   // Une heure sans scenario n'est pas une heure seche : l'absence est dite, jamais comptee 0 %.
   if (rain === null || rain.probability === null || rain.memberCount === 0) {
-    return RAIN_ABSENT;
+    return `${label} : pas de scénario d’ensemble pour cette heure.`;
   }
   const members = `${rain.memberCount}${NBSP}scénarios`;
+  const threshold = `(0,1${NBSP}${unit} ou plus)`;
   if (rain.probability === 0) {
-    return `Pluie${NBSP}: aucun des ${members} de l’ensemble n’annonce de pluie (0,1${NBSP}mm ou plus).`;
+    return `${label}${NBSP}: aucun des ${members} de l’ensemble n’annonce de ${wetNoun(phase)} ${threshold}.`;
   }
-  const head = `Pluie${NBSP}: ${formatPercent(rain.probability)} des ${members} de l’ensemble annoncent de la pluie (0,1${NBSP}mm ou plus)`;
+  const head = `${label}${NBSP}: ${formatPercent(rain.probability)} des ${members} de l’ensemble annoncent ${wetPartitive(phase)} ${threshold}`;
   return rain.p90 !== null && rain.p90 > 0
-    ? `${head}, et 1 sur 10 atteint ${formatCompact(rain.p90)}${NBSP}mm ou plus.`
+    ? `${head}, et 1 sur 10 atteint ${formatCompact(rain.p90)}${NBSP}${unit} ou plus.`
     : `${head}.`;
 }
 
@@ -137,6 +154,6 @@ export function whenAnswer(input: WhenAnswerInput): WhenAnswer {
     sentence,
     covered: input.briefing !== null,
     transition,
-    rain: rainSentence(input.rain),
+    rain: rainSentence(input.rain, input.phase ?? 'dry'),
   };
 }

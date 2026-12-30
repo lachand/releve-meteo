@@ -1,10 +1,13 @@
 import { http, HttpResponse } from 'msw';
+import type { JsonBodyType } from 'msw';
 import { describe, expect, it } from 'vitest';
 import forecastLyon from '../../tests/fixtures/live/forecast-lyon.json';
+import { withSnow } from '../../tests/fixtures/snowForecast';
+import type { RawForecast } from '../../tests/fixtures/snowForecast';
 import { server } from '../../tests/msw';
 import { blendDaily } from '../domain/dailyBlend';
 import type { WatchEntry } from '../domain/watch';
-import { loadEntryForecast } from '../pwa/watchRun';
+import { loadEntryForecastOutcome } from '../pwa/watchRun';
 import { sharedPlaceSearch } from '../ui/sharedPlace';
 import type { EntryForecast } from '../pwa/watchRun';
 import { weatherIcon } from './icon';
@@ -37,11 +40,13 @@ const LYON: WatchEntry = {
   preferred: null,
 };
 
-async function forecastOf(entry: WatchEntry): Promise<EntryForecast> {
-  server.use(
-    http.get('https://api.open-meteo.com/v1/forecast', () => HttpResponse.json(forecastLyon)),
-  );
-  const forecast = await loadEntryForecast(entry, NOW);
+async function forecastOf(
+  entry: WatchEntry,
+  body: JsonBodyType = forecastLyon,
+): Promise<EntryForecast> {
+  server.use(http.get('https://api.open-meteo.com/v1/forecast', () => HttpResponse.json(body)));
+  // Forcee : la copie gardee par un test precedent (la base de test persiste dans le fichier) ne doit pas repondre.
+  const { forecast } = await loadEntryForecastOutcome(entry, NOW, { force: true });
   if (forecast === null) {
     throw new Error('prevision de test illisible');
   }
@@ -66,6 +71,31 @@ describe('widgetPlace', () => {
     expect(place.hours[0]?.time).toBe('2026-09-28T17:00');
     expect(place.hours.at(-1)?.time).toBe('2026-09-29T04:00');
     expect(place.day?.tempMax).not.toBeNull();
+  });
+
+  it('donne au jour la phase de ce qui tombe, sec ou pluie sur la capture de Lyon', async () => {
+    // La capture de Lyon est sans neige : de la pluie ou du sec.
+    const plain = widgetPlace({ entry: LYON, forecast: await forecastOf(LYON), now: NOW });
+    expect(['dry', 'rain']).toContain(plain.day?.phase);
+  });
+
+  it('donne au jour la neige fraiche et la phase, que le widget Android lit pour dire ce qui tombe', async () => {
+    // Des heures de neige puis de melange sont ajoutees a la main (tests/fixtures/snowForecast.ts).
+    const body = withSnow(forecastLyon as unknown as RawForecast) as JsonBodyType;
+    const snowy = widgetPlace({ entry: LYON, forecast: await forecastOf(LYON, body), now: NOW });
+    expect(snowy.day?.phase).toBe('mixed');
+    expect(snowy.day?.snowCm).toBeGreaterThan(0);
+    expect(snowy.day?.rainMm).toBeGreaterThan(0);
+    // Les cles que le Kotlin lit (WidgetDay) : une cle renommee le ferait taire sans un mot.
+    const sent = JSON.parse(JSON.stringify(snowy.day)) as Record<string, unknown>;
+    expect(Object.keys(sent).sort()).toEqual([
+      'gustMax',
+      'phase',
+      'rainMm',
+      'snowCm',
+      'tempMax',
+      'tempMin',
+    ]);
   });
 
   it('dit le temps du moment par une icone et son libelle', async () => {

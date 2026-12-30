@@ -8,6 +8,7 @@ import {
   phaseInputOfDay,
   phaseInputOfPoint,
   summarizePrecipitation,
+  upcomingPhase,
 } from './precipitationPhase';
 import type { PhaseInput } from './precipitationPhase';
 
@@ -277,5 +278,55 @@ describe('phaseInputOfPoint et phaseInputOfDay', () => {
       weatherCode: 73,
     });
     expect(classifyPrecipitation(phaseInputOfDay(day)).phase).toBe('snow');
+  });
+});
+
+describe('upcomingPhase : ce qui tombe dans les prochaines heures d un lieu', () => {
+  // Lundi 28 septembre 2026, 10 h 12 locales : l heure courante (10 h) compte, celle d avant non.
+  const NOW = new Date('2026-09-28T08:12:00Z');
+  const at = (
+    time: string,
+    precipitation: number | null,
+    snowfall: number | null,
+    weatherCode: number | null,
+  ) => hourlyPoint(time, { precipitation, snowfall, weatherCode });
+
+  it('dit pluie quand les heures de la fenetre n ont que de la pluie', () => {
+    const points = [at('2026-09-28T10:00', 1, 0, 61), at('2026-09-28T11:00', 0.4, 0, 61)];
+    expect(upcomingPhase(points, NOW, 3)).toBe('rain');
+  });
+
+  it('dit sec quand rien ne tombe', () => {
+    const points = [at('2026-09-28T10:00', 0, 0, 1), at('2026-09-28T11:00', 0, 0, 1)];
+    expect(upcomingPhase(points, NOW, 3)).toBe('dry');
+  });
+
+  it('ne compte pas une heure au-dela de l horizon, ni une heure deja passee', () => {
+    const points = [
+      at('2026-09-28T07:00', 1.4, 1, 73),
+      at('2026-09-28T10:00', 0, 0, 1),
+      at('2026-09-28T14:00', 1.4, 1, 73),
+    ];
+    expect(upcomingPhase(points, NOW, 2)).toBe('dry');
+    expect(upcomingPhase(points, NOW, 6)).toBe('snow');
+  });
+
+  it('garde l heure courante, commencee a 10 h pour un maintenant de 10 h 12', () => {
+    expect(upcomingPhase([at('2026-09-28T10:00', 1.4, 1, 73)], NOW, 1)).toBe('snow');
+  });
+
+  it('dit melange quand la pluie et la neige se suivent dans la fenetre', () => {
+    const points = [at('2026-09-28T10:00', 1, 0, 61), at('2026-09-28T12:00', 1.4, 1, 73)];
+    expect(upcomingPhase(points, NOW, 4)).toBe('mixed');
+  });
+
+  it('ne tranche pas quand une heure mouillee n a pas de phase connue', () => {
+    expect(upcomingPhase([at('2026-09-28T10:00', 1, null, null)], NOW, 3)).toBe('unknown');
+  });
+
+  it('saute une heure absente, et ne dit pas sec quand aucune heure ne couvre la fenetre', () => {
+    expect(upcomingPhase([null, at('2026-09-28T10:00', 1.4, 1, 73), null], NOW, 3)).toBe('snow');
+    expect(upcomingPhase([null, null], NOW, 3)).toBe('unknown');
+    expect(upcomingPhase([], NOW, 3)).toBe('unknown');
   });
 });

@@ -32,7 +32,7 @@ interface SoilPanelProps {
   readonly now: Date;
 }
 
-const WATER_LABEL = 'Pluie et évapotranspiration, jour par jour';
+const WATER_LABEL = 'Précipitations et évapotranspiration, jour par jour';
 const TEMPERATURE_LABEL = 'Température du sol, maintenant et sur 48 heures';
 const MOISTURE_LABEL = 'Humidité du sol, maintenant et sur 48 heures';
 
@@ -47,7 +47,7 @@ function Scroller({ label, children }: { readonly label: string; readonly childr
 }
 
 /**
- * Sol, neige et eau d'un lieu : le sol maintenant, la neige au sol, le bilan « pluie moins ET0 » des sept
+ * Sol, neige et eau d'un lieu : le sol maintenant, la neige au sol, le bilan « précipitations moins ET0 » des sept
  * jours et les tableaux. Tout vient d'ICON (DWD) et est une prevision de modele (`forecast`) ; une quantite
  * qu'ICON ne donne pas pour ce point est dite, jamais montree comme nulle. Aucune phrase n'est un conseil.
  */
@@ -95,7 +95,7 @@ export function SoilPanel({ state, now }: SoilPanelProps) {
               <thead>
                 <tr>
                   <th scope="col">Jour</th>
-                  <th scope="col">Pluie</th>
+                  <th scope="col">Précipitations</th>
                   <th scope="col">ET0</th>
                   <th scope="col">Bilan</th>
                 </tr>

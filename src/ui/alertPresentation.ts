@@ -28,7 +28,7 @@ type WindUnit = Preferences['units']['wind'];
 
 export const ALERT_VARIABLE_LABELS: Readonly<Record<WeatherVariable, string>> = {
   temperature: 'Température',
-  precipitation: 'Pluie en une heure',
+  precipitation: 'Précipitations en une heure',
   wind: 'Rafales',
 };
 
@@ -57,7 +57,7 @@ function display(variable: WeatherVariable, value: number, windUnit: WindUnit): 
 /** Grandeur d'une regle d'ecart, a la suite de « modeles en desaccord sur ». */
 const SPREAD_SUBJECTS: Readonly<Record<WeatherVariable, string>> = {
   temperature: 'la température',
-  precipitation: 'la pluie en une heure',
+  precipitation: 'les précipitations en une heure',
   wind: 'les rafales',
 };
 

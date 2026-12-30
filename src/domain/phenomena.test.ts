@@ -64,6 +64,33 @@ describe('forte pluie', () => {
     expect(levelFor('heavyRain', { precipitation: 1 })).toBeNull();
     expect(levelFor('heavyRain', { precipitation: null })).toBeNull();
   });
+
+  it('ne compte pas la neige : de l eau tombee en neige n est pas une forte pluie', () => {
+    // 8 mm d eau, dont toute l eau en neige (5,6 cm) : une forte chute de neige, pas une forte pluie.
+    expect(levelFor('heavyRain', { precipitation: 8, snowfall: 5.6, weatherCode: 75 })).toBeNull();
+    expect(levelFor('snow', { precipitation: 8, snowfall: 5.6, weatherCode: 75 })).toBe('high');
+  });
+
+  it('ne compte que la part liquide d un melange', () => {
+    // 10 mm d eau dont 5 mm en neige (3,5 cm) : 5 mm de pluie, soit modere et non fort.
+    expect(levelFor('heavyRain', { precipitation: 10, snowfall: 3.5, weatherCode: 61 })).toBe(
+      'moderate',
+    );
+    // 10 mm dont 3 mm en neige (2,1 cm) : 7 mm de pluie, encore modere (le seuil fort est 7,6).
+    expect(levelFor('heavyRain', { precipitation: 10, snowfall: 2.1, weatherCode: 61 })).toBe(
+      'moderate',
+    );
+  });
+
+  it('garde tout le cumul quand la phase est inconnue, par prudence', () => {
+    expect(levelFor('heavyRain', { precipitation: 8, snowfall: null, weatherCode: null })).toBe(
+      'high',
+    );
+  });
+
+  it('suit le code de temps de neige quand la hauteur de neige manque', () => {
+    expect(levelFor('heavyRain', { precipitation: 8, snowfall: null, weatherCode: 73 })).toBeNull();
+  });
 });
 
 describe('neige', () => {

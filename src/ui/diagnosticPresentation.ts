@@ -10,7 +10,7 @@ export const DIAGNOSTIC_LABELS: Readonly<Record<DiagnosticSource, string>> = {
   station: 'Relevés de station (Meteostat)',
   vigilance: 'Vigilance (bulletins officiels de Météo-France)',
   airQuality: 'Qualité de l’air et pollens (CAMS)',
-  nowcast: 'Pluie au quart d’heure (AROME)',
+  nowcast: 'Précipitations au quart d’heure (AROME)',
   grid: 'Cartes de prévision (Open-Meteo)',
   normals: 'Normales 1991-2020 (réanalyse ERA5)',
   marine: 'Mer et houle (Open-Meteo Marine)',

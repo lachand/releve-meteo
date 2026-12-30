@@ -67,7 +67,7 @@ export function stripRowLabel(phases: readonly PrecipitationPhase[]): string {
   return phases.every((phase) => phase === 'dry' || phase === 'rain') ? 'Pluie' : 'Précip.';
 }
 
-const HOURS_OF: Readonly<Record<PrecipitationPhase, string>> = {
+const COMPLEMENTS: Readonly<Record<PrecipitationPhase, string>> = {
   dry: 'pluie',
   rain: 'pluie',
   snow: 'neige',
@@ -75,9 +75,34 @@ const HOURS_OF: Readonly<Record<PrecipitationPhase, string>> = {
   unknown: 'précipitations',
 };
 
+/** Ce qui tombe apres « de » : « pluie », « neige », « pluie et de neige », « précipitations ». */
+export function precipitationComplement(phase: PrecipitationPhase): string {
+  return COMPLEMENTS[phase];
+}
+
 /** « 6 h de pluie », « 6 h de neige » : la duree des precipitations d'un jour, avec le bon mot. */
 export function wetHoursPhrase(hours: number, phase: PrecipitationPhase): string {
-  return `${formatInteger(hours)} h de ${HOURS_OF[phase]}`;
+  return `${formatInteger(hours)} h de ${COMPLEMENTS[phase]}`;
+}
+
+/**
+ * Le mot d'une probabilite ou d'un ensemble, dont les membres ne disent pas ce qui tombe : « pluie » tant
+ * que la prevision n'annonce que de la pluie (ou du sec), « précipitations » des qu'une neige, un melange
+ * ou une phase inconnue s'y trouve. On ne dit jamais « neige » pour une grandeur que les modeles comptent
+ * en eau sans en donner la phase.
+ */
+export function wetNoun(phase: PrecipitationPhase): string {
+  return phase === 'dry' || phase === 'rain' ? 'pluie' : 'précipitations';
+}
+
+/** Le meme mot avec son article partitif : « de la pluie » ou « des précipitations ». */
+export function wetPartitive(phase: PrecipitationPhase): string {
+  return phase === 'dry' || phase === 'rain' ? 'de la pluie' : 'des précipitations';
+}
+
+/** « mm » tant que tout est de la pluie ou du sec, « mm d’eau » des que la neige ou une phase inconnue s'y trouve. */
+export function waterUnit(phases: readonly PrecipitationPhase[]): string {
+  return phases.every((phase) => phase === 'dry' || phase === 'rain') ? 'mm' : 'mm d’eau';
 }
 
 /** L'etiquette du temps : celle du code, sauf quand les quantites annoncent un melange que le code ne dit pas. */

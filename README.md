@@ -90,10 +90,16 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
   La phase se lit dans les quantités annoncées : pluie, neige, ou « pluie et
   neige mêlées » (un symbole à part, une goutte et un flocon), jamais « de
   pluie » sous un symbole de neige ; quand rien ne dit ce qui tombe, l'écran
-  dit « précipitations ». Sur Maintenant, le relevé horaire, les jours, le
-  résumé des lieux suivis, l'alerte « pluie ou neige à venir » et la note de
-  pluie du widget. Pas encore sur les autres surfaces ni sur la ligne
-  « Sur 24 h » que l'application Android écrit elle-même (BACKLOG, K15).
+  dit « précipitations ». Sur Maintenant, le relevé horaire, les jours,
+  l'onglet « 15 jours », les lieux suivis et leur comparaison, le quart
+  d'heure, le créneau sec, l'éventail d'ensemble, « Quand ? », « Pourquoi les
+  modèles divergent », la dérive de la prévision, l'alerte « pluie ou neige à
+  venir » et la note de pluie du widget, la ligne « Sur 24 h » que
+  l'application Android écrit elle-même, et le bilan du sol (qui dit
+  « précipitations » : sa série ne donne pas la phase). Restent « pluie » à
+  dessein : la vérification des prévisions, les mesures et relevés, les seuils
+  que vous choisissez, la couche « Pluie » de la carte et les colonnes du CSV
+  (BACKLOG, K15 et K18).
 - **Juger les modèles chez vous.** « Qu'y a-t-il dehors ? », sous
   « Maintenant » : un geste (il pleut, sec, brouillard, neige) fige ce que
   chaque modèle prévoyait pour l'heure, et le dit tout de suite. Dans

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { buildHourlyTimeline, hourlyPoint } from '../../tests/factories';
 import type { AlertPoint } from './alerts';
-import { COMPARISON_HOURS, DIGEST_HOURS, comparisonHours, dayDigest } from './dayDigest';
+import {
+  COMPARISON_HOURS,
+  DIGEST_HOURS,
+  comparisonHours,
+  comparisonPhase,
+  dayDigest,
+} from './dayDigest';
 
 // Lundi 28 septembre 2026, 10 h 12 locales.
 const NOW = new Date('2026-09-28T08:12:00Z');
@@ -136,6 +142,8 @@ describe('comparisonHours', () => {
       time: '2026-09-28T10:00',
       temperature: 10,
       precipitation: 0,
+      snowfall: 0,
+      weatherCode: 1,
       model: 'arome',
     });
     expect(hours.at(-1)?.time).toBe('2026-09-30T10:00');
@@ -156,5 +164,67 @@ describe('comparisonHours', () => {
   it('accepte une fenetre plus courte, et rend une liste vide sans heure a venir', () => {
     expect(comparisonHours({ points: points(() => ({})), now: NOW, hours: 6 })).toHaveLength(7);
     expect(comparisonHours({ points: [], now: NOW })).toEqual([]);
+  });
+});
+
+describe('comparisonHours : la neige et le temps de chaque heure', () => {
+  it('porte la neige et le code de temps, pour dire ce qui tombe dans chaque lieu', () => {
+    const series = points((i) => ({
+      rain: i === 12 ? 1.4 : 0,
+      snow: i === 12 ? 1 : 0,
+      code: i === 12 ? 73 : 1,
+    }));
+    const hours = comparisonHours({ points: series, now: NOW });
+    expect(hours.find((h) => h.time === '2026-09-28T12:00')).toMatchObject({
+      precipitation: 1.4,
+      snowfall: 1,
+      weatherCode: 73,
+    });
+  });
+
+  it('garde une neige ou un code absents a null, jamais a zero', () => {
+    const series = points((i) => ({ snow: i === 12 ? null : 0, code: i === 12 ? null : 1 }));
+    const hour = comparisonHours({ points: series, now: NOW }).find(
+      (h) => h.time === '2026-09-28T12:00',
+    );
+    expect(hour?.snowfall).toBeNull();
+    expect(hour?.weatherCode).toBeNull();
+  });
+});
+
+describe('comparisonPhase : ce qui tombe, dit une fois pour deux lieux', () => {
+  type Over = { rain?: number | null; snow?: number | null; code?: number | null };
+  const window = (hour: (index: number) => Over) =>
+    comparisonHours({ points: points(hour), now: NOW });
+  const dry = window(() => ({}));
+  const rainy = window((i) => ({ rain: i === 12 ? 1 : 0, code: i === 12 ? 61 : 1 }));
+  const snowy = window((i) => ({
+    rain: i === 12 ? 1.4 : 0,
+    snow: i === 12 ? 1 : 0,
+    code: i === 12 ? 73 : 1,
+  }));
+
+  it('dit sec, puis pluie, tant que les deux lieux n ont que du sec ou de la pluie', () => {
+    expect(comparisonPhase(dry, dry)).toBe('dry');
+    expect(comparisonPhase(rainy, dry)).toBe('rain');
+    expect(comparisonPhase(rainy, rainy)).toBe('rain');
+  });
+
+  it('dit neige quand un lieu en annonce et que l autre est sec', () => {
+    expect(comparisonPhase(snowy, dry)).toBe('snow');
+  });
+
+  it('dit melange quand un lieu a de la pluie et l autre de la neige', () => {
+    expect(comparisonPhase(rainy, snowy)).toBe('mixed');
+  });
+
+  it('ne tranche pas quand une heure mouillee n a pas de phase connue', () => {
+    const unknown = window((i) => ({ rain: i === 12 ? 1 : 0, snow: null, code: null }));
+    expect(comparisonPhase(rainy, unknown)).toBe('unknown');
+  });
+
+  it('ne dit pas sec quand aucun lieu n a d heure', () => {
+    expect(comparisonPhase([], [])).toBe('unknown');
+    expect(comparisonPhase()).toBe('unknown');
   });
 });

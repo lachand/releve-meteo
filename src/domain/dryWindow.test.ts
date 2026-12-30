@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildHourlyTimeline, hourlyPoint } from '../../tests/factories';
 import type { AlertPoint } from './alerts';
-import { DRY_WINDOW, bestDryWindow } from './dryWindow';
+import { DRY_WINDOW, bestDryWindow, dryWindowPhase } from './dryWindow';
 import type { LocalIsoHour, ModelId } from './types';
 
 // Lundi 28 septembre 2026, 10 h 12 locales (8 h 12 UTC en heure d'ete).
@@ -10,6 +10,8 @@ const TIMELINE = buildHourlyTimeline('2026-09-28T00:00', 48);
 
 interface Hour {
   readonly rain?: number | null;
+  readonly snow?: number | null;
+  readonly code?: number | null;
   readonly gust?: number | null;
   readonly isDay?: boolean | null;
   readonly model?: ModelId;
@@ -24,6 +26,8 @@ function points(hour: (h: number) => Hour = () => ({})): AlertPoint[] {
     return {
       ...hourlyPoint(time as LocalIsoHour, {
         precipitation: 'rain' in over ? (over.rain ?? null) : 0,
+        snowfall: 'snow' in over ? (over.snow ?? null) : 0,
+        weatherCode: 'code' in over ? (over.code ?? null) : 1,
         windGust: 'gust' in over ? (over.gust ?? null) : 15,
         isDay: 'isDay' in over ? (over.isDay ?? null) : day,
       }),
@@ -131,5 +135,64 @@ describe('bestDryWindow', () => {
       status: 'none',
       reason: 'night',
     });
+  });
+});
+
+describe('dryWindowPhase', () => {
+  const RAIN = { rain: 1.2, snow: 0, code: 61 } as const;
+  // 1,2 mm d'eau, 0,84 cm de neige : toute l'eau est tombee en neige (0,7 cm par mm).
+  const SNOW = { rain: 1.2, snow: 0.84, code: 73 } as const;
+
+  it('dit sec quand rien ne tombe dans les heures de jour qui restent', () => {
+    expect(dryWindowPhase({ points: points(), now: NOW })).toBe('dry');
+  });
+
+  it('dit pluie quand de la pluie tombe de jour', () => {
+    expect(dryWindowPhase({ points: points((i) => (i === 14 ? RAIN : {})), now: NOW })).toBe(
+      'rain',
+    );
+  });
+
+  it('dit neige quand c est de la neige qui tombe de jour', () => {
+    expect(dryWindowPhase({ points: points((i) => (i === 14 ? SNOW : {})), now: NOW })).toBe(
+      'snow',
+    );
+  });
+
+  it('dit pluie et neige meles quand les deux tombent dans la journee', () => {
+    expect(
+      dryWindowPhase({
+        points: points((i) => (i === 12 ? RAIN : i === 16 ? SNOW : {})),
+        now: NOW,
+      }),
+    ).toBe('mixed');
+  });
+
+  it('dit inconnu quand il tombe de l eau dont la phase n est pas donnee', () => {
+    expect(
+      dryWindowPhase({
+        points: points((i) => (i === 14 ? { rain: 1.2, snow: null, code: null } : {})),
+        now: NOW,
+      }),
+    ).toBe('unknown');
+  });
+
+  it('ne lit que les heures de jour d aujourd hui, de l heure courante a la nuit', () => {
+    // Neige a 3 h (nuit), 9 h (avant maintenant, 10 h 12) et 22 h (nuit), puis demain a 14 h.
+    const snowOutside = points((i) => (i === 3 || i === 9 || i === 22 || i === 38 ? SNOW : {}));
+    expect(dryWindowPhase({ points: snowOutside, now: NOW })).toBe('dry');
+  });
+
+  it('compte l heure courante, qui a commence jusqu a une heure plus tot', () => {
+    expect(dryWindowPhase({ points: points((i) => (i === 10 ? SNOW : {})), now: NOW })).toBe(
+      'snow',
+    );
+  });
+
+  it('dit inconnu quand il ne reste aucune heure de jour : rien ne dit ce qui tombe', () => {
+    expect(dryWindowPhase({ points: [], now: NOW })).toBe('unknown');
+    expect(dryWindowPhase({ points: points(), now: new Date('2026-09-28T19:30:00Z') })).toBe(
+      'unknown',
+    );
   });
 });

@@ -1,10 +1,12 @@
 import { localTrackRecord } from '../domain/divergence';
 import type { Divergence, VariableDivergence } from '../domain/divergence';
+import type { PrecipitationPhase } from '../domain/precipitationPhase';
 import { RAIN_EVENT_THRESHOLD_MM } from '../domain/reliability';
 import type { ModelVerification } from '../domain/reliability';
 import type { ModelId, Preferences, Provenance, WeatherVariable } from '../domain/types';
 import { formatCompact, formatDayHour, formatOneDecimal } from './format';
 import { MODEL_LABELS, modelResolution } from './modelPresentation';
+import { waterUnit, wetPartitive } from './precipitationPresentation';
 import { convertWindSpeed, windUnitLabel } from './windUnit';
 
 /*
@@ -67,14 +69,18 @@ function numberText(value: number): string {
   return formatOneDecimal(round1(value));
 }
 
-function unitOf(variable: WeatherVariable, windUnit: WindUnit): string {
+/**
+ * L'unite d'une grandeur. Les millimetres de la pluie sont de l'EAU tombee, neige comprise : « mm » tant que
+ * les modeles n'annoncent que de la pluie, « mm d'eau » des qu'ils annoncent de la neige ou une phase inconnue.
+ */
+function unitOf(variable: WeatherVariable, windUnit: WindUnit, phase: PrecipitationPhase): string {
   switch (variable) {
     case 'temperature':
       return '°C';
     case 'wind':
       return windUnitLabel(windUnit);
     case 'precipitation':
-      return 'mm';
+      return waterUnit([phase]);
   }
 }
 
@@ -83,8 +89,13 @@ function displayed(variable: WeatherVariable, value: number, windUnit: WindUnit)
   return variable === 'wind' ? (convertWindSpeed(value, windUnit) ?? value) : value;
 }
 
-function valueText(variable: WeatherVariable, value: number, windUnit: WindUnit): string {
-  return `${numberText(displayed(variable, value, windUnit))}${NBSP}${unitOf(variable, windUnit)}`;
+function valueText(
+  variable: WeatherVariable,
+  value: number,
+  windUnit: WindUnit,
+  phase: PrecipitationPhase,
+): string {
+  return `${numberText(displayed(variable, value, windUnit))}${NBSP}${unitOf(variable, windUnit, phase)}`;
 }
 
 /** « AROME », « AROME et GFS », « AROME, GFS et ARPEGE ». */
@@ -94,19 +105,27 @@ function joinLabels(models: readonly ModelId[]): string {
   return labels.length === 0 ? (last ?? '') : `${labels.join(', ')} et ${last ?? ''}`;
 }
 
-function rainSentence(split: NonNullable<VariableDivergence['rainSplit']>): string {
-  const threshold = `${formatCompact(RAIN_EVENT_THRESHOLD_MM)}${NBSP}mm`;
+function rainSentence(
+  split: NonNullable<VariableDivergence['rainSplit']>,
+  phase: PrecipitationPhase,
+): string {
+  const threshold = `${formatCompact(RAIN_EVENT_THRESHOLD_MM)}${NBSP}${waterUnit([phase])}`;
   const wetVerb = split.wet.length > 1 ? 'annoncent' : 'annonce';
   const dryVerb = split.dry.length > 1 ? 'n’en annoncent pas' : 'n’en annonce pas';
   return (
-    `À cette heure, ${joinLabels(split.wet)} ${wetVerb} de la pluie (${threshold} ou plus)${NBSP}; ` +
+    `À cette heure, ${joinLabels(split.wet)} ${wetVerb} ${wetPartitive(phase)} (${threshold} ou plus)${NBSP}; ` +
     `${joinLabels(split.dry)} ${dryVerb}.`
   );
 }
 
-function peakSentence(divergence: VariableDivergence, hours: number, windUnit: WindUnit): string {
+function peakSentence(
+  divergence: VariableDivergence,
+  hours: number,
+  windUnit: WindUnit,
+  phase: PrecipitationPhase,
+): string {
   const { variable, peak } = divergence;
-  const value = valueText(variable, peak.value, windUnit);
+  const value = valueText(variable, peak.value, windUnit, phase);
   const by = `selon ${MODEL_LABELS[peak.model]}`;
   const span = `sur ${hours}${NBSP}h`;
   switch (variable) {
@@ -115,7 +134,9 @@ function peakSentence(divergence: VariableDivergence, hours: number, windUnit: W
     case 'wind':
       return `Vent moyen le plus fort annoncé ${span}${NBSP}: ${value}, ${by}.`;
     case 'precipitation':
-      return `Plus forte pluie annoncée ${span}${NBSP}: ${value} en une heure, ${by}.`;
+      return waterUnit([phase]) === 'mm'
+        ? `Plus forte pluie annoncée ${span}${NBSP}: ${value} en une heure, ${by}.`
+        : `Plus fortes précipitations annoncées ${span}${NBSP}: ${value} en une heure, ${by}.`;
   }
 }
 
@@ -129,6 +150,7 @@ function recordOf(
   divergence: VariableDivergence,
   verification: VerificationInput,
   windUnit: WindUnit,
+  phase: PrecipitationPhase,
 ): DivergenceRecord {
   const { variable } = divergence;
   if (variable === 'precipitation') {
@@ -147,7 +169,8 @@ function recordOf(
     return { text: NOT_ENOUGH_DAYS, provenance: null };
   }
   const errors = record.entries.map(
-    (entry) => `${valueText(variable, entry.mae, windUnit)} pour ${MODEL_LABELS[entry.model]}`,
+    (entry) =>
+      `${valueText(variable, entry.mae, windUnit, phase)} pour ${MODEL_LABELS[entry.model]}`,
   );
   const against =
     record.reference === 'observed'
@@ -168,13 +191,14 @@ function cardOf(
   hours: number,
   windUnit: WindUnit,
   verification: VerificationInput,
+  phase: PrecipitationPhase,
 ): DivergenceCard {
   const { variable, highest, lowest } = divergence;
-  const unit = unitOf(variable, windUnit);
+  const unit = unitOf(variable, windUnit, phase);
   const high = round1(displayed(variable, highest.value, windUnit));
   const low = round1(displayed(variable, lowest.value, windUnit));
   const gap = round1(high - low);
-  const peak = peakSentence(divergence, hours, windUnit);
+  const peak = peakSentence(divergence, hours, windUnit, phase);
   const hourLabel = formatDayHour(divergence.time);
 
   if (gap === 0) {
@@ -196,29 +220,36 @@ function cardOf(
     title: TITLES[variable],
     headline:
       `Plus grand écart ${hourLabel}${NBSP}: ${numberText(gap)}${NBSP}${unit} entre ` +
-      `${MODEL_LABELS[highest.model]} (${valueText(variable, highest.value, windUnit)}) et ` +
-      `${MODEL_LABELS[lowest.model]} (${valueText(variable, lowest.value, windUnit)}).`,
+      `${MODEL_LABELS[highest.model]} (${valueText(variable, highest.value, windUnit, phase)}) et ` +
+      `${MODEL_LABELS[lowest.model]} (${valueText(variable, lowest.value, windUnit, phase)}).`,
     agreement: false,
     hourLabel,
     rows: divergence.readings.map((reading) => ({
       model: reading.model,
       label: MODEL_LABELS[reading.model],
       mesh: modelResolution(reading.model),
-      value: valueText(variable, reading.value, windUnit),
+      value: valueText(variable, reading.value, windUnit, phase),
     })),
-    rain: divergence.rainSplit === null ? null : rainSentence(divergence.rainSplit),
+    rain: divergence.rainSplit === null ? null : rainSentence(divergence.rainSplit, phase),
     peak,
-    record: recordOf(divergence, verification, windUnit),
+    record: recordOf(divergence, verification, windUnit, phase),
   };
 }
 
-/** Une carte par grandeur que deux modeles au moins donnent, dans l'ordre temperature, vent, pluie. */
+/**
+ * Une carte par grandeur que deux modeles au moins donnent, dans l'ordre temperature, vent, pluie. `phase` dit ce
+ * que les modeles annoncent sur la fenetre (voir `divergencePhase`) : sans elle, les mots d'avant (pluie, mm).
+ */
 export function divergenceCards(
   outlook: Divergence,
-  options: { readonly windUnit: WindUnit; readonly verification: VerificationInput },
+  options: {
+    readonly windUnit: WindUnit;
+    readonly verification: VerificationInput;
+    readonly phase?: PrecipitationPhase;
+  },
 ): readonly DivergenceCard[] {
   const hours = outlook.toIndex - outlook.fromIndex;
   return outlook.variables.map((divergence) =>
-    cardOf(divergence, hours, options.windUnit, options.verification),
+    cardOf(divergence, hours, options.windUnit, options.verification, options.phase ?? 'dry'),
   );
 }

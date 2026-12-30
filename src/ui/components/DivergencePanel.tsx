@@ -1,12 +1,13 @@
 import type { CSSProperties } from 'react';
 import { useId, useMemo } from 'react';
 import type { VerificationReport } from '../../data/clients/verification';
-import { divergenceOutlook } from '../../domain/divergence';
+import { divergenceOutlook, divergencePhase } from '../../domain/divergence';
 import type { ForecastBundle, Preferences } from '../../domain/types';
 import { divergenceCards } from '../divergencePresentation';
 import type { DivergenceCard, VerificationInput } from '../divergencePresentation';
 import type { DatasetState } from '../hooks/useDataset';
 import { modelColorVar } from '../modelPresentation';
+import { SNOW_WATER_NOTE, waterUnit } from '../precipitationPresentation';
 import styles from './DivergencePanel.module.css';
 
 interface DivergencePanelProps {
@@ -106,9 +107,12 @@ export function DivergencePanel({
 }: DivergencePanelProps) {
   const idBase = useId();
   const outlook = useMemo(() => divergenceOutlook(bundle, nowIndex), [bundle, nowIndex]);
+  // Ce que les modeles annoncent sur la fenetre : les millimetres compares sont de l'eau, neige comprise.
+  const phase = useMemo(() => divergencePhase(bundle, outlook), [bundle, outlook]);
   const cards = useMemo(
-    () => divergenceCards(outlook, { windUnit, verification: verificationInput(verification) }),
-    [outlook, windUnit, verification],
+    () =>
+      divergenceCards(outlook, { windUnit, verification: verificationInput(verification), phase }),
+    [outlook, windUnit, verification, phase],
   );
   const hours = outlook.toIndex - outlook.fromIndex;
 
@@ -130,6 +134,9 @@ export function DivergencePanel({
       {cards.map((card) => (
         <Card key={card.variable} card={card} idBase={idBase} />
       ))}
+      {waterUnit([phase]) !== 'mm' && cards.some((card) => card.variable === 'precipitation') && (
+        <p className="note">{SNOW_WATER_NOTE}</p>
+      )}
     </div>
   );
 }

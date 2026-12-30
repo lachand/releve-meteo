@@ -29,7 +29,7 @@ function slotOf(over: Partial<Slot> = {}): Slot {
     times: [],
     segments: [{ model: 'arome', start: '2026-09-28T11:00', hours: 7 }],
     filledBy: [],
-    values: { rainMaxMm: null, gustMaxKmh: null, tempMinC: null, tempMaxC: null },
+    values: { rainMaxMm: null, rainPhase: null, gustMaxKmh: null, tempMinC: null, tempMaxC: null },
     ...over,
   };
 }
@@ -210,7 +210,9 @@ describe('slotValueCells', () => {
   it('ne montre que les grandeurs qui ont un seuil', () => {
     expect(slotValueCells(slotOf(), 'kmh')).toEqual([]);
     const cells = slotValueCells(
-      slotOf({ values: { rainMaxMm: 0.1, gustMaxKmh: 32, tempMinC: 10, tempMaxC: 14.5 } }),
+      slotOf({
+        values: { rainMaxMm: 0.1, rainPhase: 'rain', gustMaxKmh: 32, tempMinC: 10, tempMaxC: 14.5 },
+      }),
       'kmh',
     );
     expect(cells.map((cell) => [cell.key, cell.label, plain(cell.text)])).toEqual([
@@ -220,9 +222,35 @@ describe('slotValueCells', () => {
     ]);
   });
 
+  it('garde pluie et millimetres pour la pluie et le sec, et dit precipitations pour le reste', () => {
+    const rainCell = (rainPhase: 'dry' | 'rain' | 'snow' | 'mixed' | 'unknown') =>
+      slotValueCells(
+        slotOf({
+          values: { rainMaxMm: 0.3, rainPhase, gustMaxKmh: null, tempMinC: null, tempMaxC: null },
+        }),
+        'kmh',
+      ).map((cell) => [cell.label, plain(cell.text)]);
+    for (const phase of ['dry', 'rain'] as const) {
+      expect(rainCell(phase)).toEqual([['Pluie prévue', 'au plus 0,3 mm par heure']]);
+    }
+    for (const phase of ['snow', 'mixed', 'unknown'] as const) {
+      expect(rainCell(phase)).toEqual([
+        ['Précipitations prévues', 'au plus 0,3 mm d’eau par heure'],
+      ]);
+    }
+  });
+
   it('dit les rafales en noeuds quand c est l unite choisie', () => {
     const cells = slotValueCells(
-      slotOf({ values: { rainMaxMm: null, gustMaxKmh: 46.3, tempMinC: null, tempMaxC: null } }),
+      slotOf({
+        values: {
+          rainMaxMm: null,
+          rainPhase: null,
+          gustMaxKmh: 46.3,
+          tempMinC: null,
+          tempMaxC: null,
+        },
+      }),
       'kt',
     );
     expect(cells.map((cell) => plain(cell.text))).toEqual(['au plus 25 kt']);
@@ -230,12 +258,16 @@ describe('slotValueCells', () => {
 
   it('dit une seule temperature quand le minimum et le maximum se confondent, avec le moins typographique', () => {
     const flat = slotValueCells(
-      slotOf({ values: { rainMaxMm: null, gustMaxKmh: null, tempMinC: 14, tempMaxC: 14 } }),
+      slotOf({
+        values: { rainMaxMm: null, rainPhase: null, gustMaxKmh: null, tempMinC: 14, tempMaxC: 14 },
+      }),
       'kmh',
     );
     expect(plain(flat[0]?.text ?? '')).toBe('14 °C');
     const cold = slotValueCells(
-      slotOf({ values: { rainMaxMm: null, gustMaxKmh: null, tempMinC: -4, tempMaxC: 1 } }),
+      slotOf({
+        values: { rainMaxMm: null, rainPhase: null, gustMaxKmh: null, tempMinC: -4, tempMaxC: 1 },
+      }),
       'kmh',
     );
     expect(plain(cold[0]?.text ?? '')).toBe('de \u22124 à 1 °C');

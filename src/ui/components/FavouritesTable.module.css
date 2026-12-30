@@ -103,6 +103,15 @@
   white-space: normal;
 }
 
+/* La hauteur de neige sous le cumul d'eau : plus petite, a la ligne, pour ne pas elargir la colonne. */
+.snow {
+  display: block;
+  font-family: var(--font-corps);
+  font-size: var(--pas-xs);
+  color: var(--encre-faible);
+  white-space: normal;
+}
+
 .guest {
   color: var(--encre-faible);
   font-size: var(--pas-xs);

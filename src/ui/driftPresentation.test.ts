@@ -12,6 +12,7 @@ function drift(overrides: Partial<DayDrift> = {}): DayDrift {
     tempMax: { before: 18, now: 21, delta: 3 },
     tempMin: { before: 8, now: 8, delta: 0 },
     rain: { before: 0.4, now: 6, delta: 5.6 },
+    phase: 'rain',
     modelBefore: 'arome',
     modelNow: 'arome',
     modelChanged: false,
@@ -34,6 +35,22 @@ describe('dayDriftSentence', () => {
     expect(dayDriftSentence(drift())).toBe(
       'dimanche : maximum 21 °C (+3 °C, 18 °C annoncés), pluie 6 mm (+5,6 mm, 0,4 mm annoncés)',
     );
+  });
+
+  it('dit précipitations, en millimètres d’eau, quand les prévisions annoncent de la neige ou un mélange', () => {
+    for (const phase of ['snow', 'mixed', 'unknown'] as const) {
+      expect(dayDriftSentence(drift({ phase, tempMax: null, fields: ['rain'] }))).toBe(
+        'dimanche : précipitations 6\u00a0mm d’eau (+5,6\u00a0mm d’eau, 0,4\u00a0mm d’eau annoncés)',
+      );
+    }
+  });
+
+  it('garde les mots d’avant pour la pluie et le sec', () => {
+    for (const phase of ['rain', 'dry'] as const) {
+      expect(dayDriftSentence(drift({ phase, tempMax: null, fields: ['rain'] }))).toBe(
+        'dimanche : pluie 6\u00a0mm (+5,6\u00a0mm, 0,4\u00a0mm annoncés)',
+      );
+    }
   });
 
   it('met un moins typographique pour une baisse', () => {
@@ -68,6 +85,17 @@ describe('driftHeadline', () => {
     const result: Drift = { since, days: [stable], moved: [] };
     expect(driftHeadline(result, NOW)).toBe(
       'Prévision stable depuis hier à 21h30 : aucun jour ne bouge d’au moins 2 °C ou 2 mm, ni du sec au mouillé.',
+    );
+  });
+
+  it('dit les seuils en millimètres d’eau dès qu’un jour comparé annonce autre chose que de la pluie', () => {
+    const stable = drift({ fields: [], moved: false });
+    const snowy = drift({ date: '2026-10-05', phase: 'snow', fields: [], moved: false });
+    expect(driftHeadline({ since, days: [stable, snowy], moved: [] }, NOW)).toBe(
+      'Prévision stable depuis hier à 21h30 : aucun jour ne bouge d’au moins 2\u00a0°C ou 2\u00a0mm d’eau, ni du sec au mouillé.',
+    );
+    expect(driftHeadline({ since, days: [stable], moved: [] }, NOW)).toContain(
+      'ou 2\u00a0mm, ni du sec',
     );
   });
 

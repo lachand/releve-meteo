@@ -6,6 +6,7 @@ import type { VerificationReport } from '../../data/clients/verification';
 import type { ModelVerification } from '../../domain/reliability';
 import type { ModelId, WeatherVariable } from '../../domain/types';
 import type { DatasetState } from '../hooks/useDataset';
+import { SNOW_WATER_NOTE } from '../precipitationPresentation';
 import { DivergencePanel } from './DivergencePanel';
 
 const TIMELINE = buildHourlyTimeline('2026-09-28T00:00', 48);
@@ -226,5 +227,38 @@ describe('DivergencePanel', () => {
     const { container } = renderPanel();
     // Le feuillet donne des chiffres et ce que la verification locale mesure, jamais un « parce que ».
     expect(container.textContent).not.toMatch(/parce que|à cause|car |en raison/i);
+  });
+});
+
+describe('DivergencePanel, quand les modèles annoncent de la neige', () => {
+  // 1,2 mm d'eau pour 0,84 cm de neige : toute l'eau est tombee en neige (0,7 cm par mm).
+  const snowAt15 = (i: number, water: number): HourlyValues =>
+    i === 15
+      ? { precipitation: water, snowfall: water * 0.7, weatherCode: 73 }
+      : { precipitation: 0, snowfall: 0 };
+  const SNOWY = bundleOf({
+    arome: (i) => ({ temperature: 14, windSpeed: 20, ...snowAt15(i, 1.2) }),
+    ecmwf: (i) => ({ temperature: 14, windSpeed: 20, ...snowAt15(i, 0.4) }),
+    arpege: () => ({ temperature: 14, windSpeed: 20, precipitation: 0, snowfall: 0 }),
+  });
+
+  it('dit précipitations, en millimètres d’eau, et explique les millimètres une fois', () => {
+    renderPanel({ bundle: SNOWY });
+    const rain = screen.getByRole('region', { name: 'Précipitations' });
+    expect(rain).toHaveTextContent(
+      'À cette heure, AROME et ECMWF IFS annoncent des précipitations (0,2 mm d’eau ou plus) ; ARPEGE n’en annonce pas.',
+    );
+    expect(rain).toHaveTextContent(
+      'Plus fortes précipitations annoncées sur 24 h : 1,2 mm d’eau en une heure',
+    );
+    expect(screen.getAllByText(SNOW_WATER_NOTE)).toHaveLength(1);
+  });
+
+  it('garde les mots d’avant, sans la note, pour de la pluie', () => {
+    renderPanel();
+    expect(screen.queryByText(SNOW_WATER_NOTE)).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Précipitations' })).toHaveTextContent(
+      'annoncent de la pluie (0,2 mm ou plus)',
+    );
   });
 });

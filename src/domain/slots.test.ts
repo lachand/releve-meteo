@@ -20,6 +20,8 @@ const NOW_INDEX = 10;
 
 interface Hour {
   readonly rain?: number | null;
+  readonly snow?: number | null;
+  readonly code?: number | null;
   readonly gust?: number | null;
   readonly temperature?: number | null;
   readonly model?: ModelId;
@@ -36,6 +38,8 @@ function pointsOf(
     return {
       ...hourlyPoint(time, {
         precipitation: 'rain' in over ? (over.rain ?? null) : 0,
+        snowfall: 'snow' in over ? (over.snow ?? null) : 0,
+        weatherCode: 'code' in over ? (over.code ?? null) : 1,
         windGust: 'gust' in over ? (over.gust ?? null) : 10,
         temperature: 'temperature' in over ? (over.temperature ?? null) : 14,
       }),
@@ -485,6 +489,7 @@ describe('findSlots : les valeurs du creneau', () => {
     );
     expect(slots[0]?.values).toEqual({
       rainMaxMm: 0.1,
+      rainPhase: 'rain',
       gustMaxKmh: null,
       tempMinC: 10,
       tempMaxC: 14,
@@ -495,10 +500,40 @@ describe('findSlots : les valeurs du creneau', () => {
     );
     expect(withGust[0]?.values).toEqual({
       rainMaxMm: null,
+      rainPhase: null,
       gustMaxKmh: 16,
       tempMinC: 14,
       tempMaxC: 14,
     });
+  });
+});
+
+describe('findSlots : ce qui tombe pendant le creneau', () => {
+  const phaseOf = (hour: (index: number) => Hour): Slot['values']['rainPhase'] | undefined =>
+    readySlots(pointsOf(hour), limits({ rainMaxMm: 0.5 }))[0]?.values.rainPhase;
+
+  it('dit sec, pluie ou neige d apres ce que le modele annonce sur les heures du creneau', () => {
+    expect(phaseOf(() => ({ rain: 0 }))).toBe('dry');
+    expect(phaseOf(() => ({ rain: 0.3, snow: 0, code: 61 }))).toBe('rain');
+    // 0,3 mm d'eau pour 0,21 cm de neige : toute l'eau est tombee en neige (0,7 cm par mm).
+    expect(phaseOf(() => ({ rain: 0.3, snow: 0.21, code: 71 }))).toBe('snow');
+  });
+
+  it('dit melange des qu un creneau compte des heures de pluie et des heures de neige', () => {
+    expect(
+      phaseOf((index) =>
+        index % 2 === 0 ? { rain: 0.3, snow: 0, code: 61 } : { rain: 0.3, snow: 0.21, code: 71 },
+      ),
+    ).toBe('mixed');
+  });
+
+  it('dit inconnue quand une heure mouillee ne dit pas ce qui tombe, jamais pluie', () => {
+    expect(phaseOf(() => ({ rain: 0.3, snow: null, code: null }))).toBe('unknown');
+  });
+
+  it('ne dit rien de ce qui tombe quand la pluie n a pas de seuil', () => {
+    const slots = readySlots(pointsOf(), limits({ gustMaxKmh: 40 }));
+    expect(slots[0]?.values.rainPhase).toBeNull();
   });
 });
 
@@ -550,7 +585,7 @@ describe('slotAgreement', () => {
     times: SLOT_TIMES,
     segments: [{ model: 'arome', start: SLOT_TIMES[0] ?? '', hours: 4 }],
     filledBy: [],
-    values: { rainMaxMm: null, gustMaxKmh: null, tempMinC: null, tempMaxC: null },
+    values: { rainMaxMm: null, rainPhase: null, gustMaxKmh: null, tempMinC: null, tempMaxC: null },
   };
 
   /** Un ensemble de `count` membres sur toute la timeline ; `value` surcharge (membre, heure) par variable. */
