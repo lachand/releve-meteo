@@ -94,6 +94,23 @@ describe('NowPanel', () => {
     expect(wind).toContain('km/h');
   });
 
+  it('ecrit les temperatures negatives avec le vrai signe moins (grand chiffre, rosee, ressenti)', () => {
+    const point = blendedPoint({ temperature: -1.2, apparentTemperature: -6.4, dewPoint: -2.3 });
+    render(
+      <NowPanel
+        point={point}
+        confidence={null}
+        windUnit="kmh"
+        explanation={NO_EXPLANATION}
+        manual={false}
+        onExplain={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('\u22121,2')).toBeInTheDocument();
+    expect(readingValue('Rosée')).toBe('\u22122,3°C');
+    expect(screen.getByText(/ressenti/)).toHaveTextContent('ressenti \u22126 °C');
+  });
+
   it('convertit le vent dans l unite choisie (noeuds)', () => {
     const point = blendedPoint({ windSpeed: 37.04, windDirection: 90 }); // 20 kt
     render(

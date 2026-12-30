@@ -25,12 +25,11 @@ const HEADLINE_LAYER = { fromCm: 3, toCm: 9 } as const;
 const unit = (value: string, symbol: string): string => `${value}\u00a0${symbol}`;
 
 /**
- * Une temperature au dixieme avec le signe moins typographique (DESIGN.md) ; un arrondi a zero n'a pas de
- * signe : « -0,0 » n'existe pas (un sol a -0,04 degre est a 0,0).
+ * Une temperature au dixieme : le signe moins typographique (DESIGN.md) et l'absence de « -0,0 » (un sol a
+ * -0,04 degre est a 0,0) sont ceux de `formatOneDecimal`.
  */
 function oneDecimalText(value: number): string {
-  const text = formatOneDecimal(value);
-  return text === formatOneDecimal(-0) ? formatOneDecimal(0) : text.replace('-', '\u2212');
+  return formatOneDecimal(value);
 }
 
 /** Une temperature du sol au dixieme ; un tiret quand elle manque, jamais zero. */

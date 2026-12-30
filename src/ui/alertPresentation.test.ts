@@ -32,7 +32,7 @@ describe('ruleSentence', () => {
     expect(ruleSentence(gusts, 'kt')).toBe('Rafales au-dessus de 32,4\u00a0kt');
     expect(
       ruleSentence({ ...gusts, variable: 'temperature', comparator: 'lt', threshold: -1.5 }, 'kmh'),
-    ).toBe('Température sous -1,5\u00a0°C');
+    ).toBe('Température sous \u22121,5\u00a0°C');
     expect(alertUnit('precipitation', 'kt')).toBe('mm');
   });
 });

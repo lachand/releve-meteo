@@ -14,7 +14,7 @@ import type { ForecastBundle, ModelId, WeatherVariable } from '../../domain/type
 import { MODEL_ORDER, MODEL_SPECS } from '../../domain/models';
 import { MISSING, formatOneDecimal } from '../format';
 import { MODEL_LABELS, modelColor } from '../modelPresentation';
-import { TOOLTIP_STYLE, axisX, axisY } from '../chartTheme';
+import { TOOLTIP_STYLE, axisX, axisY, tooltipNumber } from '../chartTheme';
 import { ChartValues } from './ChartValues';
 import styles from './ComparisonView.module.css';
 
@@ -135,7 +135,7 @@ export function ComparisonView({ bundle, nowIndex, onClose }: ComparisonViewProp
           ...TOOLTIP_STYLE,
           callbacks: {
             label: (item) =>
-              `${MODEL_LABELS[availableModels[item.datasetIndex] as ModelId]} : ${item.formattedValue} ${VARIABLE_UNITS[variable]}`,
+              `${MODEL_LABELS[availableModels[item.datasetIndex] as ModelId]} : ${tooltipNumber(item)} ${VARIABLE_UNITS[variable]}`,
           },
         },
       },

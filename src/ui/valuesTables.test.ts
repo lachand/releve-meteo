@@ -54,6 +54,24 @@ describe('spaghettiValues', () => {
     expect(data.rows[1]?.cells.slice(3)).toEqual([`15,0${NBSP}°C`, `17,0${NBSP}°C`]);
   });
 
+  it('ecrit les temperatures negatives avec le vrai signe moins, et sans signe un zero arrondi', () => {
+    const frozen: TemperatureSpaghetti = {
+      times: ['2026-12-28T06:00'],
+      members: [[-3.4], [-1.2], [-0.04]],
+      median: [-1.2],
+      p10: [-3.1],
+      p90: [-0.04],
+      widest: null,
+    };
+    expect(spaghettiValues(frozen).rows[0]?.cells).toEqual([
+      `\u22121,2${NBSP}°C`,
+      `\u22123,1${NBSP}°C`,
+      `0,0${NBSP}°C`,
+      `\u22123,4${NBSP}°C`,
+      `0,0${NBSP}°C`,
+    ]);
+  });
+
   it('laisse un tiret pour une heure sans membre, jamais zéro', () => {
     const data = spaghettiValues(spaghetti);
     expect(data.rows[2]?.cells).toEqual([MISSING, MISSING, MISSING, MISSING, MISSING]);

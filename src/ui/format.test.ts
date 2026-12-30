@@ -15,13 +15,14 @@ import {
   formatTemperature,
   formatWeekday,
   localDateOf,
+  withTypographicMinus,
 } from './format';
 
 describe('formatOneDecimal', () => {
   it('formate une decimale a la francaise', () => {
     expect(formatOneDecimal(3.5)).toBe('3,5');
     expect(formatOneDecimal(0)).toBe('0,0');
-    expect(formatOneDecimal(-2.5)).toBe('-2,5');
+    expect(formatOneDecimal(-2.5)).toBe('\u22122,5');
   });
 
   it('retourne MISSING pour null, jamais 0', () => {
@@ -199,5 +200,88 @@ describe('localDateOf', () => {
     // A 22h30 UTC ce jour-la, Paris est deja revenu a UTC+1 : 23h30 le 25 octobre.
     // Un decalage fige a UTC+2 donnerait a tort le 26 octobre.
     expect(localDateOf(new Date('2026-10-25T22:30:00Z'))).toBe('2026-10-25');
+  });
+});
+
+// Signes : `Intl` ecrit le moins francais avec un trait d'union (« -2,5 ») et garde le signe d'un arrondi
+// a zero (« -0,0 »). DESIGN.md veut le vrai signe moins (U+2212), et jamais « -0 ».
+describe('signe moins typographique des formateurs de nombres', () => {
+  const MINUS = '\u2212';
+
+  it('formatOneDecimal : le vrai signe moins, jamais de trait d union', () => {
+    expect(formatOneDecimal(-2.5)).toBe(`${MINUS}2,5`);
+    expect(formatOneDecimal(-12)).toBe(`${MINUS}12,0`);
+    expect(formatOneDecimal(-0.06)).toBe(`${MINUS}0,1`);
+    expect(formatOneDecimal(-2.5)).not.toContain('-');
+  });
+
+  it('formatOneDecimal : un negatif arrondi a zero n a pas de signe', () => {
+    expect(formatOneDecimal(-0.04)).toBe('0,0');
+    expect(formatOneDecimal(-0)).toBe('0,0');
+  });
+
+  it('formatInteger : le vrai signe moins, et pas de signe pour -0', () => {
+    expect(formatInteger(-3.4)).toBe(`${MINUS}3`);
+    expect(formatInteger(-17.6)).toBe(`${MINUS}18`);
+    expect(formatInteger(-0.4)).toBe('0');
+    expect(formatInteger(-0)).toBe('0');
+    expect(formatInteger(-3.4)).not.toContain('-');
+  });
+
+  it('formatInteger : le signe ne se confond pas avec la separation des milliers', () => {
+    // fr-FR separe les milliers par une espace fine insecable (U+202F) : le moins reste devant.
+    expect(formatInteger(-1234)).toBe(`${MINUS}1\u202f234`);
+  });
+
+  it('formatCompact : le vrai signe moins, au plus une decimale', () => {
+    expect(formatCompact(-3.2)).toBe(`${MINUS}3,2`);
+    expect(formatCompact(-12)).toBe(`${MINUS}12`);
+    expect(formatCompact(-3.2)).not.toContain('-');
+  });
+
+  it('formatCompact : un negatif arrondi a zero n a pas de signe', () => {
+    expect(formatCompact(-0.04)).toBe('0');
+    expect(formatCompact(-0)).toBe('0');
+  });
+
+  it('un positif, zero et null ne changent pas', () => {
+    expect(formatOneDecimal(2.5)).toBe('2,5');
+    expect(formatInteger(0)).toBe('0');
+    expect(formatCompact(0)).toBe('0');
+    expect(formatOneDecimal(null)).toBe(MISSING);
+    expect(formatInteger(null)).toBe(MISSING);
+    expect(formatCompact(null)).toBe(MISSING);
+  });
+});
+
+describe('withTypographicMinus', () => {
+  const MINUS = '\u2212';
+
+  it('remplace le trait d union initial par le vrai signe moins', () => {
+    expect(withTypographicMinus('-2,5')).toBe(`${MINUS}2,5`);
+    expect(withTypographicMinus('-1\u202f013')).toBe(`${MINUS}1\u202f013`);
+  });
+
+  it('laisse un texte sans signe, ou avec le vrai signe, tel quel', () => {
+    expect(withTypographicMinus('2,5')).toBe('2,5');
+    expect(withTypographicMinus(`${MINUS}2,5`)).toBe(`${MINUS}2,5`);
+    expect(withTypographicMinus('')).toBe('');
+  });
+
+  it('retire le signe d un zero, quelle que soit son ecriture', () => {
+    expect(withTypographicMinus('-0')).toBe('0');
+    expect(withTypographicMinus('-0,0')).toBe('0,0');
+    expect(withTypographicMinus(`${MINUS}0,00`)).toBe('0,00');
+  });
+
+  it('garde le signe d un nombre qui n est pas zero, meme tres petit', () => {
+    expect(withTypographicMinus('-0,1')).toBe(`${MINUS}0,1`);
+    expect(withTypographicMinus('-0,001')).toBe(`${MINUS}0,001`);
+    expect(withTypographicMinus('-10')).toBe(`${MINUS}10`);
+  });
+
+  it('ne touche qu au signe de tete, et seulement quand il precede un nombre', () => {
+    expect(withTypographicMinus('12-3')).toBe('12-3');
+    expect(withTypographicMinus('-\u221e')).toBe(`${MINUS}\u221e`);
   });
 });

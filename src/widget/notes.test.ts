@@ -276,7 +276,7 @@ describe('widgetNotes', () => {
     // Une plage dit la regle dans la note, et l'exclut quand aucune heure de l'horizon n'en fait partie.
     const [windowed] = await alertKinds({ hours: { fromHour: 6, toHour: 23 } });
     expect(windowed?.short).toBe(
-      'Alerte : température au-dessus de -50\u00a0°C, de 6\u00a0h à 23\u00a0h',
+      'Alerte : température au-dessus de \u221250\u00a0°C, de 6\u00a0h à 23\u00a0h',
     );
   });
 

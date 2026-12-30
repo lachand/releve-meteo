@@ -23,7 +23,7 @@ async function openEditor(page: Page): Promise<void> {
   await expect(form).toBeVisible();
 }
 
-/** « Température au-dessus de -50 °C » : vraie a toute heure, donc la premiere heure dite est celle de la plage. */
+/** Regle « Température au-dessus de moins 50 °C » : vraie a toute heure, donc la premiere heure dite est celle de la plage. */
 async function addAlwaysTrueRule(page: Page, hours: string): Promise<void> {
   const form = page.getByRole('form', { name: 'Nouvelle alerte' });
   await form.getByLabel('Sens').selectOption('gt');
@@ -45,7 +45,7 @@ test('une plage d’heures décale la première heure dite, et la pause fait tai
 
   // Sans plage, la regle franchit des la premiere heure evaluee : l'heure qui suit l'heure en cours.
   await addAlwaysTrueRule(page, 'all');
-  await expect(banner(page)).toContainText('Température au-dessus de -50 °C : dès lundi 16h');
+  await expect(banner(page)).toContainText('Température au-dessus de \u221250 °C : dès lundi 16h');
 
   // Avec la plage de nuit, seules les heures de 22 h a 7 h comptent : la premiere est ce soir a 22 h.
   await ruleList(page)
@@ -53,7 +53,7 @@ test('une plage d’heures décale la première heure dite, et la pause fait tai
     .click();
   await addAlwaysTrueRule(page, 'night');
   await expect(banner(page)).toContainText(
-    'Température au-dessus de -50 °C, de 22 h à 7 h : dès lundi 22h',
+    'Température au-dessus de \u221250 °C, de 22 h à 7 h : dès lundi 22h',
   );
   await expect(ruleList(page).getByRole('checkbox', { name: /de 22\sh à 7\sh$/ })).toBeChecked();
 

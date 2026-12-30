@@ -23,11 +23,21 @@ function hourlyPoint(time: string, temperature: number, weatherCode = 1): Hourly
   return makePoint(time, { temperature, windSpeed: 5, windGust: 10, radiation: 0, weatherCode });
 }
 
-function buildBundle(models: readonly ModelId[] = ['arome']): ForecastBundle {
+/** `base` : la temperature de la premiere heure ; `spread` : ce que chaque modele autre qu'AROME ajoute. */
+function buildBundle(
+  models: readonly ModelId[] = ['arome'],
+  base = 14,
+  spread = 0,
+): ForecastBundle {
   const timeline = Array.from({ length: 6 }, (_, i) => `2026-08-17T0${i}:00`);
   const series: ForecastBundle['series'] = {};
   for (const model of models) {
-    series[model] = { model, hourly: timeline.map((t, i) => hourlyPoint(t, 14 + i)), daily: [] };
+    const offset = model === 'arome' ? 0 : spread;
+    series[model] = {
+      model,
+      hourly: timeline.map((t, i) => hourlyPoint(t, base + i + offset)),
+      daily: [],
+    };
   }
   return { place, fetchedAt: 0, timeline, series };
 }
@@ -75,6 +85,29 @@ describe('Timeline48h', () => {
     await openValues();
     expect(screen.getByText('Confiance')).toBeInTheDocument();
     expect(screen.getByText('Écart entre modèles')).toBeInTheDocument();
+  });
+
+  it('ecrit une temperature negative et l ecart entre modeles avec le vrai signe moins et la virgule', async () => {
+    // AROME : -3,2 degres a minuit ; ARPEGE un degre plus chaud : la fourchette va de -3,2 a -2,2.
+    render(<CascadeHarness bundle={buildBundle(['arome', 'arpege'], -3.2, 1)} />);
+    await openValues();
+    const row = screen.getByRole('rowheader', { name: 'lundi 00h' }).closest('tr');
+    expect(row).not.toBeNull();
+    const text = row?.textContent ?? '';
+    expect(text).toContain('\u22123,2 °C');
+    expect(text).toContain('\u22122,2 °C');
+    // Ni trait d'union devant un chiffre, ni point decimal.
+    expect(text).not.toMatch(/-\d/);
+    expect(text).not.toMatch(/\d\.\d/);
+  });
+
+  it('ecrit une temperature positive a la francaise, sans decimale superflue', async () => {
+    render(<CascadeHarness bundle={buildBundle(['arome'], 12.4)} />);
+    await openValues();
+    const row = screen.getByRole('rowheader', { name: 'lundi 00h' }).closest('tr');
+    expect(row?.textContent).toContain('12,4 °C');
+    const next = screen.getByRole('rowheader', { name: 'lundi 01h' }).closest('tr');
+    expect(next?.textContent).toContain('13,4 °C');
   });
 
   it('rend un canvas avec un libelle accessible', () => {

@@ -15,9 +15,9 @@ import type { ConfidenceVerdict } from '../../domain/confidence';
 import type { ForecastBundle, ModelId } from '../../domain/types';
 import type { CascadeView } from '../hooks/useCascadeView';
 import { CONFIDENCE_LEVEL_LABELS, MODEL_LABELS, cssVar, modelColor } from '../modelPresentation';
-import { formatDayHour } from '../format';
+import { MISSING, formatCompact, formatDayHour } from '../format';
 import { weatherCodeLabel } from '../weatherCodePresentation';
-import { TOOLTIP_STYLE, axisX, axisY } from '../chartTheme';
+import { TOOLTIP_STYLE, axisX, axisY, tooltipNumber } from '../chartTheme';
 import { ChartValues } from './ChartValues';
 import styles from './Timeline48h.module.css';
 
@@ -243,7 +243,7 @@ export function Timeline48h({ bundle, cascade, confidence }: Timeline48hProps) {
                 confidenceLevel !== undefined
                   ? ` · confiance ${CONFIDENCE_LEVEL_LABELS[confidenceLevel].toLowerCase()}`
                   : '';
-              return `${item.formattedValue} °C (${modelLabel})${conditionSuffix}${confidenceLabel}`;
+              return `${tooltipNumber(item)} °C (${modelLabel})${conditionSuffix}${confidenceLabel}`;
             },
           },
         },
@@ -346,11 +346,11 @@ export function Timeline48h({ bundle, cascade, confidence }: Timeline48hProps) {
               const spreadText =
                 b?.min === null || b?.min === undefined || b.max === null
                   ? '–'
-                  : `${b.min} – ${b.max} °C`;
+                  : `${formatCompact(b.min)} à ${formatCompact(b.max)} °C`;
               return (
                 <tr key={point.index}>
                   <th scope="row">{formatDayHour(point.time)}</th>
-                  <td>{point.value === null ? '–' : `${point.value} °C`}</td>
+                  <td>{point.value === null ? MISSING : `${formatCompact(point.value)} °C`}</td>
                   <td>{point.model === null ? '–' : MODEL_LABELS[point.model]}</td>
                   <td>
                     {point.confidence !== null

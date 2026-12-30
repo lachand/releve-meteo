@@ -62,9 +62,9 @@ function round1(value: number): number {
   return Math.round(value * 10) / 10 + 0;
 }
 
-/** Une decimale, signe moins typographique ; la valeur est celle que l'on montre. */
+/** Une decimale (signe moins typographique, `formatOneDecimal`) ; la valeur est celle que l'on montre. */
 function numberText(value: number): string {
-  return formatOneDecimal(round1(value)).replace('-', '\u2212');
+  return formatOneDecimal(round1(value));
 }
 
 function unitOf(variable: WeatherVariable, windUnit: WindUnit): string {

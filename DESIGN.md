@@ -1324,7 +1324,7 @@ Les deux seuils (10 % et 90 %) sont des **choix de Relevé** : rien dans Open-Me
 - Les noms de modèles `AROME`, `AROME France`, `ICON-D2`, `ARPEGE`, `ICON-EU`, `ECMWF IFS`, `GFS` sont conservés tels quels. Ne pas les traduire ni les vulgariser, l'audience les cherche.
 - Une justification dit le vrai critère, chiffré. Un critère défavorable au modèle retenu est dit aussi, à part (« Moins juste ici sur le vent… »).
 - Espaces insécables entre un nombre et son unité, et avant les deux-points.
-- Ne jamais écrire « pluie » pour de l'eau dont la donnée dit qu'elle tombe en neige ou en mélange, ni pour une phase que la donnée ne dit pas : « précipitations » (6.28).
+- **Un nombre négatif s'écrit avec le vrai signe moins (U+2212), jamais avec le trait d'union, et jamais « -0 »** : un négatif qui s'arrondit à zéro s'écrit sans signe (« 0,0 », « 0 »). Les trois formateurs de `ui/format.ts` (`formatOneDecimal`, `formatInteger`, `formatCompact`) le font pour tout l'écran (le grand chiffre de Maintenant, la rosée, le ressenti, les tableaux « Voir les valeurs », les seuils d'alerte, les phrases), ainsi que les graduations et les infobulles des graphiques (`axisY`, `tooltipNumber`) ; une règle ESLint interdit de lire `formattedValue` en direct. Le trait d'union reste dans ce qu'une machine ou la personne relit : les champs de saisie (qui acceptent les deux signes), le CSV, les adresses.- Ne jamais écrire « pluie » pour de l'eau dont la donnée dit qu'elle tombe en neige ou en mélange, ni pour une phase que la donnée ne dit pas : « précipitations » (6.28).
 
 ## 8. Mouvement
 

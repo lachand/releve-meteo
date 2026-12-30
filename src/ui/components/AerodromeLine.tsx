@@ -27,9 +27,9 @@ type WindUnit = Preferences['units']['wind'];
 const OLD_CAVEAT =
   'Bulletin ancien : l’aérodrome n’en a pas publié de plus récent depuis plus d’une heure et demie.';
 
-/** Degres, avec le signe moins typographique et sans « -0 ». */
+/** Degres : le signe moins typographique et l'absence de « -0 » sont ceux de `formatCompact`. */
 function degrees(value: number): string {
-  return formatCompact(value + 0).replace('-', '\u2212');
+  return formatCompact(value);
 }
 
 /** « 28 km/h du O », « calme », « 2 km/h, direction variable » ; null quand le bulletin ne donne pas de vent. */

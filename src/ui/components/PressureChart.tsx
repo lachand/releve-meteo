@@ -13,7 +13,7 @@ import type { ForecastBundle, ModelId } from '../../domain/types';
 import type { CascadeView } from '../hooks/useCascadeView';
 import { formatDayHour } from '../format';
 import { MODEL_LABELS, cssVar, modelColor } from '../modelPresentation';
-import { TOOLTIP_STYLE, axisX, axisY } from '../chartTheme';
+import { TOOLTIP_STYLE, axisX, axisY, tooltipNumber } from '../chartTheme';
 import { ChartValues } from './ChartValues';
 import styles from './PressureChart.module.css';
 
@@ -88,7 +88,7 @@ export function PressureChart({ bundle, cascade }: PressureChartProps) {
                 point?.model !== null && point?.model !== undefined
                   ? MODEL_LABELS[point.model]
                   : '';
-              return `${item.formattedValue} hPa (${modelLabel})`;
+              return `${tooltipNumber(item)} hPa (${modelLabel})`;
             },
           },
         },

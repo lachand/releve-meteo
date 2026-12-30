@@ -58,6 +58,17 @@ describe('ConditionsPanel', () => {
     expect(screen.getByText('21:05')).toBeInTheDocument();
   });
 
+  it('ecrit un point de rosee negatif avec le vrai signe moins, et sans signe quand il s arrondit a zero', () => {
+    const { rerender } = render(
+      <ConditionsPanel nowPoint={{ ...nowPoint, dewPoint: measure(-2.3) }} today={today} />,
+    );
+    expect(screen.getByText('\u22122,3 °C')).toBeInTheDocument();
+    rerender(
+      <ConditionsPanel nowPoint={{ ...nowPoint, dewPoint: measure(-0.04) }} today={today} />,
+    );
+    expect(screen.getByText('0 °C')).toBeInTheDocument();
+  });
+
   it('donne la duree du jour et les deux heures dorees', () => {
     render(<ConditionsPanel nowPoint={nowPoint} today={today} />);
     // 6 h 30 a 21 h 05 : 14 h 35.

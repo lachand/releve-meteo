@@ -49,6 +49,24 @@ const dateConstructionGuard = {
   },
 };
 
+// Une infobulle de graphique ne lit jamais `formattedValue` en direct : Chart.js y ecrit le trait d'union
+// du moins (« -3,2 »), alors que DESIGN.md veut le vrai signe moins (U+2212). `tooltipNumber`
+// (ui/chartTheme.ts) est le seul a le lire, et corrige le signe.
+const chartNumberGuard = {
+  files: ['src/ui/**/*.{ts,tsx}'],
+  ignores: ['src/ui/chartTheme.ts', 'src/ui/**/*.test.{ts,tsx}'],
+  rules: {
+    'no-restricted-syntax': [
+      'error',
+      {
+        selector: "MemberExpression[property.name='formattedValue']",
+        message:
+          "Lire le nombre d'une infobulle par tooltipNumber(item) (ui/chartTheme.ts) : formattedValue ecrit un trait d'union devant un nombre negatif.",
+      },
+    ],
+  },
+};
+
 export default [
   {
     // scripts/ : outillage ponctuel hors du pipeline TypeScript strict
@@ -110,6 +128,7 @@ export default [
   },
   domainBoundary,
   dateConstructionGuard,
+  chartNumberGuard,
   {
     // Bundle separe (vite.config.ts), execute hors DOM. `no-undef` ignore
     // les types globaux specifiques au service worker (ServiceWorkerGlobalScope,

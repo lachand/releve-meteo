@@ -5,7 +5,7 @@ import type { CSSProperties } from 'react';
 import { MODEL_ORDER } from '../../domain/models';
 import type { StationTrace } from '../../domain/stationTrace';
 import type { ModelId } from '../../domain/types';
-import { TOOLTIP_STYLE, axisX, axisY, ink } from '../chartTheme';
+import { TOOLTIP_STYLE, axisX, axisY, ink, tooltipNumber } from '../chartTheme';
 import { formatDayHour, formatDayShort, formatHour, formatOneDecimal } from '../format';
 import { MODEL_LABELS, modelColor, modelColorVar } from '../modelPresentation';
 import { driftSentence } from '../stationTracePresentation';
@@ -53,7 +53,7 @@ export function StationTraceChart({ trace, activeModel, stationName }: StationTr
               const time = trace.timeline[items[0]?.dataIndex ?? -1];
               return time === undefined ? '' : formatDayHour(time);
             },
-            label: (item) => `${item.dataset.label ?? ''} : ${item.formattedValue} °C`,
+            label: (item) => `${item.dataset.label ?? ''} : ${tooltipNumber(item)} °C`,
           },
         },
       },
