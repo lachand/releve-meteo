@@ -44,4 +44,39 @@ export const CACHE_TTL_MS = {
   normals: 30 * 24 * 60 * 60 * 1000,
   /** Les modeles de vagues tournent toutes les 6 a 12 h. */
   marine: 3 * 60 * 60 * 1000,
+  /** Les executions de la veille ne changent plus : six heures suffisent. */
+  previousDay: 6 * 60 * 60 * 1000,
+  /** Le relais est reecrit toutes les demi-heures ; le navigateur garde le fichier cinq minutes. */
+  observations: 5 * 60 * 1000,
+  /**
+   * Une publication d'APK par construction de la CI, au plus quelques-unes par jour : six heures
+   * suffisent, et GitHub limite a 60 requetes par heure et par adresse sans compte.
+   */
+  apkRelease: 6 * 60 * 60 * 1000,
+  /**
+   * Un bulletin par jour, vers 16 h, et un amendement de temps en temps : une demi-heure suffit pour ne pas
+   * rater un amendement, et reste loin des limites de l'API (la cle gratuite en permet des dizaines par minute).
+   */
+  avalanche: 30 * 60 * 1000,
+  /**
+   * ICON tourne toutes les trois a six heures, et le sol change lentement : trois heures suffisent,
+   * comme pour la mer, et la requete (douze variables sur sept jours) reste rare.
+   */
+  soil: 3 * 60 * 60 * 1000,
+  /**
+   * Les stations publient par lots, a l'heure ou toutes les dix minutes : une mesure a jour a rarement plus
+   * d'une heure. Dix minutes gardent l'ecran pres de la derniere publication, sans lire trois fois le service
+   * a chaque ouverture (la lecture des mesures d'une station pese de 6 a 65 ko).
+   */
+  river: 10 * 60 * 1000,
+  /**
+   * La liste des stations (mise a jour a l'heure par Meteo-France, d'apres sa documentation) change a peine :
+   * un jour suffit, et la lire une fois par jour laisse presque tout le quota de la cle aux mesures.
+   */
+  obsStations: 24 * 60 * 60 * 1000,
+  /**
+   * Une station publie une mesure par heure : une demi-heure garde l'ecran pres de la derniere publication
+   * sans relire (jusqu'a trois stations) a chaque ouverture du feuillet.
+   */
+  stationObs: 30 * 60 * 1000,
 } as const;

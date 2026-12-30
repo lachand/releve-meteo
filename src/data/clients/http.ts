@@ -9,10 +9,34 @@ export type HttpFailure =
 export type HttpResult<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly failure: HttpFailure };
 
+/**
+ * Le code HTTP derriere un echec, quand il y en a un : un 4xx (autre que 429) est rendu en `malformed`
+ * avec « HTTP 404 » pour detail, un 5xx en `server_error`, un 429 en `rate_limited`. Rien pour les
+ * echecs sans reponse (reseau, delai, abandon) ni pour une reponse illisible.
+ */
+export function httpStatusOf(failure: HttpFailure): number | null {
+  if (failure.kind === 'server_error') {
+    return failure.status;
+  }
+  if (failure.kind === 'rate_limited') {
+    return 429;
+  }
+  if (failure.kind === 'malformed') {
+    const match = /^HTTP (\d{3})$/.exec(failure.detail);
+    return match === null ? null : Number(match[1]);
+  }
+  return null;
+}
+
 export interface RequestOptions {
   readonly timeoutMs?: number; // defaut 10000
   readonly retries?: number; // defaut 2, backoff exponentiel avec jitter
   readonly signal?: AbortSignal;
+  /**
+   * En-tetes de la requete, par exemple la cle d'une API : l'appelant les met ici et jamais dans
+   * l'adresse, que l'on peut journaliser ; ce module n'en garde aucune trace.
+   */
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -75,6 +99,7 @@ async function attemptRequest<T>(
   url: string,
   timeoutMs: number,
   callerSignal: AbortSignal | undefined,
+  headers: RequestOptions['headers'],
   parse: BodyParser<T>,
 ): Promise<HttpResult<T>> {
   const timeoutController = new AbortController();
@@ -87,7 +112,7 @@ async function attemptRequest<T>(
   try {
     let response: Response;
     try {
-      response = await fetch(url, { signal });
+      response = await fetch(url, headers === undefined ? { signal } : { signal, headers });
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
         return {
@@ -148,7 +173,7 @@ async function requestWith<T>(
 
   let attempt = 0;
   for (;;) {
-    const result = await attemptRequest<T>(url, timeoutMs, options.signal, parse);
+    const result = await attemptRequest<T>(url, timeoutMs, options.signal, options.headers, parse);
     if (result.ok || attempt >= retries || !isRetryable(result.failure)) {
       return result;
     }

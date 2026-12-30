@@ -40,9 +40,11 @@
   font-size: var(--pas-s);
 }
 
-.results {
+.results,
+.recents {
   position: absolute;
-  z-index: 1;
+  /* Au-dessus des onglets (z-index 20, colles en haut de page) : sur grand ecran la liste les recouvre. */
+  z-index: 25;
   top: calc(100% + var(--esp-1));
   left: 0;
   right: 0;
@@ -53,11 +55,25 @@
   overflow-y: auto;
 }
 
-.results li + li {
+.results li + li,
+.recents li + li {
   border-top: 1px solid var(--grille-faible);
 }
 
-.results button {
+/* Cinq lieux et « Effacer » tiennent sans defilement : le bouton d'effacement ne se cache pas. */
+.recents {
+  max-height: none;
+  overflow-y: visible;
+}
+
+.recentsTitle {
+  padding: var(--esp-2) var(--esp-3) 0;
+  color: var(--encre-faible);
+  font-size: var(--pas-s);
+}
+
+.results button,
+.recents button {
   display: block;
   width: 100%;
   min-height: 44px;
@@ -69,6 +85,13 @@
   color: var(--encre);
 }
 
-.results button:hover {
+.results button:hover,
+.recents button:hover {
   background: var(--grille-faible);
+}
+
+.recents .clearRecents {
+  border-top: 1px solid var(--grille-faible);
+  color: var(--encre-faible);
+  font-size: var(--pas-s);
 }

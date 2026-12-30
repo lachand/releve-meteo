@@ -2,7 +2,10 @@ import { useEffect, useRef } from 'react';
 import type { TemperatureSpaghetti } from '../../domain/ensemble';
 import { Chart, TOOLTIP_STYLE, axisX, axisY, faintInk, ink } from '../chartTheme';
 import { formatDayHour, formatHour, formatTemperature } from '../format';
+import { spaghettiValues } from '../valuesTables';
+import { ChartValues } from './ChartValues';
 import styles from './EnsembleSpaghetti.module.css';
+import { ValuesTable } from './ValuesTable';
 
 interface EnsembleSpaghettiProps {
   /** null : ensemble en chargement ou indisponible. */
@@ -122,6 +125,9 @@ export function EnsembleSpaghetti({ spaghetti }: EnsembleSpaghettiProps) {
         épais est la médiane, les pointillés encadrent neuf membres sur dix. Plus les traits
         s’écartent, moins la température est sûre. Prévision, pas mesure.
       </figcaption>
+      <ChartValues label="Trajectoires de l’ensemble ECMWF sur 72 heures">
+        <ValuesTable data={spaghettiValues(spaghetti)} />
+      </ChartValues>
     </figure>
   );
 }

@@ -24,6 +24,23 @@ test("l'impression garde la provenance et retire les commandes", async ({ page }
   await expect(page.getByRole('heading', { level: 1, name: 'Lyon' })).toBeVisible();
 });
 
+// « Quand ? » est une commande (pastilles et curseur), pas une mesure : la feuille de registre ne
+// garde que le bulletin du moment.
+test("l'impression retire « Quand ? », qui est une commande", async ({ page }) => {
+  await stubApis(page);
+  await openLyon(page);
+  const title = page.getByRole('heading', { name: 'Le bulletin à l’heure de votre choix' });
+  await expect(title).toBeVisible({ timeout: 15000 });
+
+  await page.emulateMedia({ media: 'print' });
+  await expect(title).toBeHidden();
+  await expect(page.getByRole('slider', { name: /^Une autre heure/ })).toBeHidden();
+  // Les gestes d'observation sont des commandes aussi : ils ne s'impriment pas.
+  await expect(page.getByRole('heading', { name: 'Qu’y a-t-il dehors ?' })).toBeHidden();
+  // Le bulletin du moment reste : sans lui la feuille ne dirait rien du modele.
+  await expect(page.getByText('Modèle retenu', { exact: true })).toBeVisible();
+});
+
 // Les feuillets repliables (air, repères du jour, alertes...) s'ouvrent a
 // l'impression : la feuille de registre ne cache rien. `emulateMedia` ne
 // declenche pas `beforeprint`, que le navigateur envoie avant d'imprimer.
@@ -32,13 +49,19 @@ test("l'impression ouvre les feuillets replies, puis les referme", async ({ page
   await openLyon(page);
   await expect(page.getByText('Modèle retenu', { exact: true })).toBeVisible({ timeout: 15000 });
 
-  const airDetails = page
-    .getByRole('heading', { name: 'Qualité de l’air et pollens' })
-    .locator('xpath=ancestor::details');
+  const airHeading = page.getByRole('heading', { name: 'Qualité de l’air et pollens' });
+  // Le feuillet doit exister avant tout : `not.toHaveAttribute` reussit aussi sur un element absent.
+  await expect(airHeading).toBeVisible();
+  const airDetails = airHeading.locator('xpath=ancestor::details');
   await expect(airDetails).not.toHaveAttribute('open', '');
 
-  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
-  await expect(airDetails).toHaveAttribute('open', '');
+  // `beforeprint` n'est envoye qu'une fois : un ecouteur pas encore pose, ou un feuillet remonte juste apres,
+  // l'ecarterait pour de bon (vu une fois sur 764 en CI, sous WebKit, passe au second essai ; non reproduit en
+  // local). Le renvoyer est sans effet de bord, l'etat « impression » n'etant qu'un booleen.
+  await expect(async () => {
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    await expect(airDetails).toHaveAttribute('open', '', { timeout: 1000 });
+  }).toPass({ timeout: 10000 });
 
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   await expect(airDetails).not.toHaveAttribute('open', '');

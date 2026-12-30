@@ -35,8 +35,66 @@ describe('violentTitle et violentSentence', () => {
 
 describe('rainSentence', () => {
   it('dit quand, selon quel modele, et le cumul', () => {
-    expect(plain(rainSentence({ start: '2026-09-28T13:00', totalMm: 3.2, model: 'arpege' }))).toBe(
-      'Pluie attendue dès lundi 13h selon ARPEGE : 3,2 mm sur 24 h.',
+    expect(
+      plain(
+        rainSentence({
+          start: '2026-09-28T13:00',
+          totalMm: 3.2,
+          snowCm: 0,
+          startPhase: 'rain',
+          phase: 'rain',
+          model: 'arpege',
+        }),
+      ),
+    ).toBe('Pluie attendue dès lundi 13h selon ARPEGE : 3,2 mm sur 24 h.');
+  });
+
+  it('dit neige, avec les centimetres et l eau qu elle donne fondue, quand il neige', () => {
+    expect(
+      plain(
+        rainSentence({
+          start: '2026-09-28T13:00',
+          totalMm: 3.2,
+          snowCm: 2.24,
+          startPhase: 'snow',
+          phase: 'snow',
+          model: 'arome',
+        }),
+      ),
+    ).toBe('Neige attendue dès lundi 13h selon AROME : 2,2 cm de neige (3,2 mm d’eau) sur 24 h.');
+  });
+
+  it('dit ce qui tombe d abord, puis le melange du cumul', () => {
+    expect(
+      plain(
+        rainSentence({
+          start: '2026-09-28T13:00',
+          totalMm: 3.2,
+          snowCm: 1.4,
+          startPhase: 'rain',
+          phase: 'mixed',
+          model: 'arome',
+        }),
+      ),
+    ).toBe(
+      'Pluie attendue dès lundi 13h selon AROME : 3,2 mm d’eau, pluie et neige mêlées (dont 1,4 cm de neige) sur 24 h.',
+    );
+  });
+
+  it('dit precipitations quand la phase est inconnue', () => {
+    expect(
+      plain(
+        rainSentence({
+          start: '2026-09-28T13:00',
+          totalMm: 1.2,
+          snowCm: null,
+          startPhase: 'unknown',
+          phase: 'unknown',
+          model: 'arome',
+        }),
+      ),
+    ).toBe(
+      'Précipitations attendues dès lundi 13h selon AROME : 1,2 mm de précipitations sur 24 h.',
     );
   });
 });

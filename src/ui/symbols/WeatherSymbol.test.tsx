@@ -76,4 +76,35 @@ describe('WeatherSymbol', () => {
     const { container } = render(<WeatherSymbol code={95} decorative />);
     expect(container.querySelector('[fill="var(--picto-eclair)"]')).not.toBeNull();
   });
+
+  describe('pluie et neige melees', () => {
+    it('dessine une goutte et un flocon sous le nuage, et le dit comme nom accessible', () => {
+      const { container } = render(<WeatherSymbol code={61} phase="mixed" />);
+      const symbol = screen.getByRole('img', { name: 'Pluie et neige mêlées' });
+      expect(symbol).toHaveAttribute('data-phase', 'mixed');
+      expect(container.querySelector('g[stroke="var(--picto-pluie)"]')).not.toBeNull();
+      expect(container.querySelector('path[stroke="var(--picto-neige)"]')).not.toBeNull();
+    });
+
+    it('se dessine aussi quand le code de neige ou d absence de code ne le dit pas', () => {
+      render(<WeatherSymbol code={71} phase="mixed" />);
+      expect(screen.getByRole('img', { name: 'Pluie et neige mêlées' })).toBeInTheDocument();
+      const { container } = render(<WeatherSymbol code={null} phase="mixed" decorative />);
+      expect(container.querySelector('svg')).toHaveAttribute('data-phase', 'mixed');
+    });
+
+    it('garde l orage : un code d orage n est jamais remplace', () => {
+      render(<WeatherSymbol code={95} phase="mixed" />);
+      const symbol = screen.getByRole('img', { name: 'Orage' });
+      expect(symbol).not.toHaveAttribute('data-phase');
+    });
+
+    it('ne change rien pour les autres phases', () => {
+      render(<WeatherSymbol code={73} phase="snow" />);
+      const symbol = screen.getByRole('img', { name: 'Neige' });
+      expect(symbol).not.toHaveAttribute('data-phase');
+      const { container } = render(<WeatherSymbol code={null} phase="rain" />);
+      expect(container).toBeEmptyDOMElement();
+    });
+  });
 });

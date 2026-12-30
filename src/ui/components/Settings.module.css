@@ -54,7 +54,8 @@
   max-width: 16em;
 }
 
-.field select {
+.field select,
+.field input {
   min-height: 44px;
   padding: 0 var(--esp-2);
   border: var(--filet);

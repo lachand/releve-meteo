@@ -136,6 +136,13 @@
   color: var(--encre-faible);
 }
 
+/* Ce que veulent dire les millimetres, quand la prevision annonce de la neige. */
+.waterNote {
+  margin: 0;
+  font-size: var(--pas-xs);
+  color: var(--encre-faible);
+}
+
 .explain {
   min-height: 44px;
   padding: 0;

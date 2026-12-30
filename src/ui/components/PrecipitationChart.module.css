@@ -45,15 +45,3 @@
 .swatchHatched {
   background: repeating-linear-gradient(-45deg, var(--encre) 0 1px, transparent 1px 4px);
 }
-
-.dataTable {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  border: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { deleteDbForTests, resetDbConnection } from './db';
+import { deleteDbForTests, getDb, resetDbConnection } from './db';
 import {
   getDataset,
+  listDatasetPlaceIds,
   pruneExpiredDatasets,
   resetMemoryDatasetStore,
   setDataset,
@@ -60,6 +61,27 @@ describe('datasetStore, indexedDB reelle (fake-indexeddb)', () => {
   });
 });
 
+describe('listDatasetPlaceIds', () => {
+  it('liste les lieux qui ont un document du type demande, sans les autres types', async () => {
+    await setDataset('journal', '45.7578:4.8320', [], 0, 1000);
+    await setDataset('journal', '48.8566:2.3522', [], 0, 1000);
+    await setDataset('calibration', '43.2965:5.3698', [], 0, 1000);
+    expect([...(await listDatasetPlaceIds('journal'))].sort()).toEqual([
+      '45.7578:4.8320',
+      '48.8566:2.3522',
+    ]);
+    expect(await listDatasetPlaceIds('calibration')).toEqual(['43.2965:5.3698']);
+    expect(await listDatasetPlaceIds('marine')).toEqual([]);
+  });
+
+  it('ignore une autre version de forme du meme type et garde les identifiants a barre verticale', async () => {
+    const db = await getDb();
+    await db?.put('datasets', { key: 'journal.v0|vieux', value: [], storedAt: 0, expiresAt: 1000 });
+    await setDataset('journal', 'a|b', [], 0, 1000);
+    expect(await listDatasetPlaceIds('journal')).toEqual(['a|b']);
+  });
+});
+
 describe('datasetStore, repli memoire quand indexedDB est indisponible', () => {
   const originalIndexedDb = globalThis.indexedDB;
 
@@ -87,6 +109,12 @@ describe('datasetStore, repli memoire quand indexedDB est indisponible', () => {
     await setDataset<Payload>('ensemble', 'place-1', { value: 7 }, 0, 1000);
     await pruneExpiredDatasets(5000, 0);
     expect(await getDataset<Payload>('ensemble', 'place-1')).toBeNull();
+  });
+
+  it('liste aussi les lieux du repli memoire', async () => {
+    await setDataset('journal', 'a', [], 0, 1000);
+    await setDataset('calibration', 'b', [], 0, 1000);
+    expect(await listDatasetPlaceIds('journal')).toEqual(['a']);
   });
 
   it('resetMemoryDatasetStore vide le repli memoire', async () => {

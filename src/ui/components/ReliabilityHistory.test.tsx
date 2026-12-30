@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { openValues } from '../../../tests/chartValues';
 import type { DailyError, ModelVerification } from '../../domain/reliability';
 import type { ModelId } from '../../domain/types';
 import { ReliabilityHistory } from './ReliabilityHistory';
@@ -46,6 +47,25 @@ describe('ReliabilityHistory', () => {
     expect(
       screen.getByRole('img', { name: /Erreur moyenne de température par modèle et par jour/ }),
     ).toBeInTheDocument();
+  });
+
+  it('donne, sous « Voir les valeurs », l erreur de chaque modèle chaque jour, un tiret sans mesure', async () => {
+    render(
+      <ReliabilityHistory
+        verification={[entry('arome', days(26, 28, 0.8)), entry('arpege', days(27, 28, 1.5))]}
+      />,
+    );
+    await openValues();
+    const table = screen.getByRole('table', {
+      name: /face à la station \(prévue contre mesurée\)/,
+    });
+    const rows = within(table).getAllByRole('row');
+    expect(rows.map((row) => row.textContent?.replace(/\u00a0/g, ' '))).toEqual([
+      'JourAROMEARPEGE',
+      '26 septembre0,8 °C–',
+      '27 septembre0,8 °C1,5 °C',
+      '28 septembre0,8 °C1,5 °C',
+    ]);
   });
 
   it('se contente de tracer quand un seul modele a un historique, sans rien designer', () => {

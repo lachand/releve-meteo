@@ -5,6 +5,8 @@
  * lieu venu du GPS n'a pas de nom de departement.
  */
 
+import { insideRing } from './geometry';
+
 export interface Department {
   /** Code INSEE : '01' a '95', '2A', '2B'. */
   readonly code: string;
@@ -19,33 +21,6 @@ export interface Department {
  * simplifies a environ 1 km.
  */
 export const DEPARTMENT_FALLBACK_KM = 3;
-
-/** Lancer de rayon : le point est-il dans l'anneau ? */
-function insideRing(
-  latitude: number,
-  longitude: number,
-  ring: Department['rings'][number],
-): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-    const a = ring[i];
-    const b = ring[j];
-    // Indices bornes par la boucle : garde pour le typage seulement.
-    /* v8 ignore next 3 */
-    if (a === undefined || b === undefined) {
-      continue;
-    }
-    const [xi, yi] = a;
-    const [xj, yj] = b;
-    if (yi > latitude !== yj > latitude) {
-      const crossing = ((xj - xi) * (latitude - yi)) / (yj - yi) + xi;
-      if (longitude < crossing) {
-        inside = !inside;
-      }
-    }
-  }
-  return inside;
-}
 
 /** Distance du point au contour le plus proche, km (projection locale equirectangulaire). */
 function distanceToContourKm(latitude: number, longitude: number, department: Department): number {

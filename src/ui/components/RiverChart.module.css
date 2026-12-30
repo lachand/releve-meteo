@@ -1,0 +1,11 @@
+/* La courbe d'une station de mesure d'un cours d'eau : un tracé dans le cadre du carnet, puis « Voir les valeurs ». */
+
+.wrapper {
+  display: grid;
+  gap: var(--esp-2);
+}
+
+.chart {
+  position: relative;
+  height: 200px;
+}

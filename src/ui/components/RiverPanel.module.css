@@ -1,0 +1,102 @@
+/* Cours d'eau : la station lue, une carte par grandeur, les stations voisines, puis les notes de source. */
+
+.panel {
+  display: grid;
+  gap: var(--esp-3);
+}
+
+.panel p {
+  margin: 0;
+}
+
+.muted,
+.caption {
+  margin: 0;
+  color: var(--encre-faible);
+}
+
+.caption {
+  max-width: 44rem;
+  font-size: var(--pas-s);
+}
+
+.caveat {
+  font-family: var(--font-titre);
+  font-style: italic;
+  color: var(--encre-faible);
+}
+
+.station {
+  font-family: var(--font-titre);
+  font-size: var(--pas-m);
+}
+
+/* Une grandeur : son titre en petites capitales, sa valeur, ses phrases, puis son graphique. */
+.reading {
+  display: grid;
+  gap: var(--esp-2);
+  padding-top: var(--esp-3);
+  border-top: 1px dotted var(--grille);
+}
+
+.readingTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--pas-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--encre-faible);
+}
+
+.value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--esp-1) var(--esp-3);
+}
+
+.value strong {
+  font-size: var(--pas-l);
+  font-weight: 400;
+}
+
+.age {
+  color: var(--encre-faible);
+  font-size: var(--pas-s);
+}
+
+/* Un titre de liste : ce qu'elle montre, avant ses lignes (pas un titre de section). */
+.tableTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--pas-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--encre-faible);
+}
+
+.neighbours {
+  display: grid;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--pas-s);
+}
+
+.neighbours li {
+  padding-bottom: var(--esp-2);
+  border-bottom: 1px dotted var(--grille);
+}
+
+.neighbourName {
+  font-weight: 600;
+}
+
+/*
+ * La mesure d'une station voisine est une phrase (valeur, mode d'obtention, age) : elle porte sa
+ * provenance en entier, mais se lit comme du texte, pas comme un chiffre de registre.
+ */
+.neighbours [data-donnee] {
+  font-family: inherit;
+}

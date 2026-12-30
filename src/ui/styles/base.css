@@ -112,12 +112,20 @@ p {
   border: 0;
 }
 
+/*
+ * Les controles heritent la police et la couleur de leur contexte. `[tabindex]` en fait partie (conteneurs
+ * de defilement, cartes), sauf pour les titres : cette regle a la meme specificite qu'une classe de
+ * composant et passe apres elle, donc un titre rendu focalisable par programme (tabindex="-1", le titre du
+ * lieu) y perdait sa taille et sa police (essai typography.spec.ts). `:where()` garde a la regle sa
+ * specificite d'origine : avec un simple `:not(h1, ...)`, elle aurait passe devant les classes des autres
+ * elements (la police des cartes Leaflet changeait).
+ */
 a,
 button,
 input,
 select,
 textarea,
-[tabindex] {
+[tabindex]:where(:not(h1, h2, h3, h4, h5, h6)) {
   font: inherit;
   color: inherit;
 }

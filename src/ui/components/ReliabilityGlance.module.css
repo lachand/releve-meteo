@@ -1,0 +1,117 @@
+/* La fiabilite en un coup d'oeil : cinq lignes de registre, une phrase chacune. */
+
+.glance {
+  display: grid;
+  gap: var(--esp-4);
+}
+
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  gap: var(--esp-2);
+  padding: var(--esp-3) 0;
+  border-top: 1px dotted var(--grille);
+}
+
+.item:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--esp-1) var(--esp-3);
+  margin: 0;
+}
+
+/* Une ligne sans chiffre le dit en mots, dans un cadre : l'encre seule ne suffit pas. */
+.status {
+  padding: 0 var(--esp-2);
+  border: var(--filet);
+  border-radius: var(--rayon);
+  font-size: var(--pas-xs);
+  color: var(--encre-faible);
+}
+
+/*
+ * Des lignes reservees : la phrase qui arrive ne fait pas sauter la page. Trois sur un petit ecran ;
+ * deux des que la colonne est large (une phrase y tient en une ou deux lignes), sans trou sous la phrase.
+ */
+.text {
+  min-height: 4.5em;
+  margin: 0;
+  font-size: var(--pas-s);
+}
+
+@media (min-width: 48rem) {
+  .text {
+    min-height: 3em;
+  }
+}
+
+.detail {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: var(--font-corps);
+  font-size: var(--pas-s);
+  font-weight: 600;
+  color: var(--encre);
+  text-decoration: underline;
+  text-decoration-color: var(--marge);
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.caption {
+  margin: 0;
+  font-family: var(--font-titre);
+  font-style: italic;
+  color: var(--encre-faible);
+}
+
+.share {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+}
+
+.shareButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  min-height: 44px;
+  padding: 0 var(--esp-4);
+  font: inherit;
+  font-size: var(--pas-s);
+  font-weight: 600;
+  color: var(--encre);
+  background: var(--papier-haut);
+  border: var(--filet-encre);
+  border-radius: var(--rayon);
+  cursor: pointer;
+}
+
+.shareButton svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* Sur papier, les boutons ne servent a rien : les phrases restent. */
+@media print {
+  .detail,
+  .share {
+    display: none;
+  }
+}

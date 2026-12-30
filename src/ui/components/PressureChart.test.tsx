@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { openValues } from '../../../tests/chartValues';
 import type { ForecastBundle, HourlyPoint, Place } from '../../domain/types';
 import { useCascadeView } from '../hooks/useCascadeView';
 import { PressureChart } from './PressureChart';
@@ -74,14 +75,15 @@ describe('PressureChart', () => {
   it('rend un canvas avec un libelle accessible', () => {
     render(<Harness bundle={buildBundle()} />);
     expect(
-      screen.getByRole('img', { name: /Pression atmospherique sur 72 heures/ }),
+      screen.getByRole('img', { name: /Pression atmosphérique sur 72 heures/ }),
     ).toBeInTheDocument();
   });
 
-  it('expose une table de donnees equivalente', () => {
+  it('expose une table de données équivalente sous « Voir les valeurs »', async () => {
     render(<Harness bundle={buildBundle()} />);
+    await openValues();
     const table = screen.getByRole('table');
-    expect(table).toHaveAccessibleName(/Pression atmospherique horaire/);
+    expect(table).toHaveAccessibleName(/Pression atmosphérique horaire sur 72 heures \(prévue\)/);
     expect(screen.getAllByText('1010 hPa').length).toBeGreaterThan(0);
     expect(screen.getAllByText('AROME').length).toBeGreaterThan(0);
   });

@@ -1,10 +1,24 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { installFakeResizeObserver, lastResizeObserver } from '../../../tests/fakeResizeObserver';
+import {
+  PENDING_SECTION_MAX_AGE_MS,
+  openSection,
+  resetAlignmentForTests,
+  resetPendingSectionForTests,
+  sectionAnchor,
+} from '../sectionNav';
 import { Collapsible } from './Collapsible';
 
 beforeEach(() => {
   localStorage.clear();
+  resetPendingSectionForTests();
+});
+
+afterEach(() => {
+  resetAlignmentForTests();
+  vi.unstubAllGlobals();
 });
 
 describe('Collapsible', () => {
@@ -127,5 +141,215 @@ describe('Collapsible', () => {
       Storage.prototype.getItem = original;
       Storage.prototype.setItem = setItem;
     }
+  });
+
+  describe('contenu donné par une fonction (chargé à l’ouverture)', () => {
+    it('reçoit l’état ouvert ou replié choisi par l’utilisateur', async () => {
+      const user = userEvent.setup();
+      const content = vi.fn((open: boolean) => (
+        <p>{open ? 'Lu à l’ouverture' : 'Pas encore lu'}</p>
+      ));
+      render(
+        <Collapsible id="river" eyebrow="Rivières" title="Cours d’eau">
+          {content}
+        </Collapsible>,
+      );
+      expect(screen.getByText('Pas encore lu')).toBeInTheDocument();
+      expect(content).toHaveBeenLastCalledWith(false);
+
+      await user.click(screen.getByText('Cours d’eau'));
+      expect(screen.getByText('Lu à l’ouverture')).toBeInTheDocument();
+      expect(content).toHaveBeenLastCalledWith(true);
+
+      await user.click(screen.getByText('Cours d’eau'));
+      expect(screen.getByText('Pas encore lu')).toBeInTheDocument();
+    });
+
+    it('reçoit l’état déjà retenu sur cet appareil dès le premier rendu', () => {
+      localStorage.setItem('meteo-fr:section:river', 'open');
+      const content = vi.fn((open: boolean) => <p>{open ? 'ouvert' : 'replié'}</p>);
+      render(
+        <Collapsible id="river" eyebrow="Rivières" title="Cours d’eau">
+          {content}
+        </Collapsible>,
+      );
+      expect(content).toHaveBeenCalledTimes(1);
+      expect(content).toHaveBeenCalledWith(true);
+    });
+
+    it('ne déclenche pas la lecture à l’impression : la feuille s’ouvre, le contenu reste celui du feuillet replié', () => {
+      const content = vi.fn((open: boolean) => <p>{open ? 'ouvert' : 'replié'}</p>);
+      render(
+        <Collapsible id="river" eyebrow="Rivières" title="Cours d’eau">
+          {content}
+        </Collapsible>,
+      );
+      act(() => {
+        window.dispatchEvent(new Event('beforeprint'));
+      });
+      expect(
+        screen.getByRole('heading', { name: 'Cours d’eau' }).closest('details'),
+      ).toHaveAttribute('open');
+      expect(content).not.toHaveBeenCalledWith(true);
+      act(() => {
+        window.dispatchEvent(new Event('afterprint'));
+      });
+    });
+
+    it('s’ouvre aussi, et reçoit l’état ouvert, quand un lien de la page le demande', async () => {
+      const content = vi.fn((open: boolean) => <p>{open ? 'ouvert' : 'replié'}</p>);
+      render(
+        <Collapsible id="river" eyebrow="Rivières" title="Cours d’eau">
+          {content}
+        </Collapsible>,
+      );
+      act(() => {
+        openSection('river');
+      });
+      expect(await screen.findByText('ouvert')).toBeInTheDocument();
+      expect(content).toHaveBeenLastCalledWith(true);
+    });
+  });
+
+  describe('ouvert par un lien de la page', () => {
+    function renderTwo() {
+      return render(
+        <>
+          <Collapsible id="audit" eyebrow="Choix du modèle" title="Le choix était-il le bon ?">
+            <p>Audit</p>
+          </Collapsible>
+          <Collapsible id="journal" eyebrow="Carnet" title="Journal">
+            <p>Journal</p>
+          </Collapsible>
+        </>,
+      );
+    }
+    const detailsOf = (title: string) =>
+      screen.getByRole('heading', { name: title }).closest('details') as HTMLElement;
+
+    it('porte une ancre stable pour son feuillet', () => {
+      renderTwo();
+      expect(detailsOf('Journal').closest('section')).toHaveAttribute(
+        'id',
+        sectionAnchor('journal'),
+      );
+      expect(sectionAnchor('journal')).toBe('section-journal');
+    });
+
+    it('s’ouvre, défile jusqu’à lui et reçoit le focus, sans toucher au choix retenu ni aux autres', async () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      renderTwo();
+      act(() => openSection('audit'));
+      expect(detailsOf('Le choix était-il le bon ?')).toHaveAttribute('open');
+      await waitFor(() => expect(scroll).toHaveBeenCalledOnce());
+      // Le titre du feuillet (son résumé) prend le focus : le lecteur d'écran l'annonce.
+      expect(detailsOf('Le choix était-il le bon ?').querySelector('summary')).toHaveFocus();
+      // Une ouverture par lien n'est pas un choix : rien n'est retenu sur l'appareil.
+      expect(localStorage.getItem('meteo-fr:section:audit')).toBeNull();
+      expect(detailsOf('Journal')).not.toHaveAttribute('open');
+      // D'un coup : un défilement doux resterait en vol quand des données arrivent.
+      expect(scroll).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' });
+    });
+
+    it('le focus ne déplace pas la page : le défilement demandé reste le seul', async () => {
+      Element.prototype.scrollIntoView = vi.fn();
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+      try {
+        renderTwo();
+        act(() => openSection('audit'));
+        // Par défaut, donner le focus recentre la page sur la cible : le défilement doux vers le
+        // haut du feuillet était alors annulé, et le titre atterrissait au milieu de l'écran.
+        await waitFor(() => expect(focus).toHaveBeenCalledWith({ preventScroll: true }));
+      } finally {
+        focus.mockRestore();
+      }
+    });
+
+    it('garde le feuillet en place quand la page change encore au-dessus de lui', async () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      installFakeResizeObserver();
+      renderTwo();
+      const section = detailsOf('Le choix était-il le bon ?').closest('section') as HTMLElement;
+      let top = 0;
+      section.getBoundingClientRect = () => ({ top }) as DOMRect;
+      act(() => openSection('audit'));
+      await waitFor(() => expect(scroll).toHaveBeenCalledOnce());
+      const observer = lastResizeObserver();
+      observer.notify(5937);
+      // Des données arrivent et allongent la page au-dessus du feuillet.
+      top = 821;
+      observer.notify(6758);
+      expect(scroll).toHaveBeenCalledTimes(2);
+      expect(scroll).toHaveBeenLastCalledWith({ behavior: 'instant', block: 'start' });
+    });
+
+    it.each([true, false])(
+      'défile sans animation, que le système demande de réduire les animations (%s) ou non',
+      async (reduced) => {
+        const scroll = vi.fn();
+        Element.prototype.scrollIntoView = scroll;
+        const original = window.matchMedia;
+        window.matchMedia = ((query: string) => ({
+          matches: reduced && query.includes('prefers-reduced-motion'),
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        })) as unknown as typeof window.matchMedia;
+        try {
+          renderTwo();
+          act(() => openSection('journal'));
+          await waitFor(() =>
+            expect(scroll).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' }),
+          );
+        } finally {
+          window.matchMedia = original;
+        }
+      },
+    );
+
+    it('ignore la demande d’une autre section', () => {
+      renderTwo();
+      act(() => openSection('inconnue'));
+      expect(detailsOf('Journal')).not.toHaveAttribute('open');
+      expect(detailsOf('Le choix était-il le bon ?')).not.toHaveAttribute('open');
+    });
+
+    it('s’ouvre à son montage quand la demande est partie avant lui (lien d’un autre onglet)', async () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      // L'onglet Fiabilité se charge à la demande : la demande part avant que le feuillet existe.
+      openSection('audit');
+      renderTwo();
+      expect(detailsOf('Le choix était-il le bon ?')).toHaveAttribute('open');
+      await waitFor(() => expect(scroll).toHaveBeenCalledOnce());
+      expect(detailsOf('Le choix était-il le bon ?').querySelector('summary')).toHaveFocus();
+      // Ni retenu sur l'appareil, ni ouvert pour les autres feuillets.
+      expect(localStorage.getItem('meteo-fr:section:audit')).toBeNull();
+      expect(detailsOf('Journal')).not.toHaveAttribute('open');
+    });
+
+    it('ne rouvre pas un feuillet monté bien après la demande', () => {
+      const now = vi.spyOn(Date, 'now');
+      try {
+        now.mockReturnValue(1_000_000);
+        openSection('audit');
+        now.mockReturnValue(1_000_000 + PENDING_SECTION_MAX_AGE_MS + 1);
+        renderTwo();
+        expect(detailsOf('Le choix était-il le bon ?')).not.toHaveAttribute('open');
+      } finally {
+        now.mockRestore();
+      }
+    });
+
+    it('ne rejoue pas une demande déjà servie quand le feuillet est remonté', () => {
+      const { unmount } = renderTwo();
+      act(() => openSection('audit'));
+      expect(detailsOf('Le choix était-il le bon ?')).toHaveAttribute('open');
+      unmount();
+      renderTwo();
+      expect(detailsOf('Le choix était-il le bon ?')).not.toHaveAttribute('open');
+    });
   });
 });

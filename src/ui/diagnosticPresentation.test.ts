@@ -6,6 +6,12 @@ import { DIAGNOSTIC_LABELS, diagnosticReport, diagnosticSentences } from './diag
 const SUCCESS = Date.parse('2026-09-28T14:00:00Z');
 const FAILURE = Date.parse('2026-09-28T09:00:00Z');
 
+describe('DIAGNOSTIC_LABELS', () => {
+  it('nomme le flux du quart d heure par ce qu il donne : de l eau tombee, pas seulement de la pluie', () => {
+    expect(DIAGNOSTIC_LABELS.nowcast).toBe('Précipitations au quart d’heure (AROME)');
+  });
+});
+
 describe('diagnosticSentences', () => {
   it('dit la derniere reussite et le dernier echec, avec leur heure', () => {
     expect(

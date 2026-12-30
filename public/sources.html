@@ -219,6 +219,31 @@
           </li>
         </ul>
         <p>
+          Pour les <strong>probabilités de pluie annoncées</strong> (section « Les probabilités de
+          pluie annoncées sont-elles justes ? » de l’onglet « Fiabilité »), la même station dit si
+          un jour a plu, c’est-à-dire au moins 1 mm. À défaut, la réanalyse ERA5 d’Open-Meteo
+          (demandée en toutes lettres avec <code>models=era5</code> : sans cela, l’archive peut
+          répondre avec un autre produit pour les jours récents) tranche, au plus tôt six jours
+          après, ERA5 étant publiée avec environ cinq jours de retard. Le jour est alors étiqueté «
+          estimé ». Cette requête ne porte que les coordonnées du lieu et deux dates, comme une
+          prévision.
+        </p>
+        <p>
+          La section « Le modèle fait-il mieux que « demain comme aujourd’hui » ? » ne demande
+          <strong>rien de plus</strong> : elle reprend les prévisions passées, la station ou la
+          réanalyse ERA5 ci-dessus, et, pour la normale du jour, les moyennes quotidiennes 1991-2020
+          d’ERA5 déjà lues pour l’écart à la normale de « Aujourd’hui ». Les calculs se font sur
+          votre appareil.
+        </p>
+        <p>
+          Le feuillet « Rang et extrêmes du jour, sur 30 ans » ne demande
+          <strong>rien de plus</strong> non plus : il reprend la même série quotidienne d’ERA5 de
+          1991 à 2020 (le maximum et le minimum de chaque jour), pour situer la prévision du jour
+          parmi les sept jours autour de la date, sur trente ans. Ces valeurs sont
+          <em>estimées</em>, jamais mesurées ; les extrêmes affichés ne sont pas des records de
+          station.
+        </p>
+        <p>
           Le calcul se fait sur votre appareil ; aucune donnée personnelle n’est envoyée nulle part.
         </p>
       </section>
@@ -234,14 +259,36 @@
       </section>
 
       <section>
+        <h2>Ce que Relevé calcule lui-même</h2>
+        <p>
+          La phase de la lune, son éclairement, son lever et son coucher, les prochaines phases et
+          les trois crépuscules ne viennent d’aucun service : Relevé les calcule sur votre appareil
+          d’une date et d’un lieu, avec les formules publiées de Jean Meeus (<em
+            >Astronomical Algorithms</em
+          >, chapitre 47 pour la lune) et celles du soleil de la NOAA. Aucune donnée n’est
+          téléchargée pour cela. Ces valeurs sont marquées « calculé », ni observées, ni estimées,
+          ni prévues. Comparées à la bibliothèque d’éphémérides PyEphem, elles s’écartent d’au plus
+          une minute pour les levers, les couchers et les crépuscules, et de quelques minutes pour
+          les phases.
+        </p>
+      </section>
+
+      <section>
         <h2>Données météo</h2>
         <dl>
           <dt>Open-Meteo</dt>
           <dd>
-            Prévisions, ensemble, prévisions passées, réanalyse, qualité de l’air et géocodage, via
+            Prévisions (dont la grille de 81 points de la carte de prévision : pluie, neige,
+            température, vent, rafales et orage), ensemble, prévisions passées, réanalyse, qualité
+            de l’air, mer (vagues, houle, température de l’eau et niveau de la mer, pour les lieux
+            du littoral), sol, neige au sol et évapotranspiration (d’ICON, pour tous les lieux) et
+            géocodage, via
             <a href="https://open-meteo.com/">open-meteo.com</a>, sous licence
             <a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons BY 4.0</a>.
-            L’accès gratuit à l’API est réservé à un usage non commercial.
+            L’accès gratuit à l’API est réservé à un usage non commercial et limite le nombre
+            d’appels par jour : Relevé relit la prévision au plus toutes les heures (réglage «
+            Actualisation automatique »), pour un lieu affiché ou pour cinq lieux veillés au plus,
+            et s’arrête dès que le service demande d’attendre.
           </dd>
           <dt>Météo-France</dt>
           <dd>
@@ -252,8 +299,11 @@
           </dd>
           <dt>Deutscher Wetterdienst (DWD)</dt>
           <dd>
-            Producteur des modèles ICON-D2 et ICON-EU,
-            <a href="https://www.dwd.de/opendata">données ouvertes du DWD</a> (CC BY 4.0).
+            Producteur des modèles ICON-D2, ICON-EU et ICON global,
+            <a href="https://www.dwd.de/opendata">données ouvertes du DWD</a> (CC BY 4.0). Relevé en
+            lit aussi la température et l’humidité du sol, la hauteur de neige au sol et
+            l’évapotranspiration de référence (par Open-Meteo), que les modèles de Météo-France ne
+            donnent pas.
           </dd>
           <dt>ECMWF</dt>
           <dd>
@@ -274,8 +324,23 @@
           <dd>
             Observations horaires des stations, via
             <a href="https://meteostat.net/">meteostat.net</a>, sous licence
-            <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a> (usage non
-            commercial).
+            <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Meteostat demande
+            de citer ses fournisseurs de données, notamment le Deutscher Wetterdienst (DWD).
+          </dd>
+          <dt>Bulletins METAR des aérodromes (NOAA)</dt>
+          <dd>
+            Observations des aérodromes français (codes OACI commençant par LF), émises par le
+            service météorologique de chaque aérodrome et diffusées dans le monde entier. Relevé les
+            lit sur le service de données de l’<a href="https://aviationweather.gov/data/api/"
+              >Aviation Weather Center</a
+            >
+            de NOAA, sans clé. Un navigateur ne peut pas les lire directement (le service n’envoie
+            pas l’autorisation que les navigateurs exigent) : un petit programme du projet, lancé
+            toutes les demi-heures par GitHub, les lit à sa place et publie un fichier unique sur le
+            dépôt, que l’application lit. Il n’en change que la forme (tri, unités, noms). Ce sont
+            des bulletins d’aérodrome, arrondis au degré, et non l’ensemble des stations de
+            Météo-France : Relevé ne les présente jamais comme une mesure de Météo-France. Chaque
+            bulletin est daté, son âge est dit, et passé trois heures il n’est plus montré.
           </dd>
           <dt>RainViewer</dt>
           <dd>
@@ -290,6 +355,20 @@
             voit la lumière des éclairs vue d’en haut, dans les nuages comme vers le sol : ce ne
             sont pas des impacts localisés au sol.
           </dd>
+          <dt>EUMETSAT, images des nuages</dt>
+          <dd>
+            Images de l’imageur FCI du satellite Meteosat (MTG), par le même service
+            <a href="https://view.eumetsat.int/">EUMETView</a>, sans clé : l’infrarouge à 10,5 µm,
+            de jour comme de nuit, et le « type de nuage » (Cloud Type RGB), de jour seulement. Une
+            image toutes les dix minutes, la dernière publiée avec 20 à 30 minutes de retard ;
+            Relevé en demande treize, sur 800 km de côté, autour d’un centre arrondi au demi-degré :
+            la position exacte du lieu n’est jamais envoyée. La légende de l’infrarouge est celle du
+            service ; celle du type de nuage vient du
+            <a href="https://eumetrain.org/sites/default/files/2021-05/CloudTypeRGB.pdf"
+              >guide rapide d’EUMETRAIN</a
+            >, le service n’en publie pas. Le satellite voit le dessus des nuages : ni la pluie, ni
+            le temps au sol.
+          </dd>
           <dt>Blitzortung</dt>
           <dd>
             Non intégré : le réseau communautaire réserve l’accès à ses données à ses participants
@@ -301,14 +380,102 @@
             Vigilance météorologique départementale de
             <a href="https://vigilance.meteofrance.fr/fr">Météo-France</a>, sous
             <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a>,
-            lue sans clé sur le jeu public
-            <a
-              href="https://public.opendatasoft.com/explore/dataset/weatherref-france-vigilance-meteo-departement/"
-              >weatherref-france-vigilance-meteo-departement</a
+            lue sans clé dans le dossier public (<code>meteofrance.s3.sbg.io.cloud.ovh.net</code>)
+            où Météo-France dépose ses bulletins : un dossier par bulletin, publié deux fois par
+            jour et à chaque changement de situation. Relevé lit le plus récent de ces dossiers qui
+            porte la carte (certains ne portent que les textes), d’aujourd’hui ou, juste après
+            minuit (UTC), d’hier, jamais plus ancien. Le fichier du bulletin couvre toute la France
+            (environ 200 ko) et il est le même pour tout le monde : Relevé ne demande ni département
+            ni position (le département se lit sur l’appareil) et ne le lit qu’une fois pour
+            plusieurs départements. Chaque phénomène y porte ses tranches d’heures, chacune avec son
+            niveau : l’heure où une vigilance commence est donc celle du bulletin. Un bulletin de
+            plus de 30 heures est dit trop ancien, avec sa date : Relevé ne dit jamais « verte »
+            d’une vigilance qu’il ne connaît plus. Ce dossier remplace un jeu d’Opendatasoft, qui
+            republiait la vigilance mais ne se mettait plus à jour depuis le 17 décembre 2026. Les
+            crues, que ce fichier ne détaille pas, ne sont pas affichées : la carte officielle les
+            montre. C’est une expertise de prévisionnistes : Relevé l’affiche telle quelle,
+            distincte des « phénomènes à surveiller », qu’il calcule à partir des modèles avec leurs
+            critères chiffrés.
+          </dd>
+          <dt>Bulletin d’avalanche Météo-France</dt>
+          <dd>
+            Bulletin d’estimation du risque d’avalanche (BRA) de
+            <a href="https://meteofrance.com/meteo-montagne">Météo-France</a>, sous
+            <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a>,
+            par massif (les 35 massifs des Alpes, des Pyrénées et de la Corse). Le dossier public où
+            Météo-France dépose ses bulletins n’en garde que l’archive, écrite le lendemain : le
+            bulletin en vigueur ne se lit que dans l’interface de programmation officielle
+            (<code>public-api.meteofrance.fr</code>), avec
+            <strong>une clé personnelle et gratuite</strong> que vous créez vous-même sur le portail
+            des API de Météo-France et que vous saisissez dans les Réglages. C’est la seule source
+            de Relevé qui en demande une (la mesure des stations, ci-dessous, a sa propre clé), et
+            elle est facultative : sans clé, Relevé ne demande rien. La clé reste sur votre appareil
+            (ni sauvegarde, ni bilan, ni journal) et ne part que vers ce service, dans un en-tête,
+            jamais dans l’adresse. Le massif d’un lieu se trouve sur l’appareil, avec les contours
+            officiels livrés avec l’application (jeu « Archive des bulletins avalanches » de
+            Météo-France sur data.gouv.fr, Licence Ouverte 2.0, déposé le 26 novembre 2026,
+            simplifié à quatre décimales : un contrôle hebdomadaire compare son empreinte à celle
+            que data.gouv.fr publie) : seul le numéro du massif part, jamais la position. Hors des
+            contours, il n’y a pas de bulletin, et Relevé n’en cherche pas un voisin. Le bulletin
+            est un texte de prévisionnistes : Relevé le cite tel que publié, avec son heure
+            d’émission et son échéance, sans résumé, sans verdict et sans couleur de danger. Un
+            bulletin dont l’échéance est passée est dit périmé, jamais montré comme celui du jour.
+          </dd>
+          <dt>Observations des stations Météo-France : sol et neige mesurés</dt>
+          <dd>
+            Température du sol à 10, 20, 50 et 100 cm, état du sol et hauteur de neige, mesurés par
+            la station du réseau d’observation de Météo-France la plus proche du lieu (à moins de 50
+            km ; Relevé en essaie trois au plus). Les mesures viennent de l’API « Données
+            d’observation » du
+            <a href="https://portail-api.meteofrance.fr/">portail des API de Météo-France</a>
+            (<code>public-api.meteofrance.fr</code>), sous
+            <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a>
+            2.0, avec <strong>une clé personnelle et gratuite</strong> propre à cette API (à défaut,
+            celle du bulletin d’avalanche est essayée) : sans clé, Relevé ne demande rien. Le
+            feuillet « Sol, neige et eau » ne lit la station que lorsqu’il est ouvert : la liste des
+            stations (la même pour tout le monde), puis le numéro des stations essayées, jamais la
+            position. Ce sont des <strong>mesures</strong>, pas des prévisions : elles sont dites
+            mesurées et ne sont jamais mêlées à celles d’ICON que le même feuillet montre plus haut.
+            La station publie une mesure par heure : Relevé en donne l’âge, dit « ancienne » celle
+            de plus d’une heure et demie, et ne montre pas celle de plus de trois heures. Un capteur
+            que la station ne publie pas est dit non mesuré, jamais montré comme un zéro ; la
+            station peut être à plusieurs kilomètres et à une autre altitude que le lieu, et Relevé
+            écrit les deux. Les températures sont publiées en kelvins : Relevé les convertit en
+            degrés Celsius et le dit.
+            <strong
+              >La liste des stations et la mesure horaire de trois stations ont été vérifiées sur de
+              vraies réponses</strong
             >
-            d’Opendatasoft, qui la republie. C’est une expertise de prévisionnistes : Relevé
-            l’affiche telle quelle, distincte des « phénomènes à surveiller », qu’il calcule à
-            partir des modèles avec leurs critères chiffrés.
+            de l’API (lues le 29 décembre 2026 : plus de deux mille stations et les colonnes
+            attendues ; pour la mesure, celle de Lyon-Bron, qui mesure le sol, celle de Lyon-Tête
+            d’Or, qui ne mesure que l’air, et celle d’Aiguilles Rouges-Nivose, à 2 365 m, qui mesure
+            la neige : les capteurs absents y sont des valeurs vides, lues comme telles, jamais
+            comme un zéro). La hauteur de neige est lue en mètres, l’unité du descriptif technique,
+            que la réponse ne répète pas : à Aiguilles Rouges-Nivose, la valeur lue le 29 décembre
+            2026 (0,47) correspondait aux 47 cm de neige indiqués ce jour-là par le propriétaire de
+            Relevé. Le contrôle hebdomadaire des sources les compare à une vraie réponse dès que le
+            dépôt dispose d’une clé, et le journal de diagnostic dit quand une réponse n’a pas pu
+            être lue.
+          </dd>
+          <dt>Hub’Eau : stations de mesure des cours d’eau</dt>
+          <dd>
+            Hauteur d’eau et débit des stations hydrométriques françaises, diffusés par
+            <a href="https://hubeau.eaufrance.fr/">Hub’Eau</a> (Office français de la biodiversité,
+            Système d’information sur l’eau), dont les conditions d’utilisation placent les jeux de
+            données sous la
+            <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a>.
+            Aucune clé : le feuillet « Cours d’eau » ne lit le service que lorsqu’il est ouvert, en
+            demandant les stations d’une zone d’environ 56 km de côté, les mesures des trois
+            dernières heures de six stations au plus, puis les deux derniers jours de la station
+            retenue : ces conditions demandent de filtrer plutôt que de tout télécharger. Les
+            valeurs récentes sont <strong>brutes</strong> : le producteur peut les corriger ou les
+            valider ensuite, et Relevé le dit avec chaque mesure. Une mesure est dite « mesurée »
+            seulement quand la station l’a mesurée ; une valeur calculée par le producteur (un débit
+            tiré d’une hauteur, par exemple) est dite estimée. Ce service ne donne aucun seuil de
+            crue : Relevé n’en invente pas, et ne dit jamais qu’un niveau est haut, bas ou
+            dangereux. La vigilance officielle sur les cours d’eau est celle de
+            <a href="https://www.vigicrues.gouv.fr/">Vigicrues</a>, vers laquelle le feuillet
+            renvoie.
           </dd>
           <dt>Infoclimat</dt>
           <dd>
@@ -316,6 +483,53 @@
             viennent de Meteostat.
           </dd>
         </dl>
+      </section>
+
+      <section>
+        <h2>Mises à jour de l’application Android</h2>
+        <p>
+          Seule l’application Android de Relevé (la coque qui embarque ce site) propose ses mises à
+          jour ; le site, lui, se met à jour tout seul. L’application existe en deux versions. La
+          version « directe » est l’APK de test publiée sur
+          <a href="https://github.com/lachand/releve-meteo/releases/tag/apk-latest"
+            >la page des publications du projet</a
+          >
+          : pour savoir si une version plus récente existe, elle lit cette publication sur l’API
+          publique de GitHub (<code>api.github.com</code>), sans compte et sans clé : une seule
+          requête, sans paramètre ni identifiant, au plus toutes les six heures. Elle n’y envoie ni
+          votre position, ni la version que vous avez, ni rien qui vous distingue : la comparaison
+          des numéros de version se fait sur votre appareil. Sans compte, GitHub limite à 60
+          requêtes par heure et par adresse : si la limite est atteinte, l’application garde sa
+          dernière lecture et le dit. La version installée par Google Play ne cherche rien elle-même
+          : c’est Google Play qui propose et installe ses mises à jour. Tout ce que l’application
+          envoie est détaillé dans <a href="/confidentialite.html">la page Confidentialité</a>.
+        </p>
+        <p>
+          Ce qu’elle lit : le numéro de version et le commit que les notes de la publication
+          annoncent, la taille et la date d’envoi du fichier, et son empreinte SHA-256, calculée par
+          GitHub à l’envoi du fichier (jamais par Relevé). Un fichier n’est jamais téléchargé ni
+          installé sans vous : le lien s’ouvre dans le navigateur du téléphone, et Android demande
+          lui-même de confirmer l’installation. L’APK de test est signée avec la clé de débogage du
+          projet, publique par construction : elle protège contre une mise à jour qui ne viendrait
+          pas du projet, pas contre quelqu’un qui aurait la main sur le dépôt. Pour vérifier un
+          fichier téléchargé, comparez son empreinte (<code>sha256sum</code> sur un ordinateur) à
+          celle que l’application affiche dans ses réglages.
+        </p>
+      </section>
+
+      <section>
+        <h2>Si une source change</h2>
+        <p>
+          Ces services sont gratuits et ne s’engagent pas sur leur disponibilité. Chaque lundi, un
+          contrôle appelle chacun d’eux avec le code même de Relevé et compare la forme de sa
+          réponse à une capture : une clé qui disparaît, une série devenue vide ou un jeu qui n’est
+          plus rafraîchi ouvre un ticket sur la page des signalements du projet. Le fichier des
+          bulletins d’aérodromes y est aussi vérifié : un fichier qui n’est plus renouvelé depuis
+          plus de quatre heures ouvre un ticket. La publication de l’APK l’est aussi : sa forme, son
+          empreinte, et un lien de téléchargement qui doit servir un fichier. Il ne compare pas les
+          valeurs et ne dit rien de leur justesse : c’est le rôle de la vérification contre le réel,
+          plus haut.
+        </p>
       </section>
 
       <section>

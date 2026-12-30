@@ -16,8 +16,8 @@ export interface Station {
   readonly elevation: number | null;
 }
 
-export interface StationMatch {
-  readonly station: Station;
+export interface StationMatch<S extends Station = Station> {
+  readonly station: S;
   readonly distanceKm: number;
   /** Altitude de la station moins altitude du lieu, m ; null si inconnue. */
   readonly elevationDelta: number | null;
@@ -33,17 +33,17 @@ export const STATION_MATCH = {
  * station d'altitude inconnue n'est retenue que si elle est a moins d'un
  * tiers de la distance maximale : prudence plutot qu'exclusion totale.
  */
-export function nearestStation(input: {
+export function nearestStation<S extends Station>(input: {
   readonly latitude: number;
   readonly longitude: number;
   readonly elevation: number;
-  readonly stations: readonly Station[];
+  readonly stations: readonly S[];
   readonly maxDistanceKm?: number;
   readonly maxElevationDeltaM?: number;
-}): StationMatch | null {
+}): StationMatch<S> | null {
   const maxDistance = input.maxDistanceKm ?? STATION_MATCH.maxDistanceKm;
   const maxDelta = input.maxElevationDeltaM ?? STATION_MATCH.maxElevationDeltaM;
-  let best: StationMatch | null = null;
+  let best: StationMatch<S> | null = null;
   for (const station of input.stations) {
     const distanceKm = haversineKm(
       input.latitude,

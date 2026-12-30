@@ -29,7 +29,7 @@ const LEVEL_ORDER: Readonly<Record<ConfidenceLevel, number>> = {
   unavailable: 0,
 };
 
-function fieldValue(point: HourlyPoint, variable: WeatherVariable): number | null {
+export function fieldValue(point: HourlyPoint, variable: WeatherVariable): number | null {
   switch (variable) {
     case 'temperature':
       return point.temperature.value;

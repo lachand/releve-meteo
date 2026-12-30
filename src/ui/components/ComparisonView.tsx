@@ -14,7 +14,8 @@ import type { ForecastBundle, ModelId, WeatherVariable } from '../../domain/type
 import { MODEL_ORDER, MODEL_SPECS } from '../../domain/models';
 import { MISSING, formatOneDecimal } from '../format';
 import { MODEL_LABELS, modelColor } from '../modelPresentation';
-import { TOOLTIP_STYLE, axisX, axisY } from '../chartTheme';
+import { TOOLTIP_STYLE, axisX, axisY, tooltipNumber } from '../chartTheme';
+import { ChartValues } from './ChartValues';
 import styles from './ComparisonView.module.css';
 
 Chart.register(CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip);
@@ -134,7 +135,7 @@ export function ComparisonView({ bundle, nowIndex, onClose }: ComparisonViewProp
           ...TOOLTIP_STYLE,
           callbacks: {
             label: (item) =>
-              `${MODEL_LABELS[availableModels[item.datasetIndex] as ModelId]} : ${item.formattedValue} ${VARIABLE_UNITS[variable]}`,
+              `${MODEL_LABELS[availableModels[item.datasetIndex] as ModelId]} : ${tooltipNumber(item)} ${VARIABLE_UNITS[variable]}`,
           },
         },
       },
@@ -233,10 +234,10 @@ export function ComparisonView({ bundle, nowIndex, onClose }: ComparisonViewProp
 
       <p className={styles.summary}>{summary}</p>
 
-      <div className={styles.dataTable}>
+      <ChartValues label={`${VARIABLE_LABELS[variable]} comparée entre modèles`}>
         <table>
           <caption>
-            {VARIABLE_LABELS[variable]} par modèle sur {windowHours} heures
+            {VARIABLE_LABELS[variable]} par modèle sur {windowHours} heures (prévue)
           </caption>
           <thead>
             <tr>
@@ -251,7 +252,7 @@ export function ComparisonView({ bundle, nowIndex, onClose }: ComparisonViewProp
           <tbody>
             {visibleTimeline.map((time, i) => (
               <tr key={time}>
-                <td>{time}</td>
+                <th scope="row">{formatDayHour(time)}</th>
                 {availableModels.map((model) => {
                   const value = fieldValue(bundle, model, start + i, variable);
                   return (
@@ -264,7 +265,7 @@ export function ComparisonView({ bundle, nowIndex, onClose }: ComparisonViewProp
             ))}
           </tbody>
         </table>
-      </div>
+      </ChartValues>
     </div>
   );
 }

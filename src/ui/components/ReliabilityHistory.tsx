@@ -7,8 +7,11 @@ import { Chart, TOOLTIP_STYLE, axisX, axisY } from '../chartTheme';
 import { formatDayMonth, formatOneDecimal } from '../format';
 import { weeklySentence } from '../historyPresentation';
 import { MODEL_LABELS, modelColor } from '../modelPresentation';
+import { reliabilityHistoryValues } from '../valuesTables';
+import { ChartValues } from './ChartValues';
 import { ReliabilityCalendar } from './ReliabilityCalendar';
 import styles from './ReliabilityPanel.module.css';
+import { ValuesTable } from './ValuesTable';
 
 interface Row {
   readonly model: ModelId;
@@ -68,13 +71,18 @@ function DailyChart({ rows }: { readonly rows: readonly Row[] }) {
     return () => chart.destroy();
   }, [rows]);
   return (
-    <div className={styles.chart}>
-      <canvas
-        ref={canvasRef}
-        role="img"
-        aria-label="Erreur moyenne de température par modèle et par jour, prévue la veille"
-      />
-    </div>
+    <>
+      <div className={styles.chart}>
+        <canvas
+          ref={canvasRef}
+          role="img"
+          aria-label="Erreur moyenne de température par modèle et par jour, prévue la veille"
+        />
+      </div>
+      <ChartValues label="Erreur de température par modèle et par jour">
+        <ValuesTable data={reliabilityHistoryValues(rows)} />
+      </ChartValues>
+    </>
   );
 }
 

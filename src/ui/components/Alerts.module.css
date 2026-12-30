@@ -133,3 +133,59 @@
 .field input[aria-invalid='true'] {
   border-color: var(--alerte);
 }
+
+/* La pause d'une regle : sur sa propre ligne, sous la phrase. */
+.pause,
+.pauseState {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.pauseSummary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--pas-s);
+  color: var(--encre-faible);
+  cursor: pointer;
+}
+
+.pauseChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+  padding-bottom: var(--esp-2);
+}
+
+.pauseChoice,
+.resume {
+  min-height: 44px;
+  padding: 0 var(--esp-3);
+  border: var(--filet-encre);
+  border-radius: var(--rayon);
+  background: var(--papier-haut);
+  color: var(--encre);
+  font: inherit;
+  font-size: var(--pas-s);
+  cursor: pointer;
+}
+
+.pauseState {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--esp-2) var(--esp-3);
+  font-size: var(--pas-s);
+  color: var(--encre-faible);
+}
+
+.hint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--pas-xs);
+  color: var(--alerte);
+}
+
+.field select[aria-invalid='true'] {
+  border-color: var(--alerte);
+}

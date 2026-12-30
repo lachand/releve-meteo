@@ -1,16 +1,37 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { AerodromeReport } from '../../domain/aerodromes';
 import { cellBounds, lastCoveredIndex, thunderCells, valueRange } from '../../domain/grid';
 import type { ForecastGrid } from '../../domain/grid';
+import {
+  SNOW_WINDOW_HOURS,
+  gridObservations,
+  hasSnowfall,
+  withBorrowedSnow,
+} from '../../domain/gridLayers';
 import { MODEL_SPECS } from '../../domain/models';
 import { PHENOMENON_THRESHOLDS } from '../../domain/phenomena';
 import type { RiskLevel } from '../../domain/phenomena';
 import { hoursBetween, localIsoFromUtc } from '../../domain/time';
-import type { LocalIsoHour, ModelId, Place } from '../../domain/types';
+import type { LocalIsoHour, ModelId, Place, Preferences } from '../../domain/types';
 import { formatCompact, formatDayHour, formatTemperature } from '../format';
+import { LAYER_ORDER, RAIN_MIN_MM, paintCells } from '../forecastPaint';
+import type { ForecastLayer } from '../forecastPaint';
+import {
+  borrowedSnowNotice,
+  lastLayerIndex,
+  layerCaption,
+  layerLabel,
+  layerLegend,
+  layerSummary,
+  observationCaption,
+} from '../gridLayerPresentation';
+import { observationTags } from '../gridObservationPresentation';
 import type { DatasetState } from '../hooks/useDataset';
+import { useMapPicker } from '../hooks/useMapPicker';
 import { addPaperBaseLayer, removeMap } from '../mapBase';
+import { fillObservationTag, setCellLabel } from '../mapLabels';
 import {
   RAIN_COLORS,
   RAIN_THRESHOLDS,
@@ -18,15 +39,15 @@ import {
   SPREAD_THRESHOLDS,
   TEMPERATURE_GRADIENT,
   THUNDER_COLORS,
-  rainColor,
-  spreadColor,
-  temperatureColor,
-  thunderColor,
 } from '../mapScales';
 import { MODEL_LABELS, cssVar } from '../modelPresentation';
 import styles from './ForecastMap.module.css';
+import { GridObservations } from './GridObservations';
+import { MapCells } from './MapCells';
+import { MapFrame, MapPickerBar } from './MapPicker';
 
-type MapLayer = 'pluie' | 'temperature' | 'orage';
+type MapLayer = ForecastLayer;
+type WindUnit = Preferences['units']['wind'];
 
 const THUNDER_LABELS: Readonly<Record<RiskLevel, string>> = {
   low: 'Orage possible',
@@ -39,8 +60,8 @@ const CELL_OPACITY = 0.62;
 const FRAME_MS = 900;
 /** Sous cette largeur de case a l'ecran, une etiquette sur deux. */
 const DENSE_LABEL_PX = 34;
-/** En deca, la pluie ne colore pas la case et n'est pas etiquetee. */
-const RAIN_MIN_MM = RAIN_THRESHOLDS[0];
+/** Etiquette d'une mesure d'aerodrome : largeur et hauteur, px. */
+const OBSERVATION_TAG_SIZE: [number, number] = [76, 32];
 
 interface Cell {
   readonly rect: L.Rectangle;
@@ -57,6 +78,30 @@ interface ForecastMapProps {
    * valeurs. Couleurs et textes changent ; la mecanique reste celle de la carte.
    */
   readonly spread?: { readonly models: readonly ModelId[] };
+  /**
+   * Ouvre le lieu d'un point de la carte (appui long, clic droit, ou bouton au centre). Absente : la
+   * carte ne propose rien de tel (la carte du desaccord, par exemple).
+   */
+  readonly onOpenPoint?: (place: Place) => void;
+  /** Unite du vent des reglages ; km/h par defaut. */
+  readonly windUnit?: WindUnit;
+  /**
+   * Bulletins d'aerodromes du relais des observations. Posees a l'heure en cours sur les couches que le
+   * relais mesure aussi (temperature, vent, rafales). Null : relais pas encore lu ou injoignable, la
+   * carte n'en pose aucun et ne dit rien.
+   */
+  readonly observations?: readonly AerodromeReport[] | null;
+  /**
+   * Le voisin dont lire la neige quand le modele de la carte ne la fournit pas (AROME : toute la serie
+   * est absente). La grille du voisin n'est demandee, par `onRequest`, qu'au choix de la couche Neige :
+   * 81 appels de plus au quota. La neige lue chez lui est nommee a l'ecran ; le reste de la carte reste
+   * celui du modele.
+   */
+  readonly snowDonor?: {
+    readonly model: ModelId;
+    readonly state: DatasetState<ForecastGrid>;
+    readonly onRequest: () => void;
+  };
 }
 
 function currentHourIso(now: Date): LocalIsoHour {
@@ -77,6 +122,7 @@ function frameSummary(
   index: number,
   layer: MapLayer,
   isSpread: boolean,
+  windUnit: WindUnit,
 ): string {
   const total = grid.points.length;
   if (isSpread) {
@@ -87,6 +133,17 @@ function frameSummary(
     }
     const unit = layer === 'pluie' ? 'mm en une heure' : '°C';
     return `Écart maximal entre les modèles sur la zone : ${formatCompact(Math.round(Math.max(...known) * 10) / 10)} ${unit}.`;
+  }
+  if (layer === 'vent' || layer === 'rafales' || layer === 'neige') {
+    const snowModelLabel =
+      grid.snowfallFrom === undefined ? undefined : MODEL_LABELS[grid.snowfallFrom];
+    return layerSummary({
+      grid,
+      index,
+      layer,
+      windUnit,
+      ...(snowModelLabel === undefined ? {} : { snowModelLabel }),
+    });
   }
   if (layer === 'orage') {
     const cells = thunderCells(grid, index);
@@ -130,8 +187,20 @@ function frameSummary(
  * App monte ce composant avec `key={place.id}` : changer de lieu recree
  * l'instance.
  */
-export function ForecastMap({ place, model, state, now, spread }: ForecastMapProps) {
+export function ForecastMap({
+  place,
+  model,
+  state,
+  now,
+  spread,
+  onOpenPoint,
+  windUnit = 'kmh',
+  observations = null,
+  snowDonor,
+}: ForecastMapProps) {
   const isSpread = spread !== undefined;
+  const picker = useMapPicker(onOpenPoint);
+  const attachPicker = picker.attach;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const cellsRef = useRef<Cell[]>([]);
@@ -140,7 +209,23 @@ export function ForecastMap({ place, model, state, now, spread }: ForecastMapPro
   const [chosenIndex, setChosenIndex] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
 
-  const grid = state.status === 'ready' ? state.value : null;
+  const mainGrid = state.status === 'ready' ? state.value : null;
+  // Neige : le modele de la carte ne la fournit pas (AROME : toute la serie est absente). La carte la lit
+  // chez son voisin, demandee au choix de la couche, et le dit ; les autres couches restent celles du modele.
+  const lacksSnow = useMemo(
+    () => !isSpread && mainGrid !== null && !hasSnowfall(mainGrid),
+    [isSpread, mainGrid],
+  );
+  const neighbourState = snowDonor?.state;
+  const neighbourGrid = neighbourState?.status === 'ready' ? neighbourState.value : null;
+  const borrowed = useMemo(
+    () =>
+      lacksSnow && mainGrid !== null && neighbourGrid !== null
+        ? withBorrowedSnow(mainGrid, neighbourGrid)
+        : null,
+    [lacksSnow, mainGrid, neighbourGrid],
+  );
+  const grid = borrowed ?? mainGrid;
   const nowHour = currentHourIso(now);
   const covered = grid === null ? -1 : lastCoveredIndex(grid);
   const startIndex = useMemo(() => {
@@ -150,7 +235,6 @@ export function ForecastMap({ place, model, state, now, spread }: ForecastMapPro
     const first = grid.times.findIndex((time) => time >= nowHour);
     return first === -1 ? 0 : first;
   }, [grid, nowHour]);
-  const index = Math.min(Math.max(chosenIndex ?? startIndex, startIndex), Math.max(covered, 0));
 
   const temperatureRange = useMemo(
     () => (grid === null ? null : valueRange(grid.temperature.slice(startIndex, covered + 1))),
@@ -166,6 +250,37 @@ export function ForecastMap({ place, model, state, now, spread }: ForecastMapPro
   );
   // Par defaut, la pluie s'il en tombe dans les 48 h ; sinon la temperature.
   const layer: MapLayer = chosenLayer ?? (hasRain ? 'pluie' : 'temperature');
+  // La neige du voisin se demande au premier choix de la couche, jamais a l'ouverture de la carte.
+  const requestSnow = snowDonor?.onRequest;
+  const wantsSnow = layer === 'neige' && lacksSnow && neighbourState?.status === 'idle';
+  useEffect(() => {
+    if (wantsSnow && requestSnow !== undefined) {
+      requestSnow();
+    }
+  }, [wantsSnow, requestSnow]);
+  // La neige se cumule sur les 24 heures qui suivent : son curseur s'arrete 24 heures avant la fin du modele.
+  const lastIndex = lastLayerIndex({ layer, covered, startIndex });
+  const index = Math.min(Math.max(chosenIndex ?? startIndex, startIndex), Math.max(lastIndex, 0));
+
+  const paints = useMemo(
+    () =>
+      grid === null ? [] : paintCells({ grid, index, layer, isSpread, temperatureRange, windUnit }),
+    [grid, index, layer, isSpread, temperatureRange, windUnit],
+  );
+
+  // Les aerodromes du relais ne se posent qu'a l'heure en cours : leur bulletin dit le temps de maintenant.
+  const observationsShown = !isSpread && index === startIndex;
+  const placed = useMemo(
+    () =>
+      grid === null || observations === null || !observationsShown
+        ? null
+        : gridObservations({ grid, origin: place, reports: observations, now }),
+    [grid, observations, observationsShown, place, now],
+  );
+  const tags = useMemo(
+    () => (placed === null ? [] : observationTags({ observations: placed, layer, windUnit })),
+    [placed, layer, windUnit],
+  );
 
   // Carte et fond.
   useEffect(() => {
@@ -202,22 +317,28 @@ export function ForecastMap({ place, model, state, now, spread }: ForecastMapPro
     };
     map.on('zoomend', updateDensity);
     mapRef.current = map;
+    const detachPicker = attachPicker(map);
     return () => {
+      detachPicker();
       map.off('zoomend', updateDensity);
       removeMap(map);
       mapRef.current = null;
       cellsRef.current = [];
     };
-  }, [place.latitude, place.longitude, place.alias, place.name]);
+  }, [place.latitude, place.longitude, place.alias, place.name, attachPicker]);
 
-  // Cases de la grille, creees une fois par grille.
+  // Cases de la grille, creees une fois par jeu de points. Elles ne dependent que des points et du pas : la
+  // neige d'un voisin, qui change la grille sans les changer, ne les recree pas et ne recadre pas la carte
+  // (le zoom et la position de l'utilisateur restent).
+  const cellPoints = grid?.points ?? null;
+  const cellStepKm = grid?.stepKm ?? null;
   useEffect(() => {
     const map = mapRef.current;
-    if (map === null || grid === null) {
+    if (map === null || cellPoints === null || cellStepKm === null) {
       return;
     }
-    const cells = grid.points.map((point): Cell => {
-      const bounds = cellBounds(point, grid.stepKm);
+    const cells = cellPoints.map((point): Cell => {
+      const bounds = cellBounds(point, cellStepKm);
       const rect = L.rectangle(
         [
           [bounds.south, bounds.west],
@@ -261,21 +382,21 @@ export function ForecastMap({ place, model, state, now, spread }: ForecastMapPro
       frame?.remove();
       cellsRef.current = [];
     };
-  }, [grid]);
+  }, [cellPoints, cellStepKm]);
 
-  // Image courante : couleur et valeur de chaque case.
+  // Image courante : couleur et valeur de chaque case, decidees par paintCells.
   useEffect(() => {
     if (grid === null) {
       return;
     }
     const ink = cssVar('--encre') || '#1c2733';
-    const values = (layer === 'pluie' ? grid.precipitation : grid.temperature)[index] ?? [];
-    const storms = layer === 'orage' ? thunderCells(grid, index) : [];
+    // Une etiquette sur deux quand les cases sont petites ; jamais sous le
+    // marqueur du lieu, au centre de la grille.
+    const half = Math.floor(Math.sqrt(grid.points.length) / 2);
     cellsRef.current.forEach((cell, i) => {
+      const paint = paints[i];
       const point = grid.points[i];
-      const storm = storms[i] ?? null;
-      const value = values[i] ?? null;
-      if (layer === 'orage' ? storm === null : value === null) {
+      if (paint === undefined || paint.missing) {
         // Valeur absente : contour pointille, jamais une case peinte a zero.
         cell.rect.setStyle({
           stroke: true,
@@ -285,124 +406,151 @@ export function ForecastMap({ place, model, state, now, spread }: ForecastMapPro
           dashArray: '2 4',
           fillOpacity: 0,
         });
-      } else if (layer === 'orage') {
-        const fill = thunderColor(storm?.risk?.level ?? null);
+      } else {
         cell.rect.setStyle({
           stroke: false,
-          fillColor: fill ?? ink,
-          fillOpacity: fill === null ? 0 : CELL_OPACITY,
-        });
-      } else if (value !== null) {
-        const fill = isSpread
-          ? spreadColor(value, layer === 'pluie' ? 'rain' : 'temperature')
-          : layer === 'pluie'
-            ? rainColor(value)
-            : temperatureColor(value, temperatureRange ?? { min: value, max: value });
-        cell.rect.setStyle({
-          stroke: false,
-          fillColor: fill ?? ink,
-          fillOpacity: fill === null ? 0 : CELL_OPACITY,
+          fillColor: paint.fill ?? ink,
+          fillOpacity: paint.fill === null ? 0 : CELL_OPACITY,
         });
       }
-      // Une etiquette sur deux quand les cases sont petites ; jamais sous le
-      // marqueur du lieu, au centre de la grille.
-      const half = Math.floor(Math.sqrt(grid.points.length) / 2);
       const hidden =
         point === undefined ||
         (point.row === half && point.col === half) ||
         (dense && (point.row + point.col) % 2 === 1);
-      const spreadFirst = SPREAD_THRESHOLDS[layer === 'pluie' ? 'rain' : 'temperature'][0];
-      const text =
-        hidden || (layer === 'orage' ? storm === null : value === null)
-          ? ''
-          : layer === 'orage'
-            ? storm?.risk == null
-              ? ''
-              : storm.cape === null
-                ? 'orage'
-                : formatCompact(Math.round(storm.cape))
-            : value === null
-              ? ''
-              : isSpread
-                ? value >= spreadFirst
-                  ? formatCompact(Math.round(value * 10) / 10)
-                  : ''
-                : layer === 'pluie'
-                  ? value >= RAIN_MIN_MM
-                    ? formatCompact(value)
-                    : ''
-                  : formatTemperature(value);
       const element = cell.label.getElement();
       if (element !== undefined) {
-        element.textContent = text;
+        setCellLabel(element, hidden || paint === undefined ? { text: '', heading: null } : paint);
       }
     });
-  }, [grid, index, layer, temperatureRange, dense, isSpread]);
+  }, [grid, paints, dense]);
+
+  // Mesures d'aerodromes, a leur place exacte : une etiquette datee par bulletin.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map === null || tags.length === 0) {
+      return;
+    }
+    const markers = tags.map((tag) => {
+      const marker = L.marker([tag.latitude, tag.longitude], {
+        icon: L.divIcon({
+          className: styles.observationTag ?? '',
+          html: '',
+          iconSize: OBSERVATION_TAG_SIZE,
+        }),
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: 500,
+      }).addTo(map);
+      const element = marker.getElement();
+      if (element !== undefined) {
+        fillObservationTag(element, tag);
+      }
+      return marker;
+    });
+    return () => markers.forEach((marker) => marker.remove());
+  }, [tags]);
 
   // Lecture.
   useEffect(() => {
-    if (!playing || grid === null || covered <= startIndex) {
+    if (!playing || grid === null || lastIndex <= startIndex) {
       return;
     }
     const timer = window.setTimeout(
-      () => setChosenIndex(index >= covered ? startIndex : index + 1),
+      () => setChosenIndex(index >= lastIndex ? startIndex : index + 1),
       FRAME_MS,
     );
     return () => window.clearTimeout(timer);
-  }, [playing, grid, index, covered, startIndex]);
+  }, [playing, grid, index, lastIndex, startIndex]);
 
   const time = grid?.times[index];
   const modelLabel = MODEL_LABELS[model];
   const coverageEnd = grid === null || covered < 0 ? undefined : grid.times[covered];
+  const layers: readonly MapLayer[] = isSpread ? ['pluie', 'temperature'] : LAYER_ORDER;
+  const legend = isSpread ? null : layerLegend(layer, windUnit);
+  // La neige lue chez un voisin porte son nom et sa maille, et dit pourquoi ce n'est pas le modele de la carte.
+  const snowLender = layer === 'neige' ? (grid?.snowfallFrom ?? null) : null;
+  const layerText =
+    grid === null || isSpread
+      ? null
+      : layerCaption({
+          layer,
+          modelLabel: snowLender === null ? modelLabel : MODEL_LABELS[snowLender],
+          resolutionKm: MODEL_SPECS[snowLender ?? model].resolutionKm,
+          stepKm: grid.stepKm,
+          windUnit,
+          ...(snowLender === null ? {} : { mapModelLabel: modelLabel }),
+        });
+  // Tant que la neige du voisin n'est pas la, ou si elle ne vient pas : la couche reste vide et le dit.
+  const snowNotice =
+    layer === 'neige' && lacksSnow && borrowed === null && snowDonor !== undefined
+      ? borrowedSnowNotice({
+          status:
+            snowDonor.state.status === 'ready' || snowDonor.state.status === 'error'
+              ? 'unavailable'
+              : 'loading',
+          mapModelLabel: modelLabel,
+          donorLabel: MODEL_LABELS[snowDonor.model],
+        })
+      : null;
+  // Sous la carte : ce que sont les etiquettes posees, ou pourquoi elles ne le sont pas a cette echeance.
+  const observedLayer = layer === 'temperature' || layer === 'vent' || layer === 'rafales';
+  const observationNote =
+    grid === null || isSpread || observations === null || !observedLayer
+      ? null
+      : observationsShown
+        ? observationCaption(grid.stepKm)
+        : 'Les mesures d’aérodromes ne se posent qu’à l’heure en cours : leur bulletin ne dit pas le temps de plus tard.';
 
   return (
     <div className={styles.wrapper}>
       {grid !== null && covered >= 0 && (
         <div className={styles.toolbar}>
           <div className={styles.layers} role="group" aria-label="Grandeur affichée">
-            <button
-              type="button"
-              aria-pressed={layer === 'pluie'}
-              onClick={() => setChosenLayer('pluie')}
-            >
-              {isSpread ? 'Écart de pluie' : 'Pluie'}
-            </button>
-            <button
-              type="button"
-              aria-pressed={layer === 'temperature'}
-              onClick={() => setChosenLayer('temperature')}
-            >
-              {isSpread ? 'Écart de température' : 'Température'}
-            </button>
-            {!isSpread && (
+            {layers.map((key) => (
               <button
+                key={key}
                 type="button"
-                aria-pressed={layer === 'orage'}
-                onClick={() => setChosenLayer('orage')}
+                aria-pressed={layer === key}
+                onClick={() => setChosenLayer(key)}
               >
-                Orage
+                {layerLabel(key, isSpread)}
               </button>
-            )}
+            ))}
           </div>
           {time !== undefined && (
             <p className={styles.frameLabel} aria-live="polite">
               <span data-donnee>{formatDayHour(time)}</span>{' '}
               <span className={styles.relative}>({relativeHours(nowHour, time)})</span>{' '}
               <span className={styles.forecast}>prévu</span>
+              {layer === 'neige' && !isSpread && (
+                <span className={styles.relative}>
+                  {' '}
+                  · cumul des {SNOW_WINDOW_HOURS} h suivantes
+                </span>
+              )}
             </p>
           )}
         </div>
       )}
 
-      <div
-        ref={containerRef}
-        className={styles.map}
-        aria-label={
-          isSpread
-            ? `Carte du désaccord entre modèles autour de ${place.name}`
-            : `Carte de prévision ${modelLabel} autour de ${place.name}`
-        }
-      />
+      <MapFrame reticle={picker.enabled}>
+        <div
+          ref={containerRef}
+          className={styles.map}
+          aria-label={
+            isSpread
+              ? `Carte du désaccord entre modèles autour de ${place.name}`
+              : `Carte de prévision ${modelLabel} autour de ${place.name}`
+          }
+        />
+      </MapFrame>
+      {picker.enabled && (
+        <MapPickerBar
+          label="Ouvrir le point au centre de la carte de prévision"
+          onOpenCenter={picker.openCenter}
+          message={picker.message}
+        />
+      )}
 
       {state.status === 'loading' && (
         <p className={styles.caption}>
@@ -440,7 +588,7 @@ export function ForecastMap({ place, model, state, now, spread }: ForecastMapPro
             <input
               type="range"
               min={startIndex}
-              max={covered}
+              max={lastIndex}
               value={index}
               onChange={(event) => {
                 setPlaying(false);
@@ -452,7 +600,30 @@ export function ForecastMap({ place, model, state, now, spread }: ForecastMapPro
             />
           </div>
 
-          <p className={styles.summary}>{frameSummary(grid, index, layer, isSpread)}</p>
+          <p className={styles.summary}>
+            {snowNotice ?? frameSummary(grid, index, layer, isSpread, windUnit)}
+          </p>
+
+          {snowNotice === null && (
+            <MapCells
+              grid={grid}
+              index={index}
+              layer={layer}
+              isSpread={isSpread}
+              rainMinMm={RAIN_MIN_MM}
+              spreadMin={SPREAD_THRESHOLDS[layer === 'pluie' ? 'rain' : 'temperature'][0]}
+              windUnit={windUnit}
+            />
+          )}
+          {placed !== null && (
+            <GridObservations
+              observations={placed}
+              grid={grid}
+              index={index}
+              layer={layer}
+              windUnit={windUnit}
+            />
+          )}
 
           {isSpread ? (
             <ul
@@ -476,6 +647,15 @@ export function ForecastMap({ place, model, state, now, spread }: ForecastMapPro
                 <li key={level}>
                   <span className={styles.swatch} style={{ background: THUNDER_COLORS[level] }} />
                   {THUNDER_LABELS[level]}
+                </li>
+              ))}
+            </ul>
+          ) : legend !== null ? (
+            <ul className={styles.legend} aria-label={legend.label}>
+              {legend.items.map((item) => (
+                <li key={item.color}>
+                  <span className={styles.swatch} style={{ background: item.color }} />
+                  {item.text}
                 </li>
               ))}
             </ul>
@@ -522,12 +702,15 @@ export function ForecastMap({ place, model, state, now, spread }: ForecastMapPro
                 pointillée n’a ni CAPE ni code météo. Une case tous les {formatCompact(grid.stepKm)}{' '}
                 km, sans lissage.
               </>
+            ) : layerText !== null && layer !== 'pluie' ? (
+              layerText
             ) : (
               <>
                 Prévu par {modelLabel} (maille {formatCompact(MODEL_SPECS[model].resolutionKm)} km),
                 une case tous les {formatCompact(grid.stepKm)} km : la valeur calculée au centre de
                 chaque case, sans lissage. Échelle des températures propre à la carte, sur toute la
                 période.
+                {layerText !== null && <> {layerText}</>}
               </>
             )}
             {coverageEnd !== undefined && covered < grid.times.length - 1 && (
@@ -537,6 +720,7 @@ export function ForecastMap({ place, model, state, now, spread }: ForecastMapPro
               </>
             )}
           </p>
+          {observationNote !== null && <p className={styles.caption}>{observationNote}</p>}
         </>
       )}
     </div>

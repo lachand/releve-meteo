@@ -8,9 +8,11 @@ import {
   LineController,
   LineElement,
   PointElement,
+  Ticks,
   Tooltip,
 } from 'chart.js';
 import type { ScaleOptions } from 'chart.js';
+import { withTypographicMinus } from './format';
 import { cssVar } from './modelPresentation';
 
 Chart.register(
@@ -67,13 +69,45 @@ export function axisX(maxTicks = 8): ScaleOptions<'category'> {
   };
 }
 
+/**
+ * Axe du temps d'une serie dont les mesures ne tombent pas toutes aux memes heures : echelle lineaire en
+ * millisecondes, graduations placees par l'appelant (`afterBuildTicks`) sur des heures pleines locales.
+ */
+export function axisTime(): ScaleOptions<'linear'> {
+  return {
+    type: 'linear',
+    bounds: 'data',
+    ticks: { maxRotation: 0, autoSkip: false, color: faintInk(), font: TICK_FONT },
+    grid: { color: gridColor(), drawTicks: false },
+    border: { color: faintInk() },
+  };
+}
+
 export function axisY(title: string): ScaleOptions<'linear'> {
   return {
     title: { display: true, text: title.toUpperCase(), color: faintInk(), font: TITLE_FONT },
-    ticks: { color: faintInk(), font: TICK_FONT },
+    ticks: {
+      color: faintInk(),
+      font: TICK_FONT,
+      // Le texte de Chart.js (decimales, separateur de milliers), avec le vrai signe moins : Chart.js
+      // ecrit un trait d'union (« -5 »).
+      callback(tickValue, index, ticks) {
+        return typeof tickValue === 'number'
+          ? withTypographicMinus(Ticks.formatters.numeric.call(this, tickValue, index, ticks))
+          : tickValue;
+      },
+    },
     grid: { color: gridColor() },
     border: { display: false },
   };
+}
+
+/**
+ * Le nombre d'une infobulle : le texte que Chart.js met en forme (virgule, milliers), avec le vrai signe
+ * moins. Une infobulle ne lit jamais `formattedValue` en direct (regle ESLint `no-restricted-syntax`).
+ */
+export function tooltipNumber(item: { readonly formattedValue: string }): string {
+  return withTypographicMinus(item.formattedValue);
 }
 
 export const TOOLTIP_STYLE = {

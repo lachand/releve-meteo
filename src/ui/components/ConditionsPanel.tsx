@@ -1,6 +1,6 @@
 import { dayLightSpan, fogRisk, frostRisk } from '../../domain/derived';
 import type { DailyPoint, HourlyPoint } from '../../domain/types';
-import { formatDuration } from '../format';
+import { MISSING, formatCompact, formatDuration } from '../format';
 import styles from './ConditionsPanel.module.css';
 
 interface ConditionsPanelProps {
@@ -13,8 +13,6 @@ const RISK_LABELS: Readonly<Record<ReturnType<typeof frostRisk>, string>> = {
   possible: 'possible',
   likely: 'probable',
 };
-
-const numberFr = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 
 function formatHour(iso: string | null): string {
   if (iso === null) {
@@ -50,7 +48,7 @@ export function ConditionsPanel({ nowPoint, today }: ConditionsPanelProps) {
       <tbody>
         <tr>
           <td>point de rosée</td>
-          <td>{dewPointValue === null ? '–' : `${numberFr.format(dewPointValue)} °C`}</td>
+          <td>{dewPointValue === null ? MISSING : `${formatCompact(dewPointValue)} °C`}</td>
         </tr>
         <tr>
           <td>risque de gel</td>
@@ -65,7 +63,7 @@ export function ConditionsPanel({ nowPoint, today }: ConditionsPanelProps) {
           <td>
             {today === null || today.uvIndexMax.value === null
               ? '–'
-              : numberFr.format(today.uvIndexMax.value)}
+              : formatCompact(today.uvIndexMax.value)}
           </td>
         </tr>
         <tr>

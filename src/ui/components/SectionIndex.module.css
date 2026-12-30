@@ -1,0 +1,55 @@
+/* Sommaire d'une longue page : une declaration fermee, un bouton de 44 px par feuillet. */
+
+.index {
+  background: var(--papier-haut);
+  border: var(--filet);
+  border-radius: var(--rayon);
+}
+
+.details {
+  padding: 0 var(--esp-4);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: var(--pas-s);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.list {
+  display: grid;
+  margin: 0;
+  padding: 0 0 var(--esp-2);
+  list-style: none;
+}
+
+.item {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--esp-2) 0;
+  border: none;
+  border-top: 1px dotted var(--grille);
+  background: none;
+  font: inherit;
+  font-size: var(--pas-s);
+  color: var(--encre);
+  text-align: left;
+  cursor: pointer;
+}
+
+.item:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--marge);
+  text-underline-offset: 0.25em;
+}
+
+/* Un sommaire n'a pas de sens sur papier. */
+@media print {
+  .index {
+    display: none;
+  }
+}

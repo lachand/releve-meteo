@@ -9,18 +9,26 @@ export const RAIN_THRESHOLDS = [0.1, 0.5, 2, 5, 10] as const;
 /** Lavis d'encre bleue, du crachin a l'averse forte. */
 export const RAIN_COLORS = ['#b9d3e6', '#7fb0d6', '#3f84bf', '#1f5c99', '#10376b'] as const;
 
-/** Classe de pluie (0 a 4), ou null : sec (moins de 0,1 mm) ou valeur absente. */
-export function rainClass(mm: number | null): number | null {
-  if (mm === null || mm < RAIN_THRESHOLDS[0]) {
+/**
+ * Classe d'une valeur sur des seuils croissants : l'index du dernier seuil atteint, ou null sous le
+ * premier (la case reste sans couleur) et pour une valeur absente (jamais lue comme zero).
+ */
+function scaleClass(value: number | null, thresholds: readonly number[]): number | null {
+  if (value === null || value < (thresholds[0] ?? Number.POSITIVE_INFINITY)) {
     return null;
   }
   let result = 0;
-  RAIN_THRESHOLDS.forEach((threshold, index) => {
-    if (mm >= threshold) {
+  thresholds.forEach((threshold, index) => {
+    if (value >= threshold) {
       result = index;
     }
   });
   return result;
+}
+
+/** Classe de pluie (0 a 4), ou null : sec (moins de 0,1 mm) ou valeur absente. */
+export function rainClass(mm: number | null): number | null {
+  return scaleClass(mm, RAIN_THRESHOLDS);
 }
 
 /** Couleur de pluie d'une case, ou null si la case reste sans couleur. */
@@ -113,4 +121,50 @@ export const THUNDER_COLORS = {
 /** Couleur d'une case d'orage, ou null quand aucun orage n'est prevu. */
 export function thunderColor(level: 'low' | 'moderate' | 'high' | null): string | null {
   return level === null ? null : THUNDER_COLORS[level];
+}
+
+/**
+ * Vent moyen, km/h. Les trois premiers seuils sont ceux de la force de la fleche (WindArrow) : sous
+ * 20 km/h, brise legere, la case n'est pas coloree (sa valeur et sa fleche restent ecrites).
+ */
+export const WIND_THRESHOLDS = [20, 40, 60, 80] as const;
+
+/** Lavis d'encre verte, de la brise soutenue au vent tres fort. */
+export const WIND_COLORS = ['#cfe3c9', '#8fc08a', '#4a9a5a', '#1e6b3a'] as const;
+
+/** Couleur du vent moyen d'une case, ou null (brise legere ou valeur absente). */
+export function windColor(kmh: number | null): string | null {
+  const klass = scaleClass(kmh, WIND_THRESHOLDS);
+  return klass === null ? null : (WIND_COLORS[klass] ?? null);
+}
+
+/**
+ * Rafales, km/h. Les trois derniers seuils sont ceux de l'alerte « vent fort » (PHENOMENON_THRESHOLDS) :
+ * la carte et l'alerte ne se contredisent pas sur ce qu'est une rafale forte.
+ */
+export const GUST_THRESHOLDS = [40, 60, 80, 100] as const;
+
+/** Lavis ocre puis rouge de marge, de la rafale marquee a la rafale dangereuse. */
+export const GUST_COLORS = ['#f0dfa8', '#e0b25c', '#c9742f', '#9c2f22'] as const;
+
+/** Couleur de la rafale d'une case, ou null (rafale faible, ou valeur absente). */
+export function gustColor(kmh: number | null): string | null {
+  const klass = scaleClass(kmh, GUST_THRESHOLDS);
+  return klass === null ? null : (GUST_COLORS[klass] ?? null);
+}
+
+/**
+ * Neige cumulee sur 24 h, cm. Sous 0,5 cm, des traces : la case reste sans couleur. Le cumul est la
+ * hauteur de neige fraiche que le modele compte faire tomber, pas l'epaisseur mesuree au sol : elle se
+ * tasse et fond.
+ */
+export const SNOW_THRESHOLDS_CM = [0.5, 2, 5, 10, 20] as const;
+
+/** Lavis d'encre turquoise, distinct du bleu de la pluie. */
+export const SNOW_COLORS = ['#e3f1f3', '#bfe0e6', '#8cc7d3', '#52a4b8', '#26798f'] as const;
+
+/** Couleur du cumul de neige d'une case, ou null (traces, ou cumul non calculable). */
+export function snowColor(cm: number | null): string | null {
+  const klass = scaleClass(cm, SNOW_THRESHOLDS_CM);
+  return klass === null ? null : (SNOW_COLORS[klass] ?? null);
 }

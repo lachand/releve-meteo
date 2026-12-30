@@ -5,8 +5,8 @@ import { requestText } from './http';
 import type { HttpResult } from './http';
 
 /*
- * Observations de stations via Meteostat (data.meteostat.net, CC BY-NC
- * 4.0, CORS ouvert). Un fichier CSV gzip par station et par annee,
+ * Observations de stations via Meteostat (data.meteostat.net, CC BY 4.0,
+ * CORS ouvert). Un fichier CSV gzip par station et par annee,
  * horodate en UTC, mis a jour quotidiennement.
  *
  * Piege : le meme fichier melange observations reelles (METAR, SYNOP...)

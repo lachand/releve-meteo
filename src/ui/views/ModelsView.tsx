@@ -1,5 +1,6 @@
 import { CascadeFrieze } from '../components/CascadeFrieze';
 import { ComparisonView } from '../components/ComparisonView';
+import { DivergencePanel } from '../components/DivergencePanel';
 import { ModelChooser } from '../components/ModelChooser';
 import { ModelRankingTable } from '../components/ModelRanking';
 import { ModelStamp } from '../components/ModelStamp';
@@ -49,6 +50,16 @@ export function ModelsView({ vm }: { readonly vm: ForecastViewModel }) {
                 ' · vérification locale indisponible, choix sur la maille et l’échéance seulement'}
               .
             </p>
+            <p className={styles.muted}>
+              Ce choix a-t-il été le bon ?{' '}
+              <button
+                type="button"
+                className={styles.link}
+                onClick={() => vm.navigate('fiabilite', 'choix')}
+              >
+                Voir l’audit du choix, dans Fiabilité
+              </button>
+            </p>
           </div>
         </div>
         <h3 className={styles.subTitle}>Modèle retenu à chaque échéance</h3>
@@ -74,6 +85,24 @@ export function ModelsView({ vm }: { readonly vm: ForecastViewModel }) {
           verification={verification}
           automaticModel={automatic}
         />
+      </Section>
+
+      <Section eyebrow="Désaccord" title="Où les modèles s’écartent le plus">
+        <DivergencePanel
+          bundle={vm.bundle}
+          nowIndex={cascade.nowIndex}
+          windUnit={vm.windUnit}
+          verification={vm.verification}
+        />
+        <p className={styles.muted}>
+          <button
+            type="button"
+            className={styles.link}
+            onClick={() => vm.navigate('fiabilite', 'qui-a-vu-juste')}
+          >
+            Voir qui a vu juste ici, dans Fiabilité
+          </button>
+        </p>
       </Section>
 
       <Section eyebrow="Comparaison" title="Tous les modèles superposés">

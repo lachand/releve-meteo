@@ -12,6 +12,14 @@
   font-size: var(--pas-m);
 }
 
+/* Pleines et basses mers : une liste simple, des valeurs de prevision en police de donnees. */
+.tides {
+  display: grid;
+  gap: var(--esp-1);
+  margin: 0;
+  padding: 0 0 0 var(--esp-4);
+}
+
 .muted,
 .caption {
   margin: 0;

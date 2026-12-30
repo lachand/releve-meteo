@@ -11,7 +11,6 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -106,13 +105,17 @@ class WidgetConfigActivity : Activity() {
                     WidgetConfig.save(this@WidgetConfigActivity, appWidgetId, WidgetChoice(placeId, theme))
                     setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
                     scope.launch {
-                        SmallWidget().updateAll(applicationContext)
-                        MediumWidget().updateAll(applicationContext)
+                        WidgetStore.refreshWidgets(applicationContext)
                         finish()
                     }
                 }
             },
         )
-        setContentView(ScrollView(this).apply { addView(column) })
+        val scroll = ScrollView(this).apply { addView(column) }
+        setContentView(scroll)
+        // Android 15 et plus : la fenetre passe sous les barres ; le reglage reste dans la zone libre, sur le fond
+        // clair du theme, avec des icones sombres.
+        EdgeToEdge.install(scroll)
+        EdgeToEdge.setLightBars(window, true)
     }
 }

@@ -1,11 +1,26 @@
-import { useState } from 'react';
+import { lazy, useState } from 'react';
+import type { RefreshHours } from '../../domain/refresh';
 import type { Preferences } from '../../domain/types';
+import type { ApkUpdate } from '../hooks/useApkUpdate';
 import type { BackgroundWatch } from '../hooks/useBackgroundWatch';
+import { ApkUpdatePanel } from './ApkUpdatePanel';
 import { BackupPanel } from './BackupPanel';
 import { DiagnosticPanel } from './DiagnosticPanel';
+import { failureText } from '../lazyFailure';
+import { LazyBoundary } from './LazyBoundary';
 import { OfflineMapsPanel } from './OfflineMapsPanel';
+import { RefreshSettings } from './RefreshSettings';
 import styles from './Settings.module.css';
 import { WatchSettings } from './WatchSettings';
+
+// Les reglages des cles de Meteo-France (bulletin d'avalanche, mesures des stations) ne servent qu'a ceux qui en
+// veulent une : leur code (et celui de leurs phrases) n'est charge qu'a l'ouverture des reglages.
+const AvalancheKeyPanel = lazy(() =>
+  import('./AvalancheKeyPanel').then((m) => ({ default: m.AvalancheKeyPanel })),
+);
+const StationObsKeyPanel = lazy(() =>
+  import('./StationObsKeyPanel').then((m) => ({ default: m.StationObsKeyPanel })),
+);
 
 interface SettingsProps {
   readonly preferences: Preferences;
@@ -13,14 +28,25 @@ interface SettingsProps {
   readonly onSetTheme: (theme: Preferences['theme']) => void;
   /** Lecture rapide ; absente, la case n'est pas montree. */
   readonly onSetQuickReading?: (quick: boolean) => void;
+  /** Rythme de l'actualisation automatique des previsions ; absente, la section n'est pas montree. */
+  readonly onSetRefreshHours?: (hours: RefreshHours) => void;
   /** Puissance crete solaire ; absente, la section n'est pas montree. */
   readonly onSetPeakKwp?: (peakKwp: number | null) => void;
+  /** Cle de l'API des bulletins d'avalanche de Meteo-France ; absente, la section n'est pas montree. */
+  readonly onSetMeteoFranceKey?: (key: string | null) => void;
+  /**
+   * Cle de l'API « Donnees d'observation » de Meteo-France (le sol et la neige mesures a une station), quand elle
+   * est distincte de celle du bulletin ; absente, son champ n'est pas montre.
+   */
+  readonly onSetMeteoFranceObservationsKey?: (key: string | null) => void;
   /** Sauvegarde et restauration ; absente, la section n'est pas montrée. */
   readonly onRestored?: () => void;
   readonly onPurge: () => Promise<void>;
   readonly onClose: () => void;
   /** Veille en arriere-plan ; absente, la section n'est pas montree. */
   readonly watch?: BackgroundWatch;
+  /** Mises a jour de l'application Android ; absentes, ou hors de l'application, la section n'est pas montree. */
+  readonly apkUpdate?: ApkUpdate;
 }
 
 export function Settings({
@@ -28,11 +54,15 @@ export function Settings({
   onSetWindUnit,
   onSetTheme,
   onSetQuickReading,
+  onSetRefreshHours,
   onSetPeakKwp,
+  onSetMeteoFranceKey,
+  onSetMeteoFranceObservationsKey,
   onRestored,
   onPurge,
   onClose,
   watch,
+  apkUpdate,
 }: SettingsProps) {
   const [confirmingPurge, setConfirmingPurge] = useState(false);
   const [peakText, setPeakText] = useState(() => String(preferences.solar.peakKwp ?? ''));
@@ -96,9 +126,10 @@ export function Settings({
               onChange={(event) => onSetQuickReading(event.target.checked)}
             />
             <span>
-              Lecture rapide : l’accueil ne garde que le bulletin du moment, la pluie au quart
-              d’heure et le créneau sec, en grand. Les vigilances et vos alertes restent affichées,
-              et toutes les autres vues restent à un onglet.
+              Lecture rapide : l’accueil ne garde que le bulletin du moment, les précipitations au
+              quart d’heure et le créneau sec, en grand. Les vigilances, vos alertes et le bulletin
+              d’avalanche, si vous l’avez réglé, restent affichés, et toutes les autres vues restent
+              à un onglet.
             </span>
           </label>
         </section>
@@ -129,7 +160,38 @@ export function Settings({
         </section>
       )}
 
+      {onSetMeteoFranceKey !== undefined && (
+        <LazyBoundary
+          fallback={<p className={styles.explanation}>Chargement du réglage de la clé…</p>}
+          failure={failureText('Ce réglage')}
+        >
+          <AvalancheKeyPanel
+            savedKey={preferences.apiKeys.meteofrance}
+            onSave={onSetMeteoFranceKey}
+          />
+          {onSetMeteoFranceObservationsKey !== undefined && (
+            <StationObsKeyPanel
+              savedKey={preferences.apiKeys.meteofranceObservations}
+              bulletinKeySaved={preferences.apiKeys.meteofrance !== null}
+              onSave={onSetMeteoFranceObservationsKey}
+            />
+          )}
+        </LazyBoundary>
+      )}
+
+      {onSetRefreshHours !== undefined && (
+        <RefreshSettings
+          hours={preferences.refresh.hours}
+          onChange={onSetRefreshHours}
+          watchStatus={watch?.status ?? null}
+        />
+      )}
+
       {watch !== undefined && <WatchSettings watch={watch} />}
+
+      {apkUpdate !== undefined && apkUpdate.installed !== null && (
+        <ApkUpdatePanel update={apkUpdate} />
+      )}
 
       <OfflineMapsPanel favourites={preferences.favourites} />
 

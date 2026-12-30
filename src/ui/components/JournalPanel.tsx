@@ -1,8 +1,6 @@
-import { useEffect, useState } from 'react';
-import { loadJournal } from '../../data/cache/journalStore';
 import { JOURNAL, summarizeJournal } from '../../domain/journal';
-import type { JournalEntry } from '../../domain/journal';
 import { formatInteger, formatLongDate, formatOneDecimal } from '../format';
+import { useJournal } from '../hooks/useStoredHistory';
 import { journalErrorLine, journalHeadline } from '../journalPresentation';
 import { MODEL_LABELS } from '../modelPresentation';
 import styles from './JournalPanel.module.css';
@@ -19,19 +17,7 @@ interface JournalPanelProps {
  * Prevu la veille, mesure par la station : jamais recalcule apres coup.
  */
 export function JournalPanel({ placeId, refreshKey }: JournalPanelProps) {
-  const [entries, setEntries] = useState<readonly JournalEntry[] | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void loadJournal(placeId).then((loaded) => {
-      if (!cancelled) {
-        setEntries(loaded);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [placeId, refreshKey]);
+  const entries = useJournal(placeId, refreshKey);
 
   if (entries === null) {
     return <p className={styles.muted}>Lecture du journal…</p>;

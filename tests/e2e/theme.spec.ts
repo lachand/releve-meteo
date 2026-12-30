@@ -1,6 +1,12 @@
 import { stubApis } from './apiStub';
 import { expect, openLyon, test } from './fixtures';
 
+// Service worker bloque : il relaie les tuiles de carte (TILE_HOSTS dans src/pwa/sw.ts) avec ses
+// propres requetes, que `page.route` n'intercepte pas. Quand il controle la page, ces requetes
+// partent vers le vrai serveur RainViewer, qui repond 404 au chemin factice du bouchon : erreur
+// console intermittente (observee en CI sur plusieurs runs). Ce test n'a pas besoin du service worker.
+test.use({ serviceWorkers: 'block' });
+
 test('theme sombre : le releve de Lyon s affiche sans erreur console', async ({ page }) => {
   // L emulation doit preceder la navigation : le theme "auto" (par defaut,
   // localStorage vierge dans un nouveau contexte de test) suit uniquement
@@ -14,9 +20,18 @@ test('theme sombre : le releve de Lyon s affiche sans erreur console', async ({ 
   // ete bouchonnee, cf. tests/e2e/tileStub.ts). Exclusion precise, par texte
   // exact, pour continuer a detecter toute autre erreur.
   const BENIGN_CANCELLED_RESOURCE = 'Failed to load resource: net::ERR_FAILED';
+  // Le fichier du relais des observations n'est pas publie tant que la branche de donnees n'existe pas :
+  // le bouchon repond 404 comme le vrai service, et le navigateur journalise lui-meme ce statut (sans
+  // l'adresse dans le texte, d'ou la lecture de l'origine du message). L'application le traite sans
+  // bruit : aucune ligne, et le journal des sources l'ecrit. Exclusion par hote, pour ne rien taire d'autre.
+  const RELAY_ORIGIN = 'https://raw.githubusercontent.com/';
   const errors: string[] = [];
   page.on('console', (message) => {
-    if (message.type() === 'error' && message.text() !== BENIGN_CANCELLED_RESOURCE) {
+    if (
+      message.type() === 'error' &&
+      message.text() !== BENIGN_CANCELLED_RESOURCE &&
+      !message.location().url.startsWith(RELAY_ORIGIN)
+    ) {
       errors.push(message.text());
     }
   });

@@ -157,22 +157,33 @@
         <h2>Observé, estimé, prévu</h2>
         <p>Une donnée n’a jamais le même statut selon qu’on l’a mesurée ou calculée :</p>
         <ul>
-          <li>
-            <strong>Observé</strong> : une mesure réelle (une station, le radar, un satellite),
-            marquée d’une pastille pleine.
+          <li id="observe">
+            <strong>Observé</strong> : une mesure réelle (une station, un aérodrome, le radar, un
+            satellite), marquée d’une pastille pleine.
           </li>
-          <li>
+          <li id="estime">
             <strong>Estimé</strong> : un calcul sur le passé, comme une réanalyse, marqué d’une
             pastille creuse et d’une encre affaiblie.
           </li>
-          <li>
+          <li id="prevu">
             <strong>Prévu</strong> : ce qu’un modèle calcule pour plus tard, sans pastille, écrit en
             encre normale, souvent en italique ou hachuré.
+          </li>
+          <li id="calcule">
+            <strong>Calculé</strong> : l’astronomie seule (la lune, les crépuscules), que
+            l’application calcule d’une date et d’un lieu avec une formule publiée, sans mesure ni
+            modèle météo. Le mot est écrit dans le titre du tableau ; aucune valeur météo ne porte
+            ce mot.
           </li>
         </ul>
         <p>
           Une donnée prévue n’est jamais présentée comme une mesure, et l’inverse non plus. Si un
           écran mêle les deux, il les sépare.
+        </p>
+        <p>
+          Au premier lancement, trois cartes de l’accueil résument ces étiquettes et renvoient ici.
+          Vous pouvez les fermer, une à une ou d’un coup : elles ne reviennent que si vous purgez
+          les données locales.
         </p>
       </section>
 
@@ -204,6 +215,156 @@
           trait : plein quand ils s’accordent, tireté puis pointillé quand ils divergent. Ce n’est
           pas une probabilité que la prévision soit juste : c’est un accord entre calculs.
         </p>
+        <p>
+          L’onglet « Modèles » a aussi un feuillet « Désaccord » : pour la température, le vent et
+          la pluie, l’heure des 24 prochaines où les modèles s’écartent le plus, les deux modèles
+          qui s’opposent avec chacun sa valeur, et ce que chacun a mesuré ici la veille. Il dit où
+          et de combien, jamais pourquoi : un écart ne dit pas lequel a raison, et Relevé n’invente
+          pas de cause. Les chiffres du tableau sont des prévisions ; l’erreur passée est une mesure
+          de la station, ou une estimation (la réanalyse ERA5) quand il n’y a pas de station, et le
+          feuillet le dit.
+        </p>
+      </section>
+
+      <section>
+        <h2>Pluie, neige et millimètres</h2>
+        <p>
+          Les <strong>millimètres sont des millimètres d’eau</strong>. Pour la neige, ils disent
+          l’eau qu’elle donnerait fondue, comme pour la pluie : « 2 mm d’eau » peut être 2 mm de
+          pluie ou de la neige qui fondrait en 2 mm. La hauteur de
+          <strong>neige fraîche</strong> est une autre grandeur, donnée à part, en
+          <strong>centimètres</strong>. Open-Meteo la calcule à un rapport fixe, 0,7 cm de neige par
+          millimètre d’eau (7 cm de neige pour 10 mm d’eau) : c’est le rapport du modèle, pas celui
+          du terrain. Une neige froide et légère fait plus de centimètres, une neige lourde et
+          humide moins.
+        </p>
+        <p>
+          Relevé dit ce que la <strong>prévision du modèle</strong> annonce de l’eau qui tombe, et
+          rien de plus : de la pluie, de la neige, ou de la pluie et de la neige mêlées. Aucun code
+          de temps ne dit le mélange, il se lit donc dans les quantités. Quand au plus un dixième de
+          l’eau tombe en neige, c’est de la pluie ; quand au moins neuf dixièmes, de la neige ;
+          entre les deux, un mélange (un symbole à part, une goutte, un flocon, une goutte). Ces
+          deux seuils sont un choix de Relevé, pas une valeur du modèle. Quand le code de temps et
+          les quantités se contredisent, Relevé dit le mélange : le modèle annonce les deux. Quand
+          rien ne dit ce qui tombe, l’écran écrit « précipitations » et non « pluie ».
+        </p>
+        <p>
+          C’est une lecture de la prévision, jamais une observation : le radar de pluie n’est pas
+          concerné, et sa teinte « neige » dit seulement où il neige. Pour la pluie ou le temps sec,
+          rien n’a changé dans les phrases.
+        </p>
+        <p>
+          La même règle vaut partout où Relevé compte de l’eau tombée : le cumul de la semaine, le
+          tableau de vos lieux, la comparaison de deux lieux, la pluie au quart d’heure, le créneau
+          sec, la probabilité heure par heure et sur 15 jours, l’écart entre les modèles, la
+          prévision qui a bougé, vos créneaux et le bilan du sol. Un mot change alors (« pluie »
+          devient « précipitations », « mm » devient « mm d’eau ») et la note sur les millimètres
+          est dite une fois. Quelques écrans gardent « pluie » parce qu’ils parlent d’une pluie
+          mesurée ou écrite par vous, ou d’une règle qui lui est propre : la fiabilité (« Pluie ou
+          sec J+1 » et la probabilité de pluie annoncée), la pluie tombée à la station, vos relevés,
+          l’observation rapide, vos seuils de créneau et la couche « Pluie » de la carte, qui
+          renvoie à la couche « Neige ».
+        </p>
+      </section>
+
+      <section>
+        <h2>Le bulletin à une autre heure</h2>
+        <p>
+          Sous « Maintenant », la feuille « Quand ? » répond à « et ce soir ? demain à 14 h ? ». Une
+          pastille (8 h, 14 h ou 20 h, dans les trois jours qui viennent) ou le curseur (une heure à
+          72 heures) choisit l’heure ; la réponse est la même phrase que celle de « Maintenant »,
+          dite pour cette heure : le modèle retenu à ce moment-là est nommé, l’écart des autres est
+          chiffré, la confiance est dite.
+        </p>
+        <p>
+          Le modèle retenu demain n’est pas forcément celui d’aujourd’hui : un modèle à maille fine
+          ne va pas aussi loin qu’un modèle global. Quand il change, la phrase le dit, avec ce qui a
+          fait changer, à chaque bascule entre maintenant et l’heure choisie. « dans 27 h » se
+          compte depuis l’heure de « Maintenant » (la première heure pleine à venir), à moins d’une
+          heure de l’horloge.
+        </p>
+        <p>
+          La ligne « Pluie » vient de l’ensemble (51 scénarios du modèle ECMWF), pas du modèle
+          retenu : elle dit combien de scénarios annoncent de la pluie à cette heure. Les scénarios
+          comptent l’eau tombée sans dire si c’est de la pluie ou de la neige : la ligne s’appelle «
+          Précipitations » quand le modèle retenu annonce autre chose que de la pluie à cette heure.
+          Quand l’ensemble ne donne rien pour cette heure, la phrase le dit : ce n’est pas « 0 % ».
+          Et si aucun modèle ne couvre l’heure choisie, la réponse dit « pas de prévision » : aucune
+          valeur n’est inventée.
+        </p>
+      </section>
+
+      <section>
+        <h2>Les créneaux qui respectent vos seuils</h2>
+        <p>
+          Dans « Mes seuils » (un feuillet replié de l’onglet « Aujourd’hui »), vous écrivez ce que
+          vous supportez : une pluie en millimètres par heure (« 0 » veut dire aucune pluie), des
+          rafales, une plage de températures, et si vous voulez les heures de la journée qui
+          comptent. L’application cherche, dans les 72 heures qui viennent, les créneaux d’au moins
+          deux heures de suite où la prévision du modèle retenu respecte tous vos seuils, bornes
+          comprises. Une heure sans valeur ne compte jamais comme bonne : elle coupe le créneau.
+        </p>
+        <p>
+          Chaque créneau nomme son modèle ; si le modèle retenu change au milieu, la phrase le dit
+          avec l’heure de la bascule. Il dit aussi la part des 51 membres de l’ensemble ECMWF qui
+          respectent vos seuils à chaque heure du créneau (« 38 membres sur 51 ») : plus elle est
+          proche de 51, plus les scénarios de l’ensemble s’accordent sur ces limites. Quand cette
+          part ne peut pas se calculer, la ligne dit pourquoi. C’est une liste « selon vos seuils »
+          : elle ne dit jamais qu’un créneau est bon, idéal ou conseillé. Le vent s’y lit en
+          rafales, parce que c’est la seule grandeur de vent que l’ensemble fournit. Vos seuils
+          restent sur cet appareil, pour tous les lieux, et partent dans la sauvegarde.
+        </p>
+      </section>
+
+      <section>
+        <h2>La lune, les crépuscules et la nuit</h2>
+        <p>
+          Le feuillet « Lune, crépuscules et nuit » (onglet « Aujourd’hui », replié) donne d’abord
+          ce que l’application <strong>calcule</strong> : la phase de la lune et la part du disque
+          éclairé, son lever et son coucher du jour, la prochaine pleine lune et la prochaine
+          nouvelle lune, puis le début du matin et la fin du soir des trois crépuscules (civil,
+          soleil à 6° sous l’horizon ; nautique, 12° ; astronomique, 18°). Ces valeurs viennent
+          d’une formule d’éphéméride publiée (Meeus pour la lune), sans modèle météo ni mesure ; les
+          heures sont celles de Paris, arrondies à la minute. Comparées à la bibliothèque
+          d’éphémérides PyEphem, elles s’écartent d’une minute au plus pour les levers, les couchers
+          et les crépuscules, de quelques minutes pour les phases. Un crépuscule qui n’existe pas ce
+          jour-là à votre latitude s’écrit « aucun », et une lune qui ne se lève pas ce jour-là le
+          dit au lieu de montrer l’heure du lendemain.
+        </p>
+        <p>
+          Le bas du feuillet est une <strong>prévision</strong> : la nébulosité de la nuit (du
+          crépuscule civil du soir à celui du matin), en moyenne puis par tranches (« ciel dégagé »
+          jusqu’à 25 %, « ciel couvert » dès 75 %, « variable » entre les deux), avec le modèle
+          nommé et l’heure de la bascule quand il change. Quand le modèle retenu ne donne pas la
+          nébulosité (c’est le cas d’AROME 1,3 km), la phrase le dit et nomme le modèle qui la donne
+          à sa place. C’est la nébulosité <em>totale</em> : elle ne distingue pas un voile haut d’un
+          plafond bas. Ce n’est pas un avis sur la nuit : ce sont des heures et des pourcentages.
+        </p>
+      </section>
+
+      <section>
+        <h2>Le rang du jour parmi trente ans</h2>
+        <p>
+          Le feuillet « Rang et extrêmes du jour, sur 30 ans » (onglet « Aujourd’hui », replié)
+          situe le maximum et le minimum <strong>prévus aujourd’hui</strong> parmi les « jours
+          comparables » : les sept jours autour de la date (trois de part et d’autre), chacune des
+          trente années de 1991 à 2020, soit au plus 210 valeurs. Il dit, par exemple, « plus élevé
+          que celui de 74 % des jours comparables », en nommant le modèle qui prévoit. Les jours de
+          valeur égale comptent pour moitié ; au-dessus ou au-dessous de tous les jours, il dit «
+          sans exception » avec leur nombre, et il n’écrit jamais « 0 % » ni « 100 % » pour un rang
+          qui n’est pas tout à fait cela. Sous les phrases, un tableau par série donne le jour le
+          plus bas et le plus haut de ces jours, avec leur date.
+        </p>
+        <p>
+          Ces valeurs viennent de la <strong>réanalyse ERA5</strong> : une estimation sur une maille
+          d’environ 30 km, déjà lue pour la normale du jour, pas une mesure. Elles sont donc
+          <strong>estimées</strong>, et la prévision, elle, reste <strong>prévue</strong>. Le rang
+          compare une prévision à une réanalyse d’une autre résolution : il est indicatif. Ce ne
+          sont <strong>pas des records de station</strong> : la réanalyse lisse les extrêmes, la
+          série s’arrête en 2020 et les 210 valeurs d’un rang ne sont pas indépendantes (sept jours
+          qui se suivent, trente fois). Le feuillet ne juge pas le jour : il ne dit ni «
+          exceptionnel » ni « anormal ». Il n’apparaît pas tant que la réanalyse n’est pas lue.
+        </p>
       </section>
 
       <section>
@@ -214,6 +375,18 @@
             Une observation : les deux dernières heures, image par image. Une éventuelle
             extrapolation serait marquée « prévu ».
           </dd>
+          <dt>Nuages observés (satellite)</dt>
+          <dd>
+            Une observation du dessus des nuages par le satellite Meteosat, une image toutes les dix
+            minutes sur les deux dernières heures. En <em>infrarouge</em>, le satellite mesure la
+            température de ce qu’il voit, de jour comme de nuit : plus c’est blanc, plus le sommet
+            est froid, donc haut. Un nuage bas, le sol et la mer ont des températures voisines et se
+            distinguent mal. Le <em>type de nuage</em> colore la hauteur, l’épaisseur et la nature
+            (eau ou glace) des nuages à partir de la lumière du jour : il n’existe que de jour, et
+            quand le soleil est trop bas à votre lieu, Relevé ne montre pas d’image noire, il le
+            dit. Ce n’est ni la pluie ni le temps au sol : un voile de cirrus vu d’en haut ne dit
+            pas qu’il fera gris. La dernière image a de 20 à 30 minutes de retard : son âge est dit.
+          </dd>
           <dt>Éclairs observés (satellite)</dt>
           <dd>
             L’imageur d’éclairs du satellite MTG voit la lumière des éclairs, dans les nuages comme
@@ -221,18 +394,287 @@
             zone sans couleur veut dire qu’aucun éclair n’a été détecté, ou qu’aucune image n’a été
             publiée.
           </dd>
-          <dt>Pluie, température et orage prévus</dt>
+          <dt>Pluie, neige, température, vent et orage prévus</dt>
           <dd>
             Ce que calcule le modèle retenu, une case tous les quelques kilomètres, sans lissage. La
-            couche « Orage » montre où le modèle prévoit de l’instabilité (code orage, ou énergie
-            convective élevée avec de la pluie) : une prévision, pas une position de la foudre.
+            couche « Neige » donne la hauteur de neige fraîche que le modèle compte faire tomber sur
+            les 24 heures qui suivent l’heure choisie, pas l’épaisseur qui restera au sol ; Relevé
+            n’affiche aucune quantité de neige observée, faute de mesure gratuite sous forme de
+            carte, et la teinte « neige » du radar dit seulement où il neige, jamais combien. AROME,
+            le modèle retenu le plus souvent en France, ne fournit pas la neige : la carte la lit
+            alors chez AROME France (même producteur, maille de 2,5 km) et le dit sous la carte ; ce
+            n’est pas le même calcul que les autres couches, et elle ne se charge qu’au moment où
+            vous choisissez la couche. La couche « Vent » montre la vitesse moyenne à 10 m avec une
+            flèche qui pointe là où va le vent, la couche « Rafales » le maximum de l’heure écoulée
+            : une case sans rafale fournie est dite sans valeur, jamais lue comme une rafale nulle.
+            Une case de 12,5 km ne voit ni les vallées étroites ni les crêtes. La couche « Orage »
+            montre où le modèle prévoit de l’instabilité (code orage, ou énergie convective élevée
+            avec de la pluie) : une prévision, pas une position de la foudre.
+          </dd>
+          <dt>Mesures des aérodromes sur la carte de prévision</dt>
+          <dd>
+            Quand le relais des observations en publie, les bulletins des aérodromes voisins se
+            posent, à l’heure en cours seulement, sur les couches température, vent et rafales : une
+            étiquette à bord plein, datée (« LFLL · 20 min »), marquée observée. Elle se compare à
+            la case prévue, dite à côté dans la liste sous la carte, sans s’y fondre : la case est
+            la valeur calculée au centre de sa maille de 12,5 km, pas à l’aérodrome, et le relief ou
+            l’altitude peuvent expliquer un écart. Un bulletin de plus d’une heure et demie est dit
+            ancien ; au-delà de trois heures, il n’est pas posé. Un bulletin sans rafale ne pose pas
+            d’étiquette de rafale : ce n’est pas une rafale nulle.
           </dd>
           <dt>Où les modèles se contredisent</dt>
           <dd>
             L’écart entre le modèle le plus haut et le plus bas, case par case. Un grand écart dit
             où la prévision est incertaine, pas qui a raison.
           </dd>
+          <dt>Comparer mes lieux</dt>
+          <dd>
+            Le tableau « Comparer mes lieux » met côte à côte vos favoris et le lieu ouvert (marqué
+            « hors favoris » s’il n’en est pas un). Chaque ligne est la prévision du modèle que la
+            page de ce lieu retiendrait, nommé dans la dernière colonne : deux lieux peuvent suivre
+            deux modèles différents, et une partie de leur écart peut venir de là. Toutes ces
+            valeurs sont des prévisions. Relevé ne classe pas vos lieux : les colonnes se trient
+            d’un clic, à votre guise.
+          </dd>
+          <dt>Ouvrir un point de la carte</dt>
+          <dd>
+            Sur la carte radar et sur la carte de prévision, un clic droit, un appui long ou le
+            bouton « Ouvrir le point au centre de la carte » (au clavier, les flèches déplacent la
+            carte et le bouton ouvre le point sous le réticule) ouvre le relevé de ce point. Il est
+            nommé par ses coordonnées (« Point 45,76° N, 4,84° E »), arrondies à environ un
+            kilomètre : Relevé ne devine pas un nom de commune. La prévision vient des mêmes
+            sources, et l’altitude est celle que donne le modèle. Hors de la France métropolitaine,
+            rien ne s’ouvre et la carte le dit.
+          </dd>
+          <dt>Les cartes hors ligne</dt>
+          <dd>
+            Le fond de carte que vous avez regardé reste sur l’appareil : il se relit sans réseau,
+            et il n’est redemandé qu’au bout de sept jours (dans l’application Android comme dans le
+            navigateur). Une zone que vous n’avez jamais regardée reste vide hors ligne. Ce qui se
+            superpose, le radar, le satellite et les éclairs, ne se garde pas : ce sont des
+            observations qui changent à chaque image, et hors ligne la carte dit qu’elles sont
+            indisponibles.
+          </dd>
         </dl>
+      </section>
+
+      <section>
+        <h2>La mer, pour les lieux du littoral</h2>
+        <p>
+          Seuls les lieux du littoral ont ce feuillet. Tout y est une prévision de modèle, marquée
+          comme telle : ni la mesure d’une bouée ou d’un marégraphe, ni un avis de navigation.
+        </p>
+        <dl>
+          <dt>Vagues, houle et clapot</dt>
+          <dd>
+            La hauteur est la hauteur significative (la moyenne du tiers le plus haut) : des vagues
+            isolées peuvent être près de deux fois plus hautes. La <em>houle</em> vient de loin, ses
+            vagues sont longues et régulières ; le <em>clapot</em> est levé par le vent sur place,
+            ses vagues sont courtes et désordonnées. La hauteur totale n’est pas la somme des deux.
+          </dd>
+          <dt>Température de l’eau</dt>
+          <dd>
+            Celle de la surface, lue par un modèle sur une grille d’environ 8 km, au point de mer le
+            plus proche : ce n’est pas la mesure d’une plage, et elle peut en différer près du bord.
+          </dd>
+          <dt>Niveau de la mer et marées</dt>
+          <dd>
+            Le niveau est compté depuis le niveau moyen de la mer, pas depuis le zéro des cartes
+            marines ; il comprend la marée et l’effet de la pression. Quand il varie d’au moins 0,5
+            m sur 48 heures, Relevé annonce les prochaines pleines et basses mers, « vers » telle
+            heure (ce sont des valeurs horaires : à une heure près). En dessous (c’est le cas de la
+            Méditerranée), il dit seulement de combien le niveau varie, « pas de marée sensible ici
+            », et n’invente aucune pleine mer. Le point lu peut être à plusieurs kilomètres du port.
+            Cela ne remplace pas l’annuaire des marées du SHOM et ne sert pas à naviguer ; la
+            vigilance « vagues-submersion » de Météo-France reste la référence.
+          </dd>
+          <dt>Ce que le service ne donne pas</dt>
+          <dd>
+            Une grandeur absente est dite (« Non fourni par le service pour ce point »), jamais
+            remplacée par un zéro : une eau sans température n’est pas une eau à 0 °C.
+          </dd>
+        </dl>
+      </section>
+
+      <section>
+        <h2>Le sol, la neige et l’eau</h2>
+        <p>
+          Ce feuillet, replié d’office, vaut pour tous les lieux. Ses prévisions viennent d’ICON, le
+          modèle du service météorologique allemand (DWD), lu par Open-Meteo :
+          <strong>ce n’est pas le modèle retenu</strong> plus haut, car AROME et ARPEGE ne donnent
+          ni le sol ni la neige au sol. Ce sont des prévisions de modèle, sur une maille de
+          plusieurs kilomètres : le sol d’un jardin, d’un versant ou d’une vallée peut s’en écarter
+          nettement. Avec la clé personnelle de Météo-France, le feuillet ajoute en dernier un bloc
+          de <strong>mesures</strong> d’une station (voir plus bas), à part des prévisions.
+        </p>
+        <dl>
+          <dt>Température du sol</dt>
+          <dd>
+            À la surface, à 6, 18 et 54 cm de profondeur, maintenant et sur les 48 prochaines heures
+            (du plus bas au plus haut).
+          </dd>
+          <dt>Humidité du sol</dt>
+          <dd>
+            La part du volume de la couche occupée par l’eau (« 33 % du volume »), en cinq couches
+            de 0 à 81 cm. Sans la nature du sol (argile, sable, humus), elle ne dit pas si la terre
+            est sèche ou détrempée : elle se compare d’un jour à l’autre, pas à un seuil.
+          </dd>
+          <dt>Neige au sol</dt>
+          <dd>
+            La hauteur maintenant et le plus haut niveau annoncé sur sept jours. En dessous d’un
+            demi-centimètre, Relevé dit « pas de neige au sol » (un choix de l’application, pas une
+            valeur de la source). Sur une maille de plusieurs kilomètres, la hauteur ne rend pas le
+            relief.
+          </dd>
+          <dt>Précipitations moins ET0</dt>
+          <dd>
+            L’ET0 est l’évapotranspiration de référence (formule FAO-56 Penman-Monteith) : l’eau
+            qu’un gazon court et bien alimenté rendrait à l’air. Ce n’est ni la consommation d’une
+            culture ni celle de votre jardin. Le bilan du jour est les précipitations du jour moins
+            l’ET0 du jour, en millimètres, chacune arrondie au dixième ; celui des sept jours est la
+            somme des sept bilans, donné seulement si les sept jours ont leurs 24 heures. Les
+            précipitations sont celles d’ICON, comme l’ET0 (le cumul d’eau, neige fondue comprise,
+            sans dire si c’est de la pluie ou de la neige) : elles peuvent différer de celles du
+            modèle retenu. Un bilan négatif veut dire que l’air pourrait reprendre plus d’eau que
+            les précipitations n’en apportent ; il ne dit rien de l’eau du sol.
+          </dd>
+          <dt>Ce que le modèle ne donne pas</dt>
+          <dd>
+            Une grandeur absente est dite (« Non fourni par ICON (DWD) pour ce point »), jamais
+            remplacée par un zéro : une neige sans valeur n’est pas une neige à 0 cm.
+          </dd>
+          <dt>Mesuré à une station de Météo-France (facultatif, avec une clé)</dt>
+          <dd>
+            Avec la clé des Réglages pour l’API « Données d’observation » (celle des mesures des
+            stations, ou, à défaut, celle du bulletin d’avalanche), le feuillet lit, quand vous
+            l’ouvrez, la station d’observation de Météo-France la plus proche, à moins de 50 km, qui
+            mesure le sol ou la neige : la température du sol à 10, 20, 50 et 100 cm, l’état du sol
+            (avec les mots de Météo-France) et la hauteur de neige. Ce sont des
+            <strong>mesures</strong>, marquées comme telles, qui ne se mêlent jamais aux prévisions
+            d’ICON : la station peut être à plusieurs kilomètres, et à une autre altitude (Relevé
+            écrit les deux). Elle publie une mesure par heure : l’âge est dit, une mesure de plus
+            d’une heure et demie est dite ancienne, et celle de plus de trois heures n’est pas
+            montrée. Un capteur que la station ne publie pas est dit non mesuré, jamais remplacé par
+            un zéro ; une neige publiée à 0 est citée comme telle (« aucune, la station publie 0 cm
+            »), sans en dire plus : une station sans capteur de neige peut aussi publier 0, ce que
+            Relevé ne peut pas distinguer. Sans clé, Relevé ne demande rien et le bloc le dit. Si
+            Météo-France refuse (compte non souscrit à l’API, clé périmée), le bloc le dit en une
+            phrase et renvoie aux Réglages.
+          </dd>
+        </dl>
+        <p>Rien ici n’est un conseil d’arrosage, de semis ou de traitement.</p>
+      </section>
+
+      <section>
+        <h2>Le bulletin d’avalanche, en montagne (facultatif)</h2>
+        <p>
+          Pour un lieu situé dans l’un des 35 massifs du bulletin de Météo-France (Alpes, Pyrénées,
+          Corse), Relevé peut citer le bulletin d’estimation du risque d’avalanche. C’est un texte
+          écrit par des prévisionnistes avec les observateurs de terrain, pas une sortie de modèle :
+          Relevé le cite tel que publié, avec son heure d’émission et son échéance, et n’en tire ni
+          résumé, ni conseil, ni verdict.
+        </p>
+        <dl>
+          <dt>Une clé personnelle, gratuite</dt>
+          <dd>
+            Météo-France ne sert le bulletin en vigueur qu’avec une clé que vous créez vous-même sur
+            le portail de ses API (compte gratuit, API « DonneesPubliquesBRA »). Vous la collez dans
+            les Réglages, rubrique « Montagne ». Elle reste sur votre appareil : ni la sauvegarde,
+            ni le bilan, ni le journal ne l’emportent, et elle n’est envoyée qu’à Météo-France. Sans
+            clé, Relevé ne demande rien : le feuillet dit le massif et renvoie au bulletin officiel.
+            La durée proposée par défaut est d’une heure : choisissez une durée plus longue en la
+            créant, sans quoi elle sera refusée au bout d’une heure.
+          </dd>
+          <dt>L’indice, avec son nom</dt>
+          <dd>
+            L’indice va de 1 (faible) à 5 (très fort) : il est écrit en chiffre et avec le mot de
+            Météo-France, par tranche d’altitude quand le bulletin en donne deux. Il n’a pas de
+            couleur : une couleur de danger serait la nôtre, et ce bulletin est celui des
+            prévisionnistes.
+          </dd>
+          <dt>L’altitude du lieu</dt>
+          <dd>
+            Les tranches valent pour tout le massif, pas pour un point précis. Relevé dit l’altitude
+            du lieu à côté, et ne choisit pas la tranche qui s’y applique : les contours des massifs
+            englobent des vallées et des piémonts (le centre de Grenoble est dans « Chartreuse »).
+            Hors des contours, il n’y a pas de bulletin, et Relevé n’en cherche pas un voisin.
+          </dd>
+          <dt>Un bulletin périmé, ou pas de bulletin</dt>
+          <dd>
+            Un bulletin n’est en vigueur que jusqu’à son échéance. Passée celle-ci, Relevé dit qu’il
+            a pris fin et ne l’affiche pas. Hors saison, Météo-France ne publie pas de bulletin :
+            Relevé le dit, sans accuser votre clé.
+          </dd>
+        </dl>
+      </section>
+
+      <section>
+        <h2>Les cours d’eau : ce que dit une station</h2>
+        <p>
+          Le feuillet « Cours d’eau » (onglet « Aujourd’hui », replié) donne la dernière mesure de
+          la station de mesure la plus proche qui a transmis : la hauteur d’eau, le débit, ou les
+          deux, avec leur âge, leur évolution sur 3 heures, leurs extrêmes sur 48 heures et une
+          courbe. Relevé ne lit le service (Hub’Eau, Eaufrance) que lorsque le feuillet est ouvert :
+          replié, rien ne part, ni au chargement de la page ni à l’impression. Un feuillet que vous
+          laissez ouvert se lit à chaque affichage de la page.
+        </p>
+        <dl>
+          <dt>Mesurée, ou calculée</dt>
+          <dd>
+            Une valeur que la station a mesurée est marquée « observée ». Une valeur que le
+            producteur calcule à partir d’autres mesures (un débit tiré de la hauteur, par exemple),
+            reconstitue ou interpole est marquée « estimée », avec le mot du producteur : Relevé ne
+            dit jamais « mesuré » d’un débit qui a été calculé. Dans le tableau des valeurs, chaque
+            ligne dit son état.
+          </dd>
+          <dt>Brute, pas encore validée</dt>
+          <dd>
+            Les mesures récentes sont des données brutes : le producteur peut les corriger ou les
+            valider plus tard. Relevé le dit sous chaque valeur, avec l’heure de la mesure et son
+            âge.
+          </dd>
+          <dt>Une station muette</dt>
+          <dd>
+            Une mesure de plus de 2 heures est dite « ancienne ». Au-delà de 3 heures sans rien
+            recevoir, Relevé passe à la station suivante la plus proche et le dit, avec les deux
+            distances. Si aucune station proche ne transmet, il le dit aussi, et ne montre aucune
+            courbe. Un trou dans les mesures reste un trou : la courbe ne l’enjambe pas.
+          </dd>
+          <dt>La hauteur n’est pas la profondeur</dt>
+          <dd>
+            La hauteur est lue à l’échelle de la station, dont le zéro est propre à chaque station :
+            deux hauteurs de deux stations ne se comparent pas, et ce n’est pas la profondeur du
+            cours d’eau. Relevé n’indique pas non plus si la station est en amont ou en aval de chez
+            vous.
+          </dd>
+          <dt>Aucun seuil, aucun verdict</dt>
+          <dd>
+            Ce service ne donne aucun seuil : Relevé ne dit jamais qu’un niveau est haut, bas ou
+            dangereux, et n’annonce pas de crue. La vigilance officielle sur les cours d’eau est
+            celle de Vigicrues, vers laquelle le feuillet renvoie.
+          </dd>
+        </dl>
+      </section>
+
+      <section>
+        <h2>Les mesures près de chez vous</h2>
+        <p>
+          Sous « Maintenant », une phrase dit la dernière mesure faite près du lieu : celle de la
+          station de contrôle, comparée au modèle retenu. Quand un aérodrome voisin (à moins de 30
+          km, et à moins de 200 m d’écart d’altitude) a publié un bulletin récent, une seconde
+          phrase en donne la température et le vent : « Mesuré à l’aérodrome de… ». Elle dit l’heure
+          du bulletin, son âge, la distance et le dénivelé avec le lieu ; « Voir le bulletin » ouvre
+          ses valeurs et son texte d’origine.
+        </p>
+        <p>
+          Ce sont des bulletins d’aérodrome (METAR), arrondis au degré et relayés par NOAA : ce
+          n’est pas la station de Météo-France de votre commune, et les deux mesures peuvent
+          différer sans que l’une ait tort. Ils arrivent par un fichier renouvelé environ toutes les
+          demi-heures : son âge réel peut dépasser celui que dit la phrase. Au-delà d’une heure et
+          demie, le bulletin est dit « ancien » ; au-delà de trois heures, Relevé n’en montre plus
+          la température, il dit seulement de quand il date. Si le fichier est absent ou en panne,
+          la phrase n’apparaît pas et le reste de la page ne change pas.
+        </p>
       </section>
 
       <section>
@@ -243,6 +685,124 @@
           l’onglet « Fiabilité » dit, jour par jour, lequel a été le plus juste. Un modèle qui gagne
           souvent n’est pas forcément le plus juste en moyenne. Cette vérification ne porte que sur
           la température : elle ne dit rien des averses, où un modèle peut être meilleur.
+        </p>
+        <p>
+          En tête de l’onglet, « La fiabilité en un coup d’œil » pose cinq questions, une phrase
+          chacune : ce que la station a mesuré en dernier face à ce que le modèle retenu donnait au
+          même endroit, qui a été le plus juste ces trente derniers jours, ce qu’il en est d’hier,
+          si la confiance annoncée s’est montrée juste, et si le choix automatique du modèle a été
+          le bon. Il n’y a pas de note globale : additionner des choses qui ne se mesurent pas de la
+          même façon donnerait un chiffre qui ne dit rien. Une ligne sans assez de jours le dit («
+          En collecte »), elle ne conclut pas. « Voir le détail » ouvre la section correspondante,
+          qui reste repliée sinon ; « Aller à une section » les liste toutes. « Partager ce bilan »
+          envoie, ou copie, ces phrases avec l’adresse qui rouvre ce lieu : seules les lignes qui
+          disent quelque chose y figurent. « Enregistrer l’image » en fait une image, partagée ou
+          téléchargée selon votre navigateur ou, dans l’application Android, proposée à la feuille
+          de partage d’Android : l’adresse y est écrite, mais elle ne se clique pas.
+        </p>
+        <p>
+          La section « Les probabilités de pluie annoncées sont-elles justes ? » demande si « 60 %
+          de pluie » veut dire qu’il pleut environ six jours sur dix. À chaque lecture de l’ensemble
+          ECMWF, Relevé garde sur l’appareil la probabilité annoncée pour le lendemain : la part des
+          51 membres qui prévoient au moins 1 mm sur la journée, lue vers 24 h avant midi. Le jour
+          fini, la station dit s’il a plu (au moins 1 mm) : c’est une mesure, il y faut au moins 20
+          heures mesurées pour dire « sec ». Quand la station n’a pas assez mesuré, la réanalyse
+          ERA5 tranche, six jours plus tard au plus tôt : c’est une estimation sur une maille
+          d’environ 30 km, étiquetée comme telle, pas une mesure. Un jour que ni l’une ni l’autre ne
+          tranche est abandonné au bout de 40 jours, jamais compté sec.
+        </p>
+        <p>
+          Le tableau range les jours par probabilité annoncée (moins de 10 %, 10 à 30 %, 30 à 50 %,
+          50 à 70 %, 70 à 90 %, 90 % et plus) et met en face la part de jours réellement pluvieux.
+          Rien n’est dit avant 30 jours vérifiés, dont 10 annoncés entre 10 et 90 % (une probabilité
+          de 3 % ou de 97 % se vérifie trop facilement pour dire quoi que ce soit), ni pour une
+          tranche de moins de 8 jours. La conclusion compare le total des jours pluvieux à ce que
+          les probabilités annonçaient ; elle peut dire « cohérent » alors que deux tranches se
+          compensent, c’est pourquoi le tableau reste dessous. Ces seuils sont des choix de prudence
+          : aucune donnée ne les a encore éprouvés. Ce bilan est gardé sur cet appareil seulement,
+          365 jours au plus ; il suit la sauvegarde que vous exportez vous-même.
+        </p>
+        <p>
+          La section « Le modèle fait-il mieux que « demain comme aujourd’hui » ? » donne un point
+          de comparaison à l’erreur d’un modèle : 1,2 °C d’erreur, est-ce beaucoup ? Pour la
+          prévision émise la veille, elle met l’erreur de chaque modèle sur le maximum du jour, le
+          minimum du jour et le vent moyen du jour à côté de celle de deux règles qui n’utilisent
+          aucun modèle : « demain comme aujourd’hui » (la mesure de la veille prise pour la
+          prévision du jour) et, pour la température, la normale 1991-2020 de ce jour. Pour la
+          pluie, elle compte les jours bien annoncés (un jour de pluie : au moins 1 mm), face à «
+          toujours la situation la plus fréquente ». Tout se compare sur les mêmes jours. La plus
+          basse erreur de chaque ligne est marquée, même quand c’est une règle simple qui gagne : la
+          page ne dit pas qu’un modèle est « bon » ou « mauvais ».
+        </p>
+        <p>
+          Les chiffres viennent des mêmes mesures que le reste de la page : la station voisine
+          (observé) ou, à défaut, la réanalyse ERA5 (estimé, jamais une mesure) ; la normale est
+          elle-même une estimation ERA5. Rien n’est chiffré avant 10 jours comparables (et, pour la
+          pluie, 3 jours de pluie et 3 jours secs) : la ligne dit « en collecte ». Sur au plus 30
+          jours, quelques jours de plus ou de moins peuvent changer l’ordre. Ces erreurs portent sur
+          le maximum, le minimum ou la moyenne de chaque journée, pas heure par heure : elles ne se
+          comparent pas à celles du tableau par échéance. « Toujours la situation la plus fréquente
+          » est choisie sur les jours qu’elle devine, donc avantagée ; ces seuils sont des choix de
+          prudence qu’aucune donnée n’a encore éprouvés.
+        </p>
+      </section>
+
+      <section>
+        <h2>Juger les modèles chez vous</h2>
+        <p>
+          La station voisine ne voit pas votre rue. Sous « Maintenant », « Qu’y a-t-il dehors ? »
+          vous laisse dire ce que vous voyez : il pleut, sec, brouillard ou neige. Au moment du
+          geste, Relevé garde ce que chaque modèle prévoyait pour cette heure. Cela ne se relit pas
+          après coup, et un second geste dans la même heure remplace le premier ; « Annuler » le
+          retire.
+        </p>
+        <p>
+          Comment un modèle est jugé : il a « vu juste » pour la pluie s’il prévoyait au moins 0,1
+          mm dans l’heure ; pour le brouillard, une visibilité sous 1 000 m ou le code météo du
+          brouillard ; pour la neige, au moins 0,1 cm dans l’heure ou le code météo d’une chute de
+          neige ; pour « sec », moins de 0,1 mm. Ces seuils sont des conventions : une averse qui
+          passe à cinq kilomètres, ou vingt minutes plus tard, fait passer un modèle pour « faux »
+          ici alors qu’il n’était pas loin de la vérité.
+        </p>
+        <p>
+          Un modèle sans valeur lisible pour cette heure est « non noté » : ce n’est ni juste ni
+          faux, et il n’est jamais compté comme « sec ». Rien n’est conclu avant 8 observations (la
+          section de l’onglet « Fiabilité » dit « n sur 8 »), puis un modèle n’est comparé que s’il
+          a lui-même 8 observations lisibles. Un modèle qui annonce toujours « sec » a raison chaque
+          fois qu’il fait sec : ce sont les colonnes « Pluie », « Brouillard » et « Neige » qui
+          disent s’il voit venir ce qui arrive. Ce jugement demande des semaines d’usage pour valoir
+          quelque chose.
+        </p>
+        <p>
+          Les observations restent sur cet appareil et dans le fichier de sauvegarde que vous
+          exportez vous-même : Relevé n’a pas de serveur et n’envoie rien. À la restauration, elles
+          sont réunies à celles de l’appareil, qui l’emportent heure par heure.
+        </p>
+      </section>
+
+      <section>
+        <h2>Enregistrer un tableau (CSV)</h2>
+        <p>
+          Dans « Heure par heure » et « 15 jours », « Enregistrer en CSV » fabrique, sur l’appareil,
+          ce que la section montre : le relevé sur 72 heures, le tableau de 3 à 10 jours ou la liste
+          des jours, une ligne chacun. Le fichier commence par des lignes qui débutent par « # » :
+          le lieu, l’heure de la prévision, d’où viennent les données (Open-Meteo, sous licence CC
+          BY 4.0, et les producteurs des modèles avec leur licence) et comment lire les colonnes.
+          Chaque valeur a sa colonne de provenance (<code>forecast</code> : prévision ;
+          <code>estimated</code> : estimation ; <code>observed</code> : observation), vide quand la
+          valeur l’est. La colonne <code>modele</code> dit le modèle retenu à chaque ligne, sans
+          lissage entre deux modèles, et <code>complete_par</code> nomme celui qui a fourni une
+          valeur que le modèle retenu n’avait pas. Une cellule vide veut dire « valeur absente »,
+          jamais zéro. Au pas de 3 heures, la pluie est celle de l’heure indiquée, pas un cumul sur
+          trois heures.
+        </p>
+        <p>
+          Le format est celui des tableurs : séparateur virgule, décimale au point, UTF-8. Excel en
+          français demande son assistant d’import (« Données », « À partir d’un fichier texte/CSV »,
+          séparateur virgule) ; LibreOffice et Google Sheets l’ouvrent directement ; avec pandas,
+          <code>comment='#'</code> saute l’en-tête. Sur le web, le fichier est téléchargé ; dans
+          l’application Android, il est proposé à la feuille de partage d’Android. Rien n’est envoyé
+          : c’est vous qui choisissez à qui le remettre.
         </p>
       </section>
 
@@ -255,6 +815,57 @@
           vigilance officielle de Météo-France reste la référence pour tout risque pour les
           personnes et les biens.
         </p>
+        <p>
+          Une alerte peut ne compter que certaines heures de la journée (« de 22 h à 7 h » par
+          exemple) : ce sont les heures de <em>prévision</em> qui comptent, pas le moment où vous
+          êtes prévenu. Une alerte peut aussi se mettre en pause (24 heures, jusqu’à demain matin à
+          7 h, ou une semaine) : l’heure de reprise est dite, et l’alerte reprend d’elle-même à ce
+          moment. En pause ou hors de sa plage, une alerte ne produit rien, ni à l’ouverture, ni en
+          arrière-plan, ni sur le widget.
+        </p>
+      </section>
+
+      <section>
+        <h2>Actualisation automatique des prévisions</h2>
+        <p>
+          Les Réglages choisissent le rythme : <strong>toutes les heures</strong> (par défaut),
+          toutes les 2 heures, ou jamais. Relevé ouvert, la prévision du lieu affiché est relue à
+          l’échéance, sans quitter l’écran et sans effacer ce que vous lisez ; l’heure de la lecture
+          affichée dit toujours de quand date ce que vous voyez. Une relecture qui échoue laisse
+          l’écran tel qu’il est.
+        </p>
+        <p>
+          Application fermée,
+          <strong>cela dépend de l’appareil, et les Réglages le disent</strong> : Android recalcule
+          les widgets au rythme choisi, au moment qu’il décide (jamais sans réseau, retardé par
+          l’économie d’énergie, jamais plus souvent que toutes les 15 minutes) ; Chrome et Edge, une
+          fois Relevé installé et la veille activée, le font quand le navigateur le décide, souvent
+          toutes les 12 heures ou plus ; Firefox, Safari et iOS ne le permettent pas, et Relevé n’en
+          promet rien. Seuls les favoris et les lieux qui ont des alertes sont relus (cinq au plus),
+          et tout s’arrête à la première limite d’appels du service gratuit : la dernière
+          actualisation, ce qu’elle a lu et pourquoi elle s’est arrêtée, sont datés dans les
+          Réglages.
+        </p>
+      </section>
+
+      <section>
+        <h2>Mises à jour de l’application Android</h2>
+        <p>
+          Dans l’application Android (et seulement là), un bandeau signale qu’une version plus
+          récente est publiée. L’application lit pour cela la publication du projet sur GitHub, au
+          plus toutes les six heures, par une requête anonyme qui n’envoie ni votre position ni la
+          version que vous avez ; le détail est dans
+          <a href="/sources.html">sources, licences et méthode</a>. « Télécharger » ouvre le fichier
+          dans le navigateur du téléphone, et Android vous demande de confirmer l’installation :
+          rien ne s’installe sans vous, et vos lieux et vos réglages restent sur l’appareil. « Plus
+          tard » masque cette version seulement : la suivante sera signalée. Les réglages disent la
+          version installée, celle de la publication, et permettent de relire la publication à la
+          demande.
+        </p>
+        <p>
+          Quand la publication ne dit pas sa version, Relevé ne propose rien et ne dit pas non plus
+          que vous êtes à jour : il ne le sait pas.
+        </p>
       </section>
 
       <section>
@@ -262,6 +873,22 @@
         <ul>
           <li>Il ne donne pas de verdict d’usage (« bon pour le vélo ») : trop subjectif.</li>
           <li>Il ne remplace ni la vigilance, ni un avis de navigation, ni un prévisionniste.</li>
+          <li>
+            Il ne dit pas si une sortie en montagne est raisonnable : le bulletin d’avalanche est
+            cité, jamais interprété.
+          </li>
+          <li>
+            Il ne dit pas si un cours d’eau est haut, bas ou en crue : les stations donnent des
+            mesures, pas de seuil. La vigilance officielle est celle de Vigicrues.
+          </li>
+          <li>
+            Il ne dit pas quand arroser, semer ou traiter : le sol et l’eau sont des valeurs de
+            modèle, avec leur source, sans verdict.
+          </li>
+          <li>
+            Il ne dit pas si la nuit est bonne pour observer le ciel : la lune, les crépuscules et
+            la nébulosité prévue sont donnés, sans verdict.
+          </li>
           <li>
             Il ne corrige pas silencieusement une prévision : un biais connu est chiffré, la valeur
             affichée reste celle du modèle nommé.

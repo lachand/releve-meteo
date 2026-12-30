@@ -1,4 +1,6 @@
 import type { AlertPoint } from './alerts';
+import type { PrecipitationPhase } from './precipitationPhase';
+import { phaseInputOfPoint, summarizePrecipitation } from './precipitationPhase';
 import { leadHoursFrom } from './time';
 import type { LocalIsoHour, ModelId } from './types';
 
@@ -13,8 +15,12 @@ export const DIGEST_HOURS = 24;
 export interface DayDigest {
   readonly tempMin: number | null;
   readonly tempMax: number | null;
-  /** Cumul de pluie, mm. */
+  /** Eau tombee, mm : pluie, averses et neige en equivalent eau. */
   readonly rainMm: number | null;
+  /** Neige fraiche annoncee, cm ; null quand aucune heure n'en donne la hauteur. */
+  readonly snowCm: number | null;
+  /** Ce qui tombe sur la fenetre : pluie, neige, melange, ou inconnu quand rien ne le dit. */
+  readonly phase: PrecipitationPhase;
   /** Rafale maximale, km/h. */
   readonly gustMax: number | null;
 }
@@ -35,12 +41,14 @@ export function dayDigest(input: {
     return null;
   }
   const temperatures = known(upcoming.map((point) => point.temperature.value));
-  const rain = known(upcoming.map((point) => point.precipitation.value));
   const gusts = known(upcoming.map((point) => point.windGust.value));
+  const precipitation = summarizePrecipitation(upcoming.map(phaseInputOfPoint));
   return {
     tempMin: temperatures.length === 0 ? null : Math.min(...temperatures),
     tempMax: temperatures.length === 0 ? null : Math.max(...temperatures),
-    rainMm: rain.length === 0 ? null : rain.reduce((sum, value) => sum + value, 0),
+    rainMm: precipitation.waterMm,
+    snowCm: precipitation.snowCm,
+    phase: precipitation.phase,
     gustMax: gusts.length === 0 ? null : Math.max(...gusts),
   };
 }
@@ -52,8 +60,12 @@ export const COMPARISON_HOURS = 48;
 export interface ComparisonHour {
   readonly time: LocalIsoHour;
   readonly temperature: number | null;
-  /** Pluie de l'heure, mm. */
+  /** Eau tombee dans l'heure, mm : pluie, averses et neige en equivalent eau. */
   readonly precipitation: number | null;
+  /** Neige fraiche de l'heure, cm ; null quand le modele n'en donne pas la hauteur. */
+  readonly snowfall: number | null;
+  /** Code de temps WMO de l'heure ; null quand le modele n'en donne pas. */
+  readonly weatherCode: number | null;
   /** Modele qui donne cette heure : il peut changer d'une heure a l'autre. */
   readonly model: ModelId;
 }
@@ -77,6 +89,24 @@ export function comparisonHours(input: {
       time: point.time,
       temperature: point.temperature.value,
       precipitation: point.precipitation.value,
+      snowfall: point.snowfall.value,
+      weatherCode: point.weatherCode,
       model: point.model,
     }));
+}
+
+/**
+ * Ce qui tombe sur les heures de plusieurs lieux, dit une fois : pluie, neige, melange (un lieu en pluie et
+ * l'autre en neige comptent comme un melange), ou inconnu. Sans aucune heure, inconnu : jamais « sec ».
+ */
+export function comparisonPhase(
+  ...series: readonly (readonly ComparisonHour[])[]
+): PrecipitationPhase {
+  return summarizePrecipitation(
+    series.flat().map((hour) => ({
+      precipitationMm: hour.precipitation,
+      snowfallCm: hour.snowfall,
+      weatherCode: hour.weatherCode,
+    })),
+  ).phase;
 }

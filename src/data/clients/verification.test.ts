@@ -1,8 +1,14 @@
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
+import archiveLyonRaw from '../../../tests/fixtures/live/archive-lyon.json?raw';
+import bronStationDataUrl from '../../../tests/fixtures/live/meteostat-07480-2026.csv.gz?inline';
+import previousRunsBronRaw from '../../../tests/fixtures/live/previous-runs-bron.json?raw';
 import { server } from '../../../tests/msw';
+import { baselineTables } from '../../domain/baselines';
+import type { ErrorTable } from '../../domain/baselines';
 import type { Station, StationMatch } from '../../domain/stations';
 import {
+  buildBaselines,
   buildPreviousRunsUrl,
   buildReanalysisUrl,
   buildVerifications,
@@ -624,6 +630,288 @@ describe('fetchVerifications, derniere mesure', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.observedUntil).toBeNull();
+  });
+});
+
+/** Les heures de plusieurs jours de septembre 2026 : 'AAAA-MM-JJTHH:00', une valeur par heure. */
+function septemberHours(
+  days: readonly number[],
+  value: (day: number, hour: number) => number,
+): { time: string[]; values: number[] } {
+  const time: string[] = [];
+  const values: number[] = [];
+  for (const day of days) {
+    for (let hour = 0; hour < 24; hour += 1) {
+      time.push(`2026-09-${String(day).padStart(2, '0')}T${String(hour).padStart(2, '0')}:00`);
+      values.push(value(day, hour));
+    }
+  }
+  return { time, values };
+}
+
+describe('buildBaselines', () => {
+  const window = { startDate: '2026-09-20', endDate: '2026-09-22' };
+  const reference = (variable: 'temperature' | 'precipitation' | 'wind') =>
+    ({ variable, provenance: 'estimated', window, station: null }) as const;
+  const truthOf = (days: readonly number[]) => {
+    const { time, values } = septemberHours(days, (day, hour) => day + hour / 2);
+    return {
+      temperature: new Map(time.map((t, index) => [t, values[index] ?? Number.NaN] as const)),
+      precipitation: new Map<string, number>(),
+      wind: new Map<string, number>(),
+    };
+  };
+
+  it('resume la reference jour par jour, veille de la fenetre comprise, et le prevu de chaque modele', () => {
+    const forecast = septemberHours([20, 21, 22], (day, hour) => day + hour / 2 + 1);
+    const result = buildBaselines({
+      models: ['arome'],
+      previousRuns: {
+        hourly: { time: forecast.time, temperature_2m_previous_day1: forecast.values },
+      },
+      references: [reference('temperature')],
+      truth: { observed: null, estimated: truthOf([19, 20, 21, 22]), forecast: null },
+    });
+    // Le 19 n'est pas dans la fenetre mais fait la regle « demain comme aujourd'hui » du 20.
+    const tempMax = result.references.find((r) => r.kind === 'tempMax');
+    expect(tempMax?.provenance).toBe('estimated');
+    expect(tempMax?.window).toEqual(window);
+    expect(tempMax?.days).toEqual([
+      { date: '2026-09-19', value: 30.5 },
+      { date: '2026-09-20', value: 31.5 },
+      { date: '2026-09-21', value: 32.5 },
+      { date: '2026-09-22', value: 33.5 },
+    ]);
+    expect(result.references.find((r) => r.kind === 'tempMin')?.days.map((d) => d.value)).toEqual([
+      19, 20, 21, 22,
+    ]);
+    // Le modele a un degre de trop, sur les trois jours de la fenetre seulement.
+    const arome = result.models.find((m) => m.model === 'arome' && m.kind === 'tempMax');
+    expect(arome?.days).toEqual([
+      { date: '2026-09-20', forecast: 32.5, observed: 31.5 },
+      { date: '2026-09-21', forecast: 33.5, observed: 32.5 },
+      { date: '2026-09-22', forecast: 34.5, observed: 33.5 },
+    ]);
+    // Une grandeur de la verification donne ses deux resumes : maximale et minimale.
+    expect(result.models.filter((m) => m.model === 'arome').map((m) => m.kind)).toEqual([
+      'tempMax',
+      'tempMin',
+    ]);
+  });
+
+  it('suffixe la cle par modele quand il y en a plusieurs, et ecarte un modele sans aucune valeur', () => {
+    const forecast = septemberHours([20, 21, 22], (day, hour) => day + hour / 2);
+    const result = buildBaselines({
+      models: ['arome', 'gfs'],
+      previousRuns: {
+        hourly: {
+          time: forecast.time,
+          temperature_2m_previous_day1_meteofrance_arome_france_hd: forecast.values,
+          temperature_2m_previous_day1_gfs_seamless: forecast.values.map(() => null),
+        },
+      },
+      references: [reference('temperature')],
+      truth: { observed: null, estimated: truthOf([19, 20, 21, 22]), forecast: null },
+    });
+    expect([...new Set(result.models.map((m) => m.model))]).toEqual(['arome']);
+  });
+
+  it('ne rend rien sans bloc horaire, et saute une reference sans verite', () => {
+    expect(
+      buildBaselines({
+        models: ['arome'],
+        previousRuns: {},
+        references: [reference('temperature')],
+        truth: { observed: null, estimated: truthOf([20]), forecast: null },
+      }),
+    ).toEqual({ references: [], models: [] });
+    expect(
+      buildBaselines({
+        models: ['arome'],
+        previousRuns: { hourly: { time: ['2026-09-20T00:00'] } },
+        references: [reference('temperature')],
+        truth: { observed: null, estimated: null, forecast: null },
+      }),
+    ).toEqual({ references: [], models: [] });
+  });
+
+  it('garde un modele sans jour complet : une ligne « en collecte », jamais un chiffre', () => {
+    const result = buildBaselines({
+      models: ['arome'],
+      previousRuns: {
+        hourly: {
+          time: ['2026-09-20T10:00', '2026-09-20T11:00'],
+          temperature_2m_previous_day1: [15, 16],
+        },
+      },
+      references: [reference('temperature')],
+      truth: { observed: null, estimated: truthOf([19, 20]), forecast: null },
+    });
+    expect(result.models.map((m) => [m.kind, m.days])).toEqual([
+      ['tempMax', []],
+      ['tempMin', []],
+    ]);
+  });
+});
+
+describe('fetchVerifications, regles simples', () => {
+  it('rend les resumes par jour de chaque grandeur, sans une requete de plus', async () => {
+    const requests: string[] = [];
+    const truthHours = septemberHours([19, 20, 21, 22], (day, hour) => day + hour / 2);
+    const forecastHours = septemberHours([20, 21, 22], (day, hour) => day + hour / 2 + 1);
+    // Dix heures a 0,1 mm le 21 : un jour de pluie (1 mm) prevu et observe.
+    const rainy = (day: number, hour: number): number => (day === 21 && hour < 10 ? 0.1 : 0);
+    server.use(
+      http.get('https://previous-runs-api.open-meteo.com/v1/forecast', ({ request }) => {
+        requests.push(request.url);
+        return HttpResponse.json({
+          hourly: {
+            time: forecastHours.time,
+            temperature_2m_previous_day1: forecastHours.values,
+            precipitation_previous_day1: septemberHours([20, 21, 22], rainy).values,
+            wind_speed_10m_previous_day1: septemberHours([20, 21, 22], () => 12).values,
+          },
+        });
+      }),
+      http.get('https://archive-api.open-meteo.com/v1/archive', ({ request }) => {
+        requests.push(request.url);
+        return HttpResponse.json({
+          hourly: {
+            time: truthHours.time,
+            temperature_2m: truthHours.values,
+            precipitation: septemberHours([19, 20, 21, 22], rainy).values,
+            wind_speed_10m: septemberHours([19, 20, 21, 22], () => 10).values,
+          },
+        });
+      }),
+    );
+    const result = await fetchVerifications({
+      ...PLACE,
+      models: ['arome'],
+      station: null,
+      now: NOW,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // Deux requetes, comme avant K6 : previsions passees et reanalyse.
+    expect(requests).toHaveLength(2);
+    const { baselines } = result.value;
+    expect(baselines.references.map((r) => r.kind)).toEqual(['tempMax', 'tempMin', 'rain', 'wind']);
+    expect(baselines.models.map((m) => m.kind)).toEqual(['tempMax', 'tempMin', 'rain', 'wind']);
+    const rain = baselines.models.find((m) => m.kind === 'rain');
+    expect(rain?.days).toEqual([
+      { date: '2026-09-20', forecast: 0, observed: 0 },
+      { date: '2026-09-21', forecast: 1, observed: 1 },
+      { date: '2026-09-22', forecast: 0, observed: 0 },
+    ]);
+    expect(baselines.references.find((r) => r.kind === 'wind')?.days.map((d) => d.value)).toEqual([
+      10, 10, 10, 10,
+    ]);
+  });
+});
+
+/** Octets du fichier gzip, importe par Vite en URL de donnees base64. */
+function bronStationBytes(): ArrayBuffer {
+  const base64 = bronStationDataUrl.slice(bronStationDataUrl.indexOf(',') + 1);
+  return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)).buffer;
+}
+
+describe('fetchVerifications, fixtures reelles de Bron', () => {
+  /*
+   * Les memes fichiers que ceux de l'application : previsions passees des sept modeles, station de Bron
+   * (octets gzip), reanalyse de Lyon. Les valeurs attendues ont ete recalculees a part, dans un autre
+   * langage et sans ce code : pour chaque jour de la fenetre (30 aout au 28 septembre) qui a au moins
+   * 22 heures communes au modele et a la station, le maximum, le minimum ou la moyenne du modele (prevision
+   * de la veille) et de la station, l'ecart absolu entre les deux, puis la moyenne de ces ecarts ; et
+   * l'ecart entre la mesure de la veille (22 heures au moins) et celle du jour. Seules les mesures
+   * (metar, synop...) comptent : les heures venues d'un modele (dwd_mosmix) sont ecartees, ce qui ramene
+   * 29 jours a 27.
+   */
+  const GOLDEN = {
+    tempMax: {
+      persistence: 2.148148,
+      arome: 0.974074,
+      icon_d2: 0.559259,
+      arpege: 0.696296,
+      gfs: 0.611111,
+    },
+    tempMin: {
+      persistence: 2.185185,
+      arome: 1.555556,
+      icon_d2: 0.896296,
+      arpege: 2.474074,
+      gfs: 2.707407,
+    },
+    wind: {
+      persistence: 1.979938,
+      arome: 4.409722,
+      icon_d2: 2.998148,
+      arpege: 4.928395,
+      gfs: 3.035494,
+    },
+  } as const;
+  const BRON: StationMatch = {
+    station: {
+      id: '07480',
+      name: 'Lyon / Bron',
+      latitude: 45.72,
+      longitude: 4.95,
+      elevation: 201,
+    },
+    distanceKm: 10.2,
+    elevationDelta: 30,
+  };
+
+  it('retrouve les erreurs du modele et de « demain comme aujourd hui » calculees a la main', async () => {
+    server.use(
+      http.get('https://previous-runs-api.open-meteo.com/v1/forecast', () =>
+        HttpResponse.json(JSON.parse(previousRunsBronRaw) as Record<string, unknown>),
+      ),
+      http.get('https://archive-api.open-meteo.com/v1/archive', () =>
+        HttpResponse.json(JSON.parse(archiveLyonRaw) as Record<string, unknown>),
+      ),
+      http.get('https://data.meteostat.net/hourly/2026/07480.csv.gz', () =>
+        HttpResponse.arrayBuffer(bronStationBytes(), {
+          headers: { 'Content-Type': 'application/gzip' },
+        }),
+      ),
+    );
+    const result = await fetchVerifications({
+      latitude: 45.7578,
+      longitude: 4.832,
+      models: ['arome', 'arome_france', 'icon_d2', 'arpege', 'icon_eu', 'ecmwf', 'gfs'],
+      station: BRON,
+      now: new Date('2026-09-28T13:27:00Z'),
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const tables = baselineTables(result.value.baselines, null);
+    expect(tables.map((table) => table.kind)).toEqual(['tempMax', 'tempMin', 'wind']);
+    for (const table of tables) {
+      // La station mesure la temperature et le vent : tout est « observe ».
+      expect(table.provenance).toBe('observed');
+      expect(table.rows.map((row) => row.model)).toEqual([
+        'arome',
+        'arome_france',
+        'icon_d2',
+        'arpege',
+        'icon_eu',
+        'ecmwf',
+        'gfs',
+      ]);
+      const errorTable = table as ErrorTable;
+      const golden = GOLDEN[errorTable.kind as keyof typeof GOLDEN];
+      for (const model of ['arome', 'icon_d2', 'arpege', 'gfs'] as const) {
+        const row = errorTable.rows.find((candidate) => candidate.model === model);
+        expect(row?.line.status).toBe('ready');
+        if (row === undefined || row.line.status !== 'ready') continue;
+        expect(row.line.days).toBe(27);
+        expect(row.line.model).toBeCloseTo(golden[model], 4);
+        expect(row.line.persistence).toBeCloseTo(golden.persistence, 4);
+        expect(row.line.normal).toBeNull();
+      }
+    }
   });
 });
 

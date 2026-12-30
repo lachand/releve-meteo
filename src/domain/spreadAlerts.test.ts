@@ -145,3 +145,28 @@ describe('evaluateSpreadAlerts', () => {
     expect(hit?.extreme.time).toBe('2026-09-28T16:00');
   });
 });
+
+describe('evaluateSpreadAlerts, pause et plage horaire', () => {
+  // Écart de 5 °C à 16 h, de 6 °C à 18 h, de 1 °C aux autres heures.
+  const bundle = bundleOf({
+    arome: [10, 15, 10, 16, 10, 10],
+    arpege: [9, 10, 9, 10, 9, 9],
+  });
+  const evaluate = (r: WeatherAlertRule) => evaluateSpreadAlerts({ rules: [r], bundle, now: NOW });
+
+  it('ne dit rien d’une règle en pause', () => {
+    expect(evaluate(rule({ pausedUntilUtcMs: NOW.getTime() + 1 }))).toEqual([]);
+    expect(evaluate(rule({ pausedUntilUtcMs: NOW.getTime() }))).toHaveLength(1);
+  });
+
+  it('ne compte que les heures de la plage', () => {
+    // 15 h, 16 h, 17 h, 18 h... la plage 17 h à 20 h ne voit que l'écart de 18 h.
+    const [hit] = evaluate(rule({ hours: { fromHour: 17, toHour: 20 } }));
+    expect(hit).toMatchObject({ first: { time: '2026-09-28T18:00' }, hours: 1 });
+    expect(hit?.extreme.spread).toBe(6);
+  });
+
+  it('ne dit rien quand les écarts tombent hors de la plage', () => {
+    expect(evaluate(rule({ hours: { fromHour: 19, toHour: 21 } }))).toEqual([]);
+  });
+});

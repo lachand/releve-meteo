@@ -1,17 +1,41 @@
 import { pruneExpiredForecasts } from '../data/cache/forecastStore';
-import { TILES_CACHE_NAME } from './cacheNames';
+import { BASE_TILE_PRESSURE_ENTRIES, RADAR_CACHE_NAME, TILES_CACHE_NAME } from './cacheNames';
+import { trimCache } from './tileCache';
 
-async function trimTileCache(maxEntries: number): Promise<void> {
+/**
+ * Sous pression de stockage : le radar (une image par instant, qui ne servira plus) part en entier, et le fond
+ * de carte est ramene a `BASE_TILE_PRESSURE_ENTRIES` tuiles, les plus recentes. Un refus du navigateur sur l'un
+ * ne dispense pas de l'autre.
+ */
+async function trimTileCaches(): Promise<void> {
   if (typeof caches === 'undefined') {
     return;
   }
-  const cache = await caches.open(TILES_CACHE_NAME);
-  const keys = await cache.keys();
-  const excess = keys.length - maxEntries;
-  for (let i = 0; i < excess; i += 1) {
-    const key = keys[i];
-    if (key !== undefined) {
-      await cache.delete(key);
+  try {
+    await caches.delete(RADAR_CACHE_NAME);
+  } catch {
+    // Cache Storage refuse : le fond de carte est tout de meme plafonne.
+  }
+  await trimCache(TILES_CACHE_NAME, BASE_TILE_PRESSURE_ENTRIES);
+}
+
+/**
+ * Efface les tuiles de carte gardees (caches `meteo-fr-tiles-v1`, le fond de carte, et `meteo-fr-radar-v1`, le
+ * radar) : elles disent quelles zones l'utilisateur a regardees, donc « Purger les donnees locales » les
+ * emporte, dans l'application Android comme dans le navigateur. Le cache de l'application (le shell) reste : ce
+ * sont les fichiers du site, rien de personnel, et sans lui la page ne demarrerait plus hors ligne. Un
+ * navigateur sans Cache Storage, ou qui le refuse, n'arrete pas la purge (il n'y a alors rien a effacer), et un
+ * refus sur le premier cache n'empeche pas d'effacer le second.
+ */
+export async function clearTileCache(): Promise<void> {
+  if (typeof caches === 'undefined') {
+    return;
+  }
+  for (const name of [TILES_CACHE_NAME, RADAR_CACHE_NAME]) {
+    try {
+      await caches.delete(name);
+    } catch {
+      // Cache Storage refuse (mode prive, politique du navigateur) : la purge des autres donnees continue.
     }
   }
 }
@@ -28,7 +52,7 @@ export async function ensureStorageHeadroom(now: number): Promise<void> {
   }
   const { usage = 0, quota = 0 } = await navigator.storage.estimate();
   if (quota > 0 && usage / quota > 0.8) {
-    await trimTileCache(150);
+    await trimTileCaches();
     await pruneExpiredForecasts(now);
   }
 }

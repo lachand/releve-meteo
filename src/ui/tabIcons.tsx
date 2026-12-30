@@ -116,3 +116,14 @@ export function CheckIcon() {
     </Icon>
   );
 }
+
+/** Un cadre, un soleil, une colline : le bouton « Enregistrer l'image » du bilan. */
+export function ImageIcon() {
+  return (
+    <Icon>
+      <rect x="3.5" y="5" width="17" height="14" rx="1.5" />
+      <circle cx={9} cy={10} r={1.6} />
+      <path d="M4 17.5l5-4.5 3.5 3 3-2.5 4.5 4" />
+    </Icon>
+  );
+}

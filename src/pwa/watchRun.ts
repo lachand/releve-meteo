@@ -1,7 +1,7 @@
 import { fetchAirQuality } from '../data/clients/airQuality';
-import { fetchForecast } from '../data/clients/openMeteo';
+import type { HttpFailure } from '../data/clients/http';
 import { fetchVigilance } from '../data/clients/vigilance';
-import { mapOpenMeteoResponse } from '../data/mappers/openMeteoMapper';
+import { getForecast } from '../data/forecastRepository';
 import { evaluateAirAlerts, isAirRule } from '../domain/airAlerts';
 import { evaluateAlerts } from '../domain/alerts';
 import { briefingAt } from '../domain/briefing';
@@ -50,6 +50,7 @@ import {
   violentSentence,
   violentTitle,
 } from '../ui/noticePresentation';
+import { rainNoticeTitle } from '../ui/precipitationPresentation';
 import { sharedPlaceSearch } from '../ui/sharedPlace';
 import { loadLightningNear, readActiveMask } from './lightningWatch';
 import type { MaskReader } from './lightningWatch';
@@ -66,9 +67,6 @@ import {
  * est lue ; seul ce qui n'a pas deja ete notifie (ou vu dans la page)
  * ressort. Aucun acces au service worker ici : testable tel quel.
  */
-
-/** Jours de prevision recharges : l'horizon d'alerte est de 72 h. */
-export const WATCH_FORECAST_DAYS = 4;
 
 export interface WatchNotification {
   readonly key: string;
@@ -91,38 +89,54 @@ export interface EntryForecast {
   readonly cascade: CascadeView;
 }
 
-/** Prevision rechargee d'un lieu et sa cascade : celle de la page, avec les memes intrants. */
-export async function loadEntryForecast(
+/**
+ * Ce que donne une lecture de la prevision d'un lieu : la prevision et sa cascade, ou aucune et pourquoi.
+ * Une copie perimee, servie parce que le service ne repondait pas, n'est jamais rendue pour une prevision
+ * a jour : sans prevision, la veille saute le lieu et le widget garde son dernier bon contenu, date.
+ */
+export interface ForecastOutcome {
+  readonly forecast: EntryForecast | null;
+  readonly failure: HttpFailure | null;
+}
+
+/**
+ * Prevision d'un lieu et sa cascade : celle de la page (meme lecture, dix jours dont un passe, memes
+ * modeles, meme cache), avec les memes intrants. Une veille, un widget ou la page ouverte se partagent ainsi
+ * une seule lecture par heure, et l'ecran est a jour a l'ouverture. `force` relit le service meme si la copie
+ * gardee est fraiche : c'est l'actualisation en arriere-plan.
+ */
+export async function loadEntryForecastOutcome(
   entry: WatchEntry,
   now: Date,
-): Promise<EntryForecast | null> {
-  const response = await fetchForecast({
-    latitude: entry.place.latitude,
-    longitude: entry.place.longitude,
-    models: MODEL_ORDER,
-    pastDays: 0,
-    forecastDays: WATCH_FORECAST_DAYS,
-  });
-  if (!response.ok) {
-    return null;
-  }
-  const mapped = mapOpenMeteoResponse({
+  options: { readonly force: boolean },
+): Promise<ForecastOutcome> {
+  const result = await getForecast({
     place: entry.place,
-    requestedModels: MODEL_ORDER,
-    response: response.value,
+    models: MODEL_ORDER,
+    forceRefresh: options.force,
     now,
-    fetchedAt: now.getTime(),
   });
-  if (!mapped.ok) {
-    return null;
+  if (!result.ok) {
+    return { forecast: null, failure: result.failure };
   }
-  const bundle = mapped.value.bundle;
+  if (result.value.stale) {
+    return { forecast: null, failure: result.value.failure ?? null };
+  }
+  const bundle = result.value.bundle;
   const cascade = computeCascadeView(
     bundle,
     { terrain: entry.terrain, verification: entry.verification, preferred: entry.preferred },
     now,
   );
-  return { bundle, cascade };
+  return { forecast: { bundle, cascade }, failure: null };
+}
+
+/** La prevision rechargee d'un lieu et sa cascade, ou null : la copie gardee si elle est fraiche, sinon le service. */
+export async function loadEntryForecast(
+  entry: WatchEntry,
+  now: Date,
+): Promise<EntryForecast | null> {
+  return (await loadEntryForecastOutcome(entry, now, { force: false })).forecast;
 }
 
 function alertNotifications(
@@ -196,7 +210,11 @@ interface Notices {
     readonly title: string;
     readonly body: string;
   }[];
-  readonly rain: { readonly key: string; readonly sentence: string } | null;
+  readonly rain: {
+    readonly key: string;
+    readonly title: string;
+    readonly sentence: string;
+  } | null;
   readonly pollen: { readonly key: string; readonly sentence: string } | null;
 }
 
@@ -215,7 +233,14 @@ function noticesFor(
       title: `${placeLabel(entry)} · ${violentTitle(episode)}`,
       body: violentSentence(episode),
     })),
-    rain: rain === null ? null : { key: rainKey(id, rain.start), sentence: rainSentence(rain) },
+    rain:
+      rain === null
+        ? null
+        : {
+            key: rainKey(id, rain.start),
+            title: rainNoticeTitle(rain.startPhase),
+            sentence: rainSentence(rain),
+          },
     pollen:
       pollen.length === 0
         ? null
@@ -240,7 +265,7 @@ async function vigilanceNotifications(
   // Un bulletin par departement et par veille, meme pour plusieurs lieux.
   let pending = bulletins.get(department.code);
   if (pending === undefined) {
-    pending = fetchVigilance(department.code);
+    pending = fetchVigilance(department.code, now.getTime());
     bulletins.set(department.code, pending);
   }
   const result = await pending;
@@ -332,7 +357,7 @@ export async function collectWatchNotifications(
     if (instantRain && notices.rain !== null) {
       found.push({
         key: notices.rain.key,
-        title: `${placeLabel(entry)} · Pluie à venir`,
+        title: `${placeLabel(entry)} · ${notices.rain.title}`,
         body: notices.rain.sentence,
         url,
       });

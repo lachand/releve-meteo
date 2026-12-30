@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { VigilanceWarning } from '../domain/vigilance';
-import { bulletinTimePhrase, vigilancePeriodPhrase } from './vigilancePresentation';
+import {
+  bulletinDatePhrase,
+  bulletinTimePhrase,
+  vigilancePeriodPhrase,
+} from './vigilancePresentation';
 
 // 15h27 a Paris (UTC+2).
 const NOW = new Date('2026-09-28T13:27:00Z');
@@ -37,5 +41,17 @@ describe('bulletinTimePhrase', () => {
     ['2026-09-25T04:00:00Z', 'vendredi 06h'],
   ])('%s : %s', (issued, phrase) => {
     expect(bulletinTimePhrase(Date.parse(issued), NOW)).toBe(phrase);
+  });
+});
+
+describe('bulletinDatePhrase', () => {
+  // Un bulletin trop ancien ne se dit pas « vendredi 06h » : le jour de la semaine ne dit pas de quelle semaine.
+  it.each([
+    ['2026-09-17T14:00:00Z', '17 septembre à 16h'],
+    ['2026-12-17T15:30:00Z', '17 décembre à 16h30'],
+    // Heure de Paris : minuit passe, le jour change.
+    ['2026-12-27T23:30:00Z', '28 décembre à 00h30'],
+  ])('%s : %s', (issued, phrase) => {
+    expect(bulletinDatePhrase(Date.parse(issued))).toBe(phrase);
   });
 });

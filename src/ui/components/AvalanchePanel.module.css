@@ -1,0 +1,129 @@
+.panel {
+  display: grid;
+  gap: var(--esp-3);
+  max-width: 46rem;
+}
+
+.panel p {
+  margin: 0;
+}
+
+.headline {
+  font-family: var(--font-titre);
+  font-size: var(--pas-m);
+}
+
+.meta,
+.muted,
+.caption {
+  color: var(--encre-faible);
+}
+
+.caption {
+  font-size: var(--pas-s);
+}
+
+/* L'avis de Meteo-France, cite : du poids et un filet, jamais une couleur de danger qui serait la notre. */
+.notice {
+  padding-left: var(--esp-3);
+  border-left: 3px solid var(--encre);
+  font-weight: 600;
+}
+
+.bands {
+  display: grid;
+  gap: var(--esp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--pas-m);
+}
+
+.bands li {
+  padding-bottom: var(--esp-2);
+  border-bottom: 1px dotted var(--grille);
+}
+
+.bands strong {
+  font-weight: 600;
+}
+
+/* La phrase du bulletin, citee : la serif en italique, comme les annotations du meteorologue. */
+.quote {
+  font-family: var(--font-titre);
+  font-style: italic;
+  line-height: 1.45;
+}
+
+.block {
+  display: grid;
+  gap: var(--esp-1);
+}
+
+.label {
+  font-family: var(--font-display);
+  font-size: var(--pas-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--encre-faible);
+}
+
+/* Les textes du bulletin gardent leurs retours a la ligne et leurs puces, tels que Meteo-France les ecrit. */
+.text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.textTitle {
+  font-weight: 600;
+}
+
+.subtitle {
+  margin: var(--esp-2) 0 0;
+  font-size: 1.05rem;
+}
+
+.details {
+  display: grid;
+  gap: var(--esp-2);
+  padding: var(--esp-2) 0;
+  border-top: var(--filet);
+}
+
+.details summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-family: var(--font-display);
+  font-size: var(--pas-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+  align-items: center;
+}
+
+.button {
+  min-height: 44px;
+  padding: 0 var(--esp-4);
+  border: var(--filet);
+  border-radius: var(--rayon);
+  background: var(--papier);
+  color: var(--encre);
+  font-family: var(--font-display);
+  font-size: var(--pas-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

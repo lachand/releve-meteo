@@ -1,13 +1,24 @@
 import { useEffect, useRef } from 'react';
 import type { RainOutlookHour } from '../../domain/ensemble';
+import type { PrecipitationPhase } from '../../domain/precipitationPhase';
 import { Chart, TOOLTIP_STYLE, axisX, axisY, hachurePattern, ink } from '../chartTheme';
 import { formatHour, formatOneDecimal, formatPercent } from '../format';
+import { SNOW_WATER_NOTE, waterUnit, wetNoun, wetPartitive } from '../precipitationPresentation';
+import { rainOutlookValues } from '../valuesTables';
+import { ChartValues } from './ChartValues';
 import styles from './RainOutlookChart.module.css';
+import { ValuesTable } from './ValuesTable';
 
 interface RainOutlookChartProps {
   /** null : ensemble en chargement ou indisponible. */
   readonly hours: readonly RainOutlookHour[] | null;
   readonly memberCount: number;
+  /**
+   * Ce que la prevision deterministe annonce sur ces heures. Les membres de l'ensemble comptent l'eau tombee
+   * sans dire sa phase : le graphique dit « pluie » tant que la prevision n'annonce que de la pluie, et
+   * « précipitations » (en mm d'eau) des qu'elle annonce de la neige, un melange ou une phase inconnue.
+   */
+  readonly phase?: PrecipitationPhase;
 }
 
 /**
@@ -16,7 +27,8 @@ interface RainOutlookChartProps {
  * unique mais un desaccord mesure entre trajectoires plausibles ; barres
  * hachurees, car c'est une prevision. Une heure sans membre reste vide.
  */
-export function RainOutlookChart({ hours, memberCount }: RainOutlookChartProps) {
+export function RainOutlookChart({ hours, memberCount, phase = 'dry' }: RainOutlookChartProps) {
+  const unit = waterUnit([phase]);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -55,8 +67,8 @@ export function RainOutlookChart({ hours, memberCount }: RainOutlookChartProps) 
                 const amounts =
                   hour.median === null || hour.p90 === null
                     ? ''
-                    : `, cumul probable ${formatOneDecimal(hour.median)} mm, jusqu’à ${formatOneDecimal(hour.p90)} mm dans 1 cas sur 10`;
-                return `${formatPercent(hour.probability)} des membres annoncent de la pluie${amounts}`;
+                    : `, cumul probable ${formatOneDecimal(hour.median)} ${unit}, jusqu’à ${formatOneDecimal(hour.p90)} ${unit} dans 1 cas sur 10`;
+                return `${formatPercent(hour.probability)} des membres annoncent ${wetPartitive(phase)}${amounts}`;
               },
             },
           },
@@ -64,13 +76,13 @@ export function RainOutlookChart({ hours, memberCount }: RainOutlookChartProps) 
       },
     });
     return () => chart.destroy();
-  }, [hours]);
+  }, [hours, phase, unit]);
 
   if (hours === null || hours.length === 0) {
     return (
       <p className={styles.caption}>
-        L’ensemble ECMWF se charge ou n’est pas disponible : pas de probabilité de pluie pour
-        l’instant.
+        L’ensemble ECMWF se charge ou n’est pas disponible : pas de probabilité de {wetNoun(phase)}{' '}
+        pour l’instant.
       </p>
     );
   }
@@ -80,14 +92,18 @@ export function RainOutlookChart({ hours, memberCount }: RainOutlookChartProps) 
         <canvas
           ref={canvasRef}
           role="img"
-          aria-label="Probabilité de pluie heure par heure sur 72 heures, ensemble ECMWF"
+          aria-label={`Probabilité de ${wetNoun(phase)} heure par heure sur 72 heures, ensemble ECMWF`}
         />
       </div>
       <figcaption className={styles.caption}>
-        Part des {memberCount} membres de l’ensemble ECMWF qui annoncent 0,1 mm ou plus à cette
-        heure. Plus la barre est haute, plus les trajectoires s’accordent sur de la pluie ; une
-        barre à mi-hauteur dit que les modèles se partagent. Prévision, pas mesure.
+        Part des {memberCount} membres de l’ensemble ECMWF qui annoncent 0,1 {unit} ou plus à cette
+        heure. Plus la barre est haute, plus les trajectoires s’accordent sur {wetPartitive(phase)}{' '}
+        ; une barre à mi-hauteur dit que les modèles se partagent. Prévision, pas mesure.
       </figcaption>
+      {unit !== 'mm' && <p className={styles.caption}>{SNOW_WATER_NOTE}</p>}
+      <ChartValues label={`Probabilité de ${wetNoun(phase)} sur 72 heures`}>
+        <ValuesTable data={rainOutlookValues(hours, memberCount, phase)} />
+      </ChartValues>
     </figure>
   );
 }

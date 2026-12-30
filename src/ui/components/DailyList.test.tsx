@@ -135,3 +135,70 @@ describe('DailyList', () => {
     expect(screen.queryByText(/ens\./)).not.toBeInTheDocument();
   });
 });
+
+describe('DailyList, pluie, neige ou melange', () => {
+  it('dit neige et non pluie pour un jour de neige, avec la hauteur en centimetres', () => {
+    const days = [
+      blendedDay('2026-12-30', {
+        precipitationSum: 7,
+        snowfallSum: 4.9,
+        precipitationHours: 6,
+        weatherCode: 73,
+      }),
+    ];
+    render(<DailyList days={days} ensemble={null} windUnit="kmh" today="2026-12-30" />);
+    const row = screen.getAllByRole('listitem')[0] as HTMLElement;
+    expect(within(row).getByText(/6 h de neige/)).toBeInTheDocument();
+    expect(within(row).getByText(/4,9 cm de neige/)).toBeInTheDocument();
+    expect(within(row).queryByText(/de pluie/)).not.toBeInTheDocument();
+    // Le cumul reste de l eau, et le dit sous la liste.
+    expect(dataCells(row)[2]).toBe('7mm d’eau');
+    expect(screen.getByText(/Les millimètres sont des millimètres d’eau/)).toBeInTheDocument();
+  });
+
+  it('dit pluie et neige pour un jour melange, avec le symbole de melange', () => {
+    const days = [
+      blendedDay('2026-12-30', {
+        precipitationSum: 6,
+        snowfallSum: 2.1,
+        precipitationHours: 5,
+        weatherCode: 61,
+      }),
+    ];
+    const { container } = render(
+      <DailyList days={days} ensemble={null} windUnit="kmh" today="2026-12-30" />,
+    );
+    const row = screen.getAllByRole('listitem')[0] as HTMLElement;
+    expect(within(row).getByText(/5 h de pluie et de neige/)).toBeInTheDocument();
+    expect(within(row).getByText(/2,1 cm de neige/)).toBeInTheDocument();
+    expect(container.querySelectorAll('svg[data-phase="mixed"]')).toHaveLength(1);
+  });
+
+  it('dit precipitations quand le modele ne dit pas ce qui tombe', () => {
+    const days = [
+      blendedDay('2026-12-30', {
+        precipitationSum: 2,
+        snowfallSum: null,
+        precipitationHours: 3,
+        weatherCode: 3,
+      }),
+    ];
+    render(<DailyList days={days} ensemble={null} windUnit="kmh" today="2026-12-30" />);
+    expect(screen.getByText(/3 h de précipitations/)).toBeInTheDocument();
+    expect(screen.queryByText(/millimètres d’eau/)).not.toBeInTheDocument();
+  });
+
+  it('ne change rien pour un jour de pluie : meme phrase, pas de note', () => {
+    const days = [
+      blendedDay('2026-12-30', {
+        precipitationSum: 3.5,
+        snowfallSum: 0,
+        precipitationHours: 2,
+        weatherCode: 61,
+      }),
+    ];
+    render(<DailyList days={days} ensemble={null} windUnit="kmh" today="2026-12-30" />);
+    expect(screen.getByText('2 h de pluie')).toBeInTheDocument();
+    expect(screen.queryByText(/millimètres d’eau/)).not.toBeInTheDocument();
+  });
+});

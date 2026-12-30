@@ -1,7 +1,11 @@
 import { clearDiagnostics } from '../../data/cache/diagnostics';
 import { useCallback, useState } from 'react';
+import { clearPostponedApk } from '../../data/cache/apkUpdatePostponed';
 import { clearAllLocalData } from '../../data/cache/db';
+import { clearLastPlace } from '../../data/cache/lastPlace';
+import { clearAppLocalStorage } from '../../data/cache/localStorageSweep';
 import { clearModelChoices } from '../../data/cache/modelChoice';
+import { clearOwnReadings } from '../../data/cache/ownReadingsStore';
 import {
   addAlert as addAlertToPrefs,
   addFavourite as addFavouriteToPrefs,
@@ -10,16 +14,24 @@ import {
   removeAlert as removeAlertFromPrefs,
   removeFavourite as removeFavouriteFromPrefs,
   reorderFavourites as reorderFavouritesInPrefs,
+  setAlertPause as setAlertPauseInPrefs,
   setAlias as setAliasInPrefs,
+  setApiKey as setApiKeyInPrefs,
   setPeakKwp as setPeakKwpInPrefs,
   setQuickReading as setQuickReadingInPrefs,
+  setRefreshHours as setRefreshHoursInPrefs,
+  setSlotThresholds as setSlotThresholdsInPrefs,
   setTheme as setThemeInPrefs,
   setWindUnit as setWindUnitInPrefs,
   toggleAlert as toggleAlertInPrefs,
   writePreferences,
 } from '../../data/cache/preferences';
-import type { NewAlertRule, Place, Preferences } from '../../domain/types';
-import { requestPersistentStorageOnce } from '../../pwa/storage';
+import { clearQuickObservations } from '../../data/cache/quickObservationsStore';
+import { clearRecentPlaces } from '../../data/cache/recentPlaces';
+import { clearWelcomeClosed } from '../../data/cache/welcomeClosed';
+import type { RefreshHours } from '../../domain/refresh';
+import type { NewAlertRule, Place, Preferences, SlotThresholds } from '../../domain/types';
+import { clearTileCache, requestPersistentStorageOnce } from '../../pwa/storage';
 
 export interface PreferencesApi {
   readonly preferences: Preferences;
@@ -30,10 +42,20 @@ export interface PreferencesApi {
   readonly setWindUnit: (wind: 'kmh' | 'kt') => void;
   readonly setTheme: (theme: Preferences['theme']) => void;
   readonly setQuickReading: (quick: boolean) => void;
+  /** Rythme de l'actualisation automatique des previsions : 1, 2 heures, ou 0 (jamais). */
+  readonly setRefreshHours: (hours: RefreshHours) => void;
   readonly setPeakKwp: (peakKwp: number | null) => void;
+  /** Seuils de « Quand ? » : ce qui est illisible ou hors bornes est ecarte avant d'etre garde. */
+  readonly setSlotThresholds: (slots: SlotThresholds) => void;
+  /** Cle personnelle de l'API des bulletins d'avalanche de Meteo-France ; `null` ou illisible : effacee. */
+  readonly setMeteoFranceKey: (key: string | null) => void;
+  /** La cle de l'API « Donnees d'observation », quand elle est distincte de celle du bulletin. */
+  readonly setMeteoFranceObservationsKey: (key: string | null) => void;
   readonly addAlert: (rule: NewAlertRule) => void;
   readonly toggleAlert: (id: string) => void;
   readonly removeAlert: (id: string) => void;
+  /** Met une regle en pause jusqu'a cet instant (epoch ms), ou la reprend (null). */
+  readonly pauseAlert: (id: string, untilUtcMs: number | null) => void;
   readonly purgeLocalData: () => Promise<void>;
 }
 
@@ -102,6 +124,22 @@ export function usePreferences(): PreferencesApi {
     });
   }, []);
 
+  const setMeteoFranceKey = useCallback((key: string | null) => {
+    setPreferences((current) => {
+      const next = setApiKeyInPrefs(current, 'meteofrance', key);
+      writePreferences(next);
+      return next;
+    });
+  }, []);
+
+  const setMeteoFranceObservationsKey = useCallback((key: string | null) => {
+    setPreferences((current) => {
+      const next = setApiKeyInPrefs(current, 'meteofranceObservations', key);
+      writePreferences(next);
+      return next;
+    });
+  }, []);
+
   const setTheme = useCallback((theme: Preferences['theme']) => {
     setPreferences((current) => {
       const next = setThemeInPrefs(current, theme);
@@ -118,6 +156,14 @@ export function usePreferences(): PreferencesApi {
     });
   }, []);
 
+  const setRefreshHours = useCallback((hours: RefreshHours) => {
+    setPreferences((current) => {
+      const next = setRefreshHoursInPrefs(current, hours);
+      writePreferences(next);
+      return next;
+    });
+  }, []);
+
   const update = useCallback((change: (current: Preferences) => Preferences) => {
     setPreferences((current) => {
       const next = change(current);
@@ -125,6 +171,11 @@ export function usePreferences(): PreferencesApi {
       return next;
     });
   }, []);
+
+  const setSlotThresholds = useCallback(
+    (slots: SlotThresholds) => update((current) => setSlotThresholdsInPrefs(current, slots)),
+    [update],
+  );
 
   const addAlert = useCallback(
     (rule: NewAlertRule) =>
@@ -139,11 +190,29 @@ export function usePreferences(): PreferencesApi {
     (id: string) => update((current) => removeAlertFromPrefs(current, id)),
     [update],
   );
+  const pauseAlert = useCallback(
+    (id: string, untilUtcMs: number | null) =>
+      update((current) => setAlertPauseInPrefs(current, id, untilUtcMs)),
+    [update],
+  );
 
   const purgeLocalData = useCallback(async () => {
     await clearAllLocalData();
+    // Les cartes telechargees disent aussi ou l'on a regarde la meteo.
+    await clearTileCache();
     clearDiagnostics();
     clearModelChoices();
+    // Ou l'on a regarde la meteo s'efface avec le reste.
+    clearLastPlace();
+    clearRecentPlaces();
+    clearPostponedApk();
+    // Les cartes du premier lancement reviennent, comme sur un appareil neuf.
+    clearWelcomeClosed();
+    // Ce que l'utilisateur a saisi lui-meme (la page de confidentialite promet que tout s'efface).
+    clearQuickObservations();
+    clearOwnReadings();
+    // En dernier : toute autre cle de l'application, meme ajoutee plus tard sans que la purge la connaisse.
+    clearAppLocalStorage();
     const defaults = defaultPreferences();
     writePreferences(defaults);
     setPreferences(defaults);
@@ -158,10 +227,15 @@ export function usePreferences(): PreferencesApi {
     setWindUnit,
     setTheme,
     setQuickReading,
+    setRefreshHours,
     setPeakKwp,
+    setSlotThresholds,
+    setMeteoFranceKey,
+    setMeteoFranceObservationsKey,
     addAlert,
     toggleAlert,
     removeAlert,
+    pauseAlert,
     purgeLocalData,
   };
 }

@@ -1,21 +1,23 @@
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { server } from '../../tests/msw';
 import forecastLyon from '../../tests/fixtures/live/forecast-lyon.json';
-import vigilanceRhone from '../../tests/fixtures/live/vigilance-rhone.json';
+import { VIGILANCE_BUCKET, rhoneBulletin } from '../../tests/fixtures/vigilance';
+import { vigilanceHandlers } from '../../tests/vigilanceMsw';
 import type { WatchEntry, WatchState } from '../domain/watch';
 import { DEFAULT_NOTIFY } from '../domain/weatherNotices';
 import type { NotifyPrefs } from '../domain/weatherNotices';
 import airQualityLyon from '../../tests/fixtures/live/air-quality-lyon.json';
-import { collectWatchNotifications } from './watchRun';
+import { deleteDbForTests } from '../data/cache/db';
+import { resetMemoryDatasetStore } from '../data/cache/datasetStore';
+import { resetMemoryForecastStore } from '../data/cache/forecastStore';
+import { collectWatchNotifications, loadEntryForecast, loadEntryForecastOutcome } from './watchRun';
 
 const NOW = new Date('2026-09-28T13:27:00Z');
 // 9 h 12 a Paris le meme jour : dans la matinee du resume.
 const MORNING = new Date('2026-09-28T07:12:00Z');
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 const AIR_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
-const VIGILANCE_URL =
-  'https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/weatherref-france-vigilance-meteo-departement/records';
 
 const LYON: WatchEntry = {
   place: {
@@ -43,6 +45,15 @@ const LYON: WatchEntry = {
   preferred: null,
 };
 
+// La prevision lue passe par le cache de la page : chaque essai part d'un cache vide.
+async function emptyForecastCache(): Promise<void> {
+  await deleteDbForTests();
+  resetMemoryForecastStore();
+  resetMemoryDatasetStore();
+}
+
+beforeEach(emptyForecastCache);
+
 function state(
   entries: readonly WatchEntry[],
   notified: Record<string, number> = {},
@@ -59,18 +70,6 @@ function state(
   };
 }
 
-/** Bulletin du Rhone ou les orages du jour passent a `level`. */
-function rhoneWithStorms(level: number) {
-  return {
-    ...vigilanceRhone,
-    results: vigilanceRhone.results.map((record) =>
-      record.phenomenon_id === 3 && record.echeance === 'J'
-        ? { ...record, color_id: level }
-        : record,
-    ),
-  };
-}
-
 describe('collectWatchNotifications', () => {
   it('notifie l alerte franchie avec le modele de la cascade, et la vigilance orange', async () => {
     const forecastParams: URLSearchParams[] = [];
@@ -79,7 +78,7 @@ describe('collectWatchNotifications', () => {
         forecastParams.push(new URL(request.url).searchParams);
         return HttpResponse.json(forecastLyon);
       }),
-      http.get(VIGILANCE_URL, () => HttpResponse.json(rhoneWithStorms(3))),
+      ...vigilanceHandlers(rhoneBulletin({ storms: 3 })),
     );
     const notifications = await collectWatchNotifications(state([LYON]), NOW);
     expect(notifications).toEqual([
@@ -91,13 +90,15 @@ describe('collectWatchNotifications', () => {
       },
       {
         key: expect.stringMatching(/^alerte\|chaud\|2026-09-28T\d\d:00$/) as unknown as string,
-        title: 'Lyon · Température au-dessus de 25 °C',
+        title: 'Lyon · Température au-dessus de 25\u00a0°C',
         body: expect.stringMatching(/^Dès lundi 16h, .* selon AROME, .*\.$/) as unknown as string,
         url: '/?lat=45.7578&lon=4.832&nom=Lyon&alt=170&dep=Rh%C3%B4ne',
       },
     ]);
-    // Toute la cascade, sur l'horizon d'alerte seulement.
-    expect(forecastParams[0]?.get('forecast_days')).toBe('4');
+    // Toute la cascade, par la meme lecture que la page (dix jours, un jour passe) : le cache de la page
+    // est ainsi rechauffe par la veille, sans seconde requete.
+    expect(forecastParams[0]?.get('forecast_days')).toBe('10');
+    expect(forecastParams[0]?.get('past_days')).toBe('1');
     expect(forecastParams[0]?.get('models')?.split(',').length).toBeGreaterThan(3);
   });
 
@@ -217,7 +218,7 @@ describe('collectWatchNotifications', () => {
   it('ne renotifie pas ce qui est deja connu, ni une vigilance jaune', async () => {
     server.use(
       http.get(FORECAST_URL, () => HttpResponse.json(forecastLyon)),
-      http.get(VIGILANCE_URL, () => HttpResponse.json(rhoneWithStorms(2))),
+      ...vigilanceHandlers(rhoneBulletin({ storms: 2 })),
     );
     const first = await collectWatchNotifications(state([LYON]), NOW);
     expect(first.map((n) => n.key)).toEqual([expect.stringMatching(/^alerte\|chaud\|/)]);
@@ -226,13 +227,10 @@ describe('collectWatchNotifications', () => {
   });
 
   it('lit un bulletin par departement, et saute un lieu dont la prevision echoue', async () => {
-    let vigilanceCalls = 0;
+    const counts = { listings: 0, documents: 0 };
     server.use(
       http.get(FORECAST_URL, () => new HttpResponse(null, { status: 400 })),
-      http.get(VIGILANCE_URL, () => {
-        vigilanceCalls += 1;
-        return HttpResponse.json(rhoneWithStorms(3));
-      }),
+      ...vigilanceHandlers(rhoneBulletin({ storms: 3 }), { counts }),
     );
     const villeurbanne: WatchEntry = {
       ...LYON,
@@ -240,13 +238,45 @@ describe('collectWatchNotifications', () => {
     };
     const notifications = await collectWatchNotifications(state([LYON, villeurbanne]), NOW);
     expect(notifications.map((n) => n.title)).toEqual(['Vigilance orange orages · Rhône (69)']);
-    expect(vigilanceCalls).toBe(1);
+    // Un bulletin par departement : une liste et un fichier pour deux lieux du meme departement.
+    expect(counts).toEqual({ listings: 1, documents: 1 });
+  });
+
+  describe('pause et plage d heures d une regle', () => {
+    // 'chaud' franchit 25 °C lundi apres-midi (16h dans l'enregistrement) : le meme cas, trois fois.
+    const withRule = (extra: object): WatchEntry => ({
+      ...LYON,
+      department: null,
+      rules: LYON.rules.map((rule) => ({ ...rule, ...extra })),
+    });
+
+    it('se tait pendant la pause, et reprend a l instant meme de sa fin', async () => {
+      server.use(http.get(FORECAST_URL, () => HttpResponse.json(forecastLyon)));
+      const paused = withRule({ pausedUntilUtcMs: NOW.getTime() + 60 * 60 * 1000 });
+      expect(await collectWatchNotifications(state([paused]), NOW)).toEqual([]);
+      const ended = withRule({ pausedUntilUtcMs: NOW.getTime() });
+      expect(await collectWatchNotifications(state([ended]), NOW)).toHaveLength(1);
+    });
+
+    it('ne compte que les heures de la plage : la fin de nuit se tait, l apres-midi notifie', async () => {
+      server.use(http.get(FORECAST_URL, () => HttpResponse.json(forecastLyon)));
+      // Aucune heure chaude de l'enregistrement ne tombe entre 2 h et 8 h.
+      const night = withRule({ hours: { fromHour: 2, toHour: 8 } });
+      expect(await collectWatchNotifications(state([night]), NOW)).toEqual([]);
+      const afternoon = withRule({ hours: { fromHour: 14, toHour: 20 } });
+      const found = await collectWatchNotifications(state([afternoon]), NOW);
+      expect(found).toHaveLength(1);
+      expect(found[0]?.title).toBe(
+        'Lyon · Température au-dessus de 25\u00a0°C, de 14\u00a0h à 20\u00a0h',
+      );
+      expect(found[0]?.body).toMatch(/^Dès lundi 1[4-9]h/);
+    });
   });
 
   it('se tait sans departement, sans regle active ou quand tout echoue', async () => {
     server.use(
       http.get(FORECAST_URL, () => HttpResponse.json({ nonsense: true })),
-      http.get(VIGILANCE_URL, () => new HttpResponse(null, { status: 500 })),
+      http.get(`${VIGILANCE_BUCKET}/`, () => new HttpResponse(null, { status: 500 })),
     );
     const noDepartment: WatchEntry = { ...LYON, department: null };
     const disabled: WatchEntry = {
@@ -265,6 +295,7 @@ describe('collectWatchNotifications', () => {
     function forecastWith(patch: {
       gusts?: Record<number, number>;
       rain?: Record<number, number>;
+      snow?: Record<number, number>;
     }) {
       const hourly: Record<string, unknown> = { ...forecastLyon.hourly };
       for (const key of Object.keys(hourly)) {
@@ -277,6 +308,9 @@ describe('collectWatchNotifications', () => {
         }
         if (key.startsWith('precipitation_') && !key.includes('probability')) {
           hourly[key] = values.map((_, i) => patch.rain?.[i] ?? 0);
+        }
+        if (patch.snow !== undefined && key.startsWith('snowfall_')) {
+          hourly[key] = values.map((_, i) => patch.snow?.[i] ?? 0);
         }
       }
       return { ...forecastLyon, hourly };
@@ -349,6 +383,24 @@ describe('collectWatchNotifications', () => {
       ).toEqual([]);
     });
 
+    it('des la detection : la neige qui arrive dit neige, en centimetres, et non pluie', async () => {
+      server.use(
+        http.get(FORECAST_URL, () =>
+          HttpResponse.json(forecastWith({ rain: { 41: 2 }, snow: { 41: 1.4 } })),
+        ),
+      );
+      const settings = { rain: true, mode: 'instant' } as const;
+      const found = await collectWatchNotifications(state([NO_RULES], {}, false, settings), NOW);
+      expect(found).toHaveLength(1);
+      expect(found[0]).toMatchObject({
+        key: `pluie|${ID}|2026-09-28|2`,
+        title: 'Lyon · Neige à venir',
+      });
+      expect(found[0]?.body).toMatch(
+        /^Neige attendue dès lundi 17h selon [A-Z].*1,4.cm de neige \(2,0.mm d’eau\) sur 24.h\.$/u,
+      );
+    });
+
     it('des la detection : la pluie qui arrive dans les trois heures, une fois par plage de six heures', async () => {
       server.use(
         http.get(FORECAST_URL, () => HttpResponse.json(forecastWith({ rain: { 41: 2 } }))),
@@ -363,7 +415,8 @@ describe('collectWatchNotifications', () => {
       expect(found[0]?.body).toMatch(
         /^Pluie attendue dès lundi 17h selon [A-Z].*2,0.mm sur 24.h\.$/u,
       );
-      // Rien quand la pluie est loin.
+      // Rien quand la pluie est loin (une autre lecture : la copie gardee de la premiere n'y sert pas).
+      await emptyForecastCache();
       server.use(
         http.get(FORECAST_URL, () => HttpResponse.json(forecastWith({ rain: { 50: 2 } }))),
       );
@@ -543,5 +596,77 @@ describe('collectWatchNotifications', () => {
       );
       expect(found).toHaveLength(3);
     });
+  });
+});
+
+describe('loadEntryForecastOutcome : la prevision de la veille est celle de la page', () => {
+  const MINUTE = 60_000;
+
+  function countingHandler(counter: { calls: number }) {
+    return http.get(FORECAST_URL, () => {
+      counter.calls += 1;
+      return HttpResponse.json(forecastLyon);
+    });
+  }
+
+  it('lit le service une fois, puis sert le cache de la page tant qu il est frais', async () => {
+    const counter = { calls: 0 };
+    server.use(countingHandler(counter));
+    const first = await loadEntryForecastOutcome(LYON, NOW, { force: false });
+    expect(first.forecast).not.toBeNull();
+    expect(first.failure).toBeNull();
+    const second = await loadEntryForecastOutcome(LYON, new Date(NOW.getTime() + 30 * MINUTE), {
+      force: false,
+    });
+    expect(second.forecast).not.toBeNull();
+    expect(counter.calls).toBe(1);
+  });
+
+  it('relit le service quand l actualisation est demandee, meme si le cache est frais', async () => {
+    const counter = { calls: 0 };
+    server.use(countingHandler(counter));
+    await loadEntryForecastOutcome(LYON, NOW, { force: false });
+    await loadEntryForecastOutcome(LYON, new Date(NOW.getTime() + 10 * MINUTE), { force: true });
+    expect(counter.calls).toBe(2);
+  });
+
+  it('ne rend jamais une copie perimee pour une prevision a jour : aucune prevision, et pourquoi', async () => {
+    const counter = { calls: 0 };
+    server.use(countingHandler(counter));
+    await loadEntryForecastOutcome(LYON, NOW, { force: false });
+    server.use(http.get(FORECAST_URL, () => HttpResponse.error()));
+    // Deux heures plus tard : la copie est perimee et le service ne repond plus.
+    const later = await loadEntryForecastOutcome(LYON, new Date(NOW.getTime() + 120 * MINUTE), {
+      force: false,
+    });
+    expect(later.forecast).toBeNull();
+    expect(later.failure).toEqual({ kind: 'network' });
+  });
+
+  it('dit la limite d appels et le delai demande, sans prevision', async () => {
+    server.use(
+      http.get(
+        FORECAST_URL,
+        () => new HttpResponse(null, { status: 429, headers: { 'retry-after': '300' } }),
+      ),
+    );
+    const outcome = await loadEntryForecastOutcome(LYON, NOW, { force: true });
+    expect(outcome.forecast).toBeNull();
+    expect(outcome.failure).toEqual({ kind: 'rate_limited', retryAfterMs: 300_000 });
+  });
+
+  it('dit une reponse illisible, sans prevision', async () => {
+    server.use(http.get(FORECAST_URL, () => HttpResponse.json({ nonsense: true })));
+    const outcome = await loadEntryForecastOutcome(LYON, NOW, { force: false });
+    expect(outcome.forecast).toBeNull();
+    expect(outcome.failure?.kind).toBe('malformed');
+  });
+
+  it('loadEntryForecast garde son contrat : la prevision, ou rien', async () => {
+    server.use(countingHandler({ calls: 0 }));
+    const forecast = await loadEntryForecast(LYON, NOW);
+    expect(forecast?.bundle.place.id).toBe(LYON.place.id);
+    server.use(http.get(FORECAST_URL, () => HttpResponse.error()));
+    expect(await loadEntryForecast(LYON, new Date(NOW.getTime() + 180 * MINUTE))).toBeNull();
   });
 });

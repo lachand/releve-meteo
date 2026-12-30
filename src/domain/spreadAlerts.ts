@@ -1,3 +1,4 @@
+import { hoursInclude, isLive } from './alertSchedule';
 import { ALERT_HORIZON_HOURS, isWeatherRule } from './alerts';
 import { MODEL_ORDER } from './models';
 import { leadHoursFrom } from './time';
@@ -100,9 +101,15 @@ export function evaluateSpreadAlerts(input: {
   });
   return input.rules
     .filter(isWeatherRule)
-    .filter((rule) => rule.enabled && rule.kind === 'spread' && rule.placeId === bundle.place.id)
+    .filter(
+      (rule) =>
+        isLive(rule, input.now) && rule.kind === 'spread' && rule.placeId === bundle.place.id,
+    )
     .flatMap((rule): SpreadHit[] => {
       const crossings = upcoming.flatMap(({ time, index }): SpreadCrossing[] => {
+        if (!hoursInclude(rule, time)) {
+          return [];
+        }
         const spread = modelSpreadAt(bundle, index, rule.variable);
         return spread !== null && spread.spread > rule.threshold ? [{ ...spread, time }] : [];
       });

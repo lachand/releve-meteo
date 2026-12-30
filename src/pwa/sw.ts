@@ -1,6 +1,8 @@
 import { markNotified, readWatchState } from '../data/cache/watchStore';
-import { CACHE_PREFIX, TILE_CACHE_MAX_ENTRIES, TILE_TTL_MS, TILES_CACHE_NAME } from './cacheNames';
+import { CACHE_PREFIX, RADAR_CACHE_NAME, TILES_CACHE_NAME } from './cacheNames';
+import { refreshWatchedForecasts } from './refreshRun';
 import { recordWatchSnapshots } from './snapshotRun';
+import { RAINVIEWER_HOST, cacheFirstWithExpiry, tilePolicyFor } from './tileCache';
 import { collectWatchNotifications } from './watchRun';
 import { WATCH_DONE_MESSAGE, WATCH_RUN_MESSAGE, WATCH_TAG } from './watchTags';
 
@@ -17,6 +19,7 @@ const CACHES = {
   shell: `${CACHE_PREFIX}-shell-${__BUILD_ID__}`,
   assets: `${CACHE_PREFIX}-assets-${__BUILD_ID__}`,
   tiles: TILES_CACHE_NAME,
+  radar: RADAR_CACHE_NAME,
 } as const;
 
 const ALL_CURRENT = new Set<string>(Object.values(CACHES));
@@ -53,15 +56,27 @@ const API_HOSTS = new Set([
   'archive-api.open-meteo.com',
   'air-quality-api.open-meteo.com',
   'data.meteostat.net',
-  // Vigilance Meteo-France republiee par Opendatasoft.
-  'public.opendatasoft.com',
+  // Vigilance Meteo-France : le bucket public ou elle depose ses bulletins officiels. La liste d'un
+  // jour se relit a chaque lecture (c'est elle qui dit qu'un bulletin est paru) : jamais de copie du
+  // service worker, qui servirait un dossier perime ; la couche donnees garde le bulletin quinze minutes.
+  'meteofrance.s3.sbg.io.cloud.ovh.net',
+  // Relais des observations d'aerodromes (fichier statique de la branche de donnees du depot) : le
+  // fichier change toutes les demi-heures, la couche donnees le garde cinq minutes. Jamais le cache
+  // du service worker, qui le servirait perime.
+  'raw.githubusercontent.com',
+  // Publication de la derniere APK (mises a jour de l'application Android) : une requete anonyme, que
+  // la couche donnees garde six heures. Le service worker n'en garde aucune copie.
+  'api.github.com',
+  // Meteo-France, API a cle saisie par l'utilisateur (bulletin d'avalanche, puis sol et neige mesures a une
+  // station) : la cle part dans un en-tete, et la couche donnees garde le bulletin trente minutes, la mesure
+  // trente minutes et la liste des stations vingt-quatre heures. Le service worker n'en garde aucune copie :
+  // ni des reponses, ni, surtout, d'une requete qui porte la cle.
+  'public-api.meteofrance.fr',
+  // Hub'Eau (Eaufrance) : stations de mesure des cours d'eau et leurs mesures, lues sans cle a l'ouverture
+  // du feuillet « Cours d'eau ». Gardees dix minutes par la couche donnees ; le service worker n'en garde
+  // aucune copie (une hauteur d'eau perimee serait pire qu'une absence).
+  'hubeau.eaufrance.fr',
 ]);
-
-// Vide au lot 3, peuple au lot 6 : fond de carte OpenStreetMap et overlay
-// radar RainViewer (data/clients/rainviewer.ts construit les URLs de
-// tuiles sur cet hote). La regle de routage existait deja au lot 3, seul
-// cet ensemble change ici.
-const TILE_HOSTS = new Set(['tile.openstreetmap.org', 'tilecache.rainviewer.com']);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -85,6 +100,7 @@ self.addEventListener('activate', (event) => {
           .filter((name) => name.startsWith(CACHE_PREFIX) && !ALL_CURRENT.has(name))
           .map((name) => caches.delete(name)),
       );
+      await dropRadarFromBaseCache();
       if ('navigationPreload' in self.registration) {
         await self.registration.navigationPreload.enable();
       }
@@ -118,7 +134,11 @@ async function runWatch(): Promise<void> {
     return;
   }
   const now = new Date();
-  // Collecte des instantanes de prevision (notes de 1 a 12 h) d'abord : elle
+  // La prevision des favoris d'abord, au rythme choisi (reglage « Actualisation ») : l'ecran est a jour a
+  // l'ouverture, et les alertes ci-dessous lisent cette meme copie sans seconde requete. Un echec ne doit
+  // jamais empecher la veille de notifier.
+  await refreshWatchedForecasts(state.entries, now, 'service-worker').catch(() => undefined);
+  // Collecte des instantanes de prevision (notes de 1 a 12 h) ensuite : elle
   // ne depend pas de la permission de notification, et rien n'est affiche.
   await recordWatchSnapshots(state.entries, now);
   // Notifications seulement si la permission est accordee.
@@ -194,72 +214,22 @@ async function cacheFirst(request: Request, cacheName: string): Promise<Response
   return response;
 }
 
-/** Piege 1 (section 12) : garde une borne sur les entrees, y compris opaques. */
-async function trimCache(cacheName: string, maxEntries: number): Promise<void> {
-  const cache = await caches.open(cacheName);
-  const keys = await cache.keys();
-  const excess = keys.length - maxEntries;
-  for (let i = 0; i < excess; i += 1) {
-    const key = keys[i];
-    if (key !== undefined) {
-      await cache.delete(key);
-    }
+/**
+ * Avant la separation des caches (29 decembre 2026), les images du radar vivaient avec le fond de carte dans
+ * `meteo-fr-tiles-v1` et le chassaient. Elles ont maintenant leur cache : celles qui restent dans l'ancien
+ * ne serviraient plus jamais (une adresse par image et par instant), on les retire a l'activation.
+ */
+async function dropRadarFromBaseCache(): Promise<void> {
+  // Sans ce cache (premiere installation, ou purge voulue par l'utilisateur), rien a faire : `open` le recreerait vide.
+  if (!(await caches.has(CACHES.tiles))) {
+    return;
   }
-}
-
-const CACHED_AT_HEADER = 'x-meteo-fr-cached-at';
-
-async function cacheFirstWithExpiry(
-  request: Request,
-  cacheName: string,
-  ttlMs: number,
-): Promise<Response> {
-  const cache = await caches.open(cacheName);
-  const cached = await cache.match(request);
-  if (cached !== undefined) {
-    const cachedAt = Number(cached.headers.get(CACHED_AT_HEADER) ?? 0);
-    if (Date.now() - cachedAt < ttlMs) {
-      return cached;
+  // Sans ce cache (premiere installation, ou purge voulue par l'utilisateur), rien a faire : `open` le recreerait vide.
+  const base = await caches.open(CACHES.tiles);
+  for (const key of await base.keys()) {
+    if (new URL(key.url).hostname === RAINVIEWER_HOST) {
+      await base.delete(key);
     }
-  }
-  try {
-    const response = await fetch(request);
-    if (response.ok) {
-      const toStore = response.clone();
-      const stamped = new Response(toStore.body, {
-        status: toStore.status,
-        statusText: toStore.statusText,
-        headers: new Headers(toStore.headers),
-      });
-      stamped.headers.set(CACHED_AT_HEADER, String(Date.now()));
-      await cache.put(request, stamped);
-      await trimCache(cacheName, TILE_CACHE_MAX_ENTRIES);
-    } else if (response.type === 'opaque') {
-      // Reponse opaque (cross-origine sans CORS) : status vaut toujours 0
-      // et les en-tetes sont illisibles. Construire une Response avec
-      // status: 0 leve une RangeError (200-599 exiges), ce qui faisait
-      // echouer silencieusement toute tuile passant par cette branche
-      // avant ce correctif. Sans horodatage possible a y accrocher, elle
-      // est mise en cache telle quelle, sans suivi de fraicheur : repli
-      // pour un hote de tuiles futur sans CORS. Les deux hotes actuels
-      // (OSM, RainViewer) envoient tous deux Access-Control-Allow-Origin,
-      // et RadarMap.tsx force crossOrigin sur les calques Leaflet : cette
-      // branche n'est donc pas exercee en pratique aujourd'hui (piege 1).
-      await cache.put(request, response.clone());
-      await trimCache(cacheName, TILE_CACHE_MAX_ENTRIES);
-    }
-    return response;
-  } catch (error) {
-    // Hors ligne : une tuile perimee reste utilisable, plutot que rien du
-    // tout (BACKLOG.md Lot 6, "la carte fonctionne hors ligne sur les
-    // tuiles deja visitees"). Sans ce repli, une tuile visitee il y a plus
-    // de TILE_TTL_MS echouait purement et simplement des que le reseau
-    // manquait, ce que rien avant le Lot 6 n'avait pu exercer (TILE_HOSTS
-    // etait vide jusqu'ici).
-    if (cached !== undefined) {
-      return cached;
-    }
-    throw error;
   }
 }
 
@@ -318,9 +288,11 @@ self.addEventListener('fetch', (event) => {
   if (API_HOSTS.has(url.hostname)) {
     return;
   }
-  // Regle 7.
-  if (TILE_HOSTS.has(url.hostname)) {
-    event.respondWith(cacheFirstWithExpiry(request, CACHES.tiles, TILE_TTL_MS));
+  // Regle 7 : le fond de carte (OpenStreetMap, sept jours, `tiles`) et le radar (RainViewer, un quart d'heure,
+  // `radar`), chacun dans son cache (tileCache.ts, le meme module que le calque de carte de la page).
+  const tilePolicy = tilePolicyFor(url.hostname);
+  if (tilePolicy !== null) {
+    event.respondWith(cacheFirstWithExpiry(request, tilePolicy));
     return;
   }
   // Regle 8 : tout le reste, reseau sans repli.

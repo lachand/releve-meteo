@@ -153,3 +153,10 @@
 .empty {
   color: var(--encre-faible);
 }
+
+/* Ce que veulent dire les millimetres, quand un jour annonce de la neige. */
+.legend {
+  margin-top: var(--esp-2);
+  font-size: var(--pas-xs);
+  color: var(--encre-faible);
+}

@@ -14,10 +14,13 @@
     "test": "vitest run --coverage",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "e2e:visual": "playwright test tests/e2e/visual",
+    "e2e:visual": "playwright test --grep @visual",
+    "visual:accept": "bash scripts/accept-visual.sh",
+    "store:screens": "STORE_SCREENS=1 playwright test tests/e2e/store-screens.spec.ts --project=mobile-380 --trace off",
     "sw:reset": "node scripts/sw-reset.mjs",
     "budget": "node scripts/check-budget.mjs",
     "lighthouse": "lhci autorun",
+    "contract": "vitest run --config vitest.contract.config.ts",
     "verify": "npm run lint && npm run format:check && npm run typecheck && npm run test && npm run build && npm run budget && npm run e2e"
   },
   "dependencies": {

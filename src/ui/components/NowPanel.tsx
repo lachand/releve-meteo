@@ -1,14 +1,19 @@
 import type { ReactNode } from 'react';
 import type { ConfidenceVerdict } from '../../domain/confidence';
 import type { BlendedPoint } from '../../domain/modelCascade';
+import { classifyPrecipitation, phaseInputOfPoint } from '../../domain/precipitationPhase';
 import type { Preferences } from '../../domain/types';
 import { describeFilledFrom } from '../fieldPresentation';
 import { MISSING, compassPoint, formatCompact, formatInteger, formatOneDecimal } from '../format';
 import { CONFIDENCE_LEVEL_LABELS, MODEL_LABELS } from '../modelPresentation';
+import {
+  SNOW_WATER_NOTE,
+  conditionLabel,
+  precipitationReadingLabel,
+} from '../precipitationPresentation';
 import type { SelectionExplanation } from '../selectionExplanation';
 import { WeatherSymbol } from '../symbols/WeatherSymbol';
 import { WindArrow } from '../symbols/WindArrow';
-import { weatherCodeLabel } from '../weatherCodePresentation';
 import { convertWindSpeed, windUnitLabel } from '../windUnit';
 import { ModelStamp } from './ModelStamp';
 import styles from './NowPanel.module.css';
@@ -57,7 +62,10 @@ export function NowPanel({
     );
   }
 
-  const condition = weatherCodeLabel(point.weatherCode);
+  // Pluie, neige ou melange : lu dans les quantites du modele, pas dans le seul code de temps.
+  const { phase } = classifyPrecipitation(phaseInputOfPoint(point));
+  const frozen = phase === 'snow' || phase === 'mixed';
+  const condition = conditionLabel(point.weatherCode, phase);
   const unit = windUnitLabel(windUnit);
   const speed = convertWindSpeed(point.windSpeed.value, windUnit);
   const gust = convertWindSpeed(point.windGust.value, windUnit);
@@ -72,6 +80,7 @@ export function NowPanel({
             code={point.weatherCode}
             cloudCover={point.cloudCover.value}
             isDay={point.isDay}
+            phase={phase}
             size={72}
             className={styles.symbol}
             decorative
@@ -122,8 +131,16 @@ export function NowPanel({
           <Reading label="Pression" value={formatInteger(point.pressure.value)} unit="hPa" />
           <Reading label="Nébulosité" value={formatInteger(point.cloudCover.value)} unit="%" />
           <Reading label="Visibilité" value={formatCompact(visibilityKm)} unit="km" />
-          <Reading label="Pluie" value={formatCompact(point.precipitation.value)} unit="mm/h" />
+          <Reading
+            label={precipitationReadingLabel(phase)}
+            value={formatCompact(point.precipitation.value)}
+            unit={frozen ? 'mm/h d’eau' : 'mm/h'}
+          />
+          {frozen && (
+            <Reading label="Neige" value={formatCompact(point.snowfall.value)} unit="cm/h" />
+          )}
         </dl>
+        {frozen && <p className={`note ${styles.waterNote}`}>{SNOW_WATER_NOTE}</p>}
         {children}
       </div>
 

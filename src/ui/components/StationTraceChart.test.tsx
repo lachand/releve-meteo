@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { openValues } from '../../../tests/chartValues';
 import type { StationTrace } from '../../domain/stationTrace';
 import { StationTraceChart } from './StationTraceChart';
 
@@ -36,9 +37,12 @@ describe('StationTraceChart', () => {
     expect(items[1]).toHaveTextContent('l’écart est stable');
   });
 
-  it('expose la table equivalente, avec un trou pour l heure sans mesure', () => {
+  it('expose la table équivalente sous « Voir les valeurs », avec un trou pour l heure sans mesure', async () => {
     render(<StationTraceChart trace={TRACE} activeModel={null} stationName="Lyon / Bron" />);
+    await openValues();
     const table = screen.getByRole('table', { name: /Température heure par heure/ });
+    // La mesure est dite observée, les modèles prévus : jamais mélangés.
+    expect(table).toHaveAccessibleName(/observée.*prévu/);
     const rows = within(table).getAllByRole('row');
     // En-tete, puis une ligne par heure.
     expect(rows).toHaveLength(4);

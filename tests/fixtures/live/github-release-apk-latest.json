@@ -1,0 +1,21 @@
+{
+  "tag_name": "apk-latest",
+  "name": "APK de test (debug)",
+  "draft": false,
+  "prerelease": true,
+  "created_at": "2026-12-28T08:04:07Z",
+  "published_at": "2026-12-12T22:48:16Z",
+  "body": "APK de debug de Relevé, non signé pour la publication. Branche : claude/busy-gauss-njnm1s. Commit : 920bf07. Remplacé par chaque nouvel envoi.",
+  "assets": [
+    {
+      "name": "releve-debug.apk",
+      "content_type": "application/vnd.android.package-archive",
+      "state": "uploaded",
+      "size": 6127612,
+      "digest": "sha256:b599476795ffd930857b491ed196848f2a716a150d0acec11d9bd5622b823cec",
+      "created_at": "2026-12-28T08:06:03Z",
+      "updated_at": "2026-12-28T08:06:04Z",
+      "browser_download_url": "https://github.com/lachand/releve-meteo/releases/download/apk-latest/releve-debug.apk"
+    }
+  ]
+}

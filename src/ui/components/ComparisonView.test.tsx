@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { openValues } from '../../../tests/chartValues';
 import { hourlyPoint } from '../../../tests/factories';
 import type { ForecastBundle, HourlyPoint, Place } from '../../domain/types';
 import { ComparisonView } from './ComparisonView';
@@ -65,10 +66,12 @@ describe('ComparisonView', () => {
     expect(screen.getByRole('img', { name: /Vent comparée/ })).toBeInTheDocument();
   });
 
-  it('expose une table de donnees equivalente par modele', () => {
+  it('expose, sous « Voir les valeurs », une table par modèle, en prévu', async () => {
     const bundle = buildBundle();
     render(<ComparisonView bundle={bundle} nowIndex={0} onClose={vi.fn()} />);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    await openValues();
     const table = screen.getByRole('table');
-    expect(table).toHaveAccessibleName(/Température par modèle/);
+    expect(table).toHaveAccessibleName(/Température par modèle sur \d+ heures \(prévue\)/);
   });
 });

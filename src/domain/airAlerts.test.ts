@@ -110,3 +110,17 @@ describe('constantes', () => {
     ).toBe(false);
   });
 });
+
+describe('evaluateAirAlerts, pause et plage horaire', () => {
+  it('ne dit rien d’une règle en pause', () => {
+    expect(evaluate([rule({ pausedUntilUtcMs: NOW.getTime() + 1 })])).toEqual([]);
+    expect(evaluate([rule({ pausedUntilUtcMs: NOW.getTime() })])).toHaveLength(1);
+  });
+
+  it('ne compte que les heures de la plage', () => {
+    // L'UV dépasse 6 à 17 h (7) et 18 h (8) ; la plage 18 h à 20 h ne voit que 18 h.
+    const [hit] = evaluate([rule({ hours: { fromHour: 18, toHour: 20 } })]);
+    expect(hit).toMatchObject({ first: { time: '2026-09-28T18:00', value: 8 }, hours: 1 });
+    expect(evaluate([rule({ hours: { fromHour: 6, toHour: 12 } })])).toEqual([]);
+  });
+});

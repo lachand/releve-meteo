@@ -4,6 +4,9 @@ import { expect } from '@playwright/test';
 import type { BrowserContext, Page, Worker } from '@playwright/test';
 import { test } from './fixtures';
 import { LYON_URL, stubApis } from './apiStub';
+import { VIGILANCE_BUCKET, bucketListing, rhoneBulletin } from '../fixtures/vigilance';
+import { daysSinceFixture } from './fixtureDays';
+import { dispatchPeriodicSync, shiftIso } from './workerSupport';
 
 /*
  * Veille en arriere-plan, de bout en bout dans Chromium : un vrai
@@ -12,26 +15,12 @@ import { LYON_URL, stubApis } from './apiStub';
  *
  * L'horloge du service worker n'est pas figee (celle de la page seule
  * l'est) : les reponses enregistrees sont decalees d'autant de jours
- * qu'il en separe aujourd'hui, pour rester a venir.
+ * qu'il en separe aujourd'hui, comptes en jours de Paris (voir fixtureDays.ts),
+ * pour rester a venir.
  */
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-const FIXTURE_DAY = Date.parse('2026-09-28T00:00:00Z');
 
 function live(name: string): unknown {
   return JSON.parse(readFileSync(`tests/fixtures/live/${name}`, 'utf8')) as unknown;
-}
-
-/** Decale un horodatage ISO ('YYYY-MM-DD', 'YYYY-MM-DDTHH:mm' ou complet) de `days` jours. */
-function shiftIso(iso: string, days: number): string {
-  const shifted = (ms: number) => new Date(ms + days * DAY_MS).toISOString();
-  if (iso.length === 10) {
-    return shifted(Date.parse(`${iso}T00:00:00Z`)).slice(0, 10);
-  }
-  if (iso.length === 16) {
-    return shifted(Date.parse(`${iso}:00Z`)).slice(0, 16);
-  }
-  return shifted(Date.parse(iso));
 }
 
 async function stubWorkerApis(context: BrowserContext, days: number): Promise<void> {
@@ -41,15 +30,14 @@ async function stubWorkerApis(context: BrowserContext, days: number): Promise<vo
   };
   forecast.hourly.time = forecast.hourly.time.map((t) => shiftIso(t, days));
   forecast.daily.time = forecast.daily.time.map((t) => shiftIso(t, days));
-  const vigilance = live('vigilance-rhone.json') as { results: Record<string, unknown>[] };
-  vigilance.results = vigilance.results.map((record) => ({
-    ...record,
-    // Orages en orange, aujourd'hui et demain.
-    color_id: record.phenomenon_id === 3 ? 3 : record.color_id,
-    begin_time: shiftIso(String(record.begin_time), days),
-    end_time: shiftIso(String(record.end_time), days),
-    product_datetime: shiftIso(String(record.product_datetime), days),
-  }));
+  // Orages en orange, aujourd'hui et demain, comme le bulletin du 28 septembre mais decale d'autant de jours.
+  const vigilance = rhoneBulletin({
+    issued: shiftIso('2026-09-28T14:00:00Z', days),
+    middle: shiftIso('2026-09-28T22:00:00Z', days),
+    end: shiftIso('2026-09-29T22:00:00Z', days),
+    storms: 3,
+    stormsTomorrow: 3,
+  });
   const json = (body: unknown) => ({
     status: 200,
     contentType: 'application/json',
@@ -58,9 +46,17 @@ async function stubWorkerApis(context: BrowserContext, days: number): Promise<vo
   });
   // context.route : seul a voir les requetes du service worker.
   await context.route('https://api.open-meteo.com/**', (route) => route.fulfill(json(forecast)));
-  await context.route('https://public.opendatasoft.com/**', (route) =>
-    route.fulfill(json(vigilance)),
-  );
+  await context.route(`${VIGILANCE_BUCKET}/**`, (route) => {
+    const url = new URL(route.request().url());
+    return url.searchParams.has('list-type')
+      ? route.fulfill({
+          status: 200,
+          contentType: 'application/xml',
+          headers: { 'access-control-allow-origin': '*' },
+          body: bucketListing(url.searchParams.get('prefix') ?? '', ['050004']),
+        })
+      : route.fulfill(json(vigilance));
+  });
 }
 
 /** Etat de veille ecrit comme la page le recopierait. */
@@ -160,24 +156,6 @@ function lightningPng(width: number, height: number): Buffer {
   ]);
 }
 
-async function dispatchPeriodicSync(page: Page, tag: string): Promise<void> {
-  const cdp = await page.context().newCDPSession(page);
-  const registrationId = new Promise<string>((resolve) => {
-    cdp.on('ServiceWorker.workerRegistrationUpdated', (event) => {
-      const registration = event.registrations.find((r) => !r.isDeleted);
-      if (registration !== undefined) {
-        resolve(registration.registrationId);
-      }
-    });
-  });
-  await cdp.send('ServiceWorker.enable');
-  await cdp.send('ServiceWorker.dispatchPeriodicSyncEvent', {
-    origin: new URL(page.url()).origin,
-    registrationId: await registrationId,
-    tag,
-  });
-}
-
 /** Notification que le service worker a demande d'afficher. */
 interface Shown {
   readonly title: string;
@@ -228,7 +206,7 @@ test('la veille notifie une alerte franchie et une vigilance orange, une seule f
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'Periodic Background Sync et DevTools : Chromium seul');
-  const days = Math.floor((Date.now() - FIXTURE_DAY) / DAY_MS);
+  const days = daysSinceFixture();
   await stubApis(page);
   await stubWorkerApis(context, days);
   await context.grantPermissions(['notifications']);
@@ -340,12 +318,13 @@ test('la veille enregistre des instantanes de prevision meme sans permission de 
       }),
     }),
   );
-  await context.route('https://public.opendatasoft.com/**', (route) =>
+  // Le bucket repond, mais aucun bulletin n'y est paru ces deux jours : rien a notifier.
+  await context.route(`${VIGILANCE_BUCKET}/**`, (route) =>
     route.fulfill({
       status: 200,
-      contentType: 'application/json',
+      contentType: 'application/xml',
       headers: { 'access-control-allow-origin': '*' },
-      body: JSON.stringify({ results: [] }),
+      body: bucketListing(new URL(route.request().url()).searchParams.get('prefix') ?? '', []),
     }),
   );
   await page.goto(LYON_URL);
@@ -393,6 +372,10 @@ test('les reglages se corrigent quand le service worker s active tard', async ({
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'Periodic Background Sync : Chromium seul');
+  // Chaque fichier du precache est ralenti de 2 s, six a la fois : l'installation dure donc d'autant plus que
+  // le build compte de fichiers (47 le 29 decembre, 33 s en tout). L'attente de 40 s ci-dessous ne valait
+  // rien sous le plafond de 30 s par defaut ; `slow` donne a l'essai le temps que son attente prevoit.
+  test.slow();
   await page.addInitScript(() => {
     Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'granted' });
   });
@@ -418,7 +401,7 @@ test('la veille notifie des eclairs vus pres d un favori, sans permission groupe
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'Periodic Background Sync et DevTools : Chromium seul');
-  const days = Math.floor((Date.now() - FIXTURE_DAY) / DAY_MS);
+  const days = daysSinceFixture();
   await stubApis(page);
   await stubWorkerApis(context, days);
   const requested: string[] = [];

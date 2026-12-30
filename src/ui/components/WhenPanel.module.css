@@ -1,0 +1,110 @@
+/* « Quand ? » : des pastilles, un curseur de 72 h, la phrase du bulletin pour l'heure choisie. */
+
+.when {
+  display: grid;
+  gap: var(--esp-4);
+}
+
+.hint {
+  margin: 0;
+  font-size: var(--pas-s);
+  color: var(--encre-faible);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+
+.chip {
+  min-height: 44px;
+  padding: 0 var(--esp-3);
+  border: var(--filet);
+  border-radius: var(--rayon);
+  background: var(--papier-haut);
+  color: var(--encre);
+  font: inherit;
+  font-size: var(--pas-s);
+  cursor: pointer;
+}
+
+/* L'heure choisie se voit au trait et au gras, jamais a la seule couleur. */
+.chip[aria-pressed='true'] {
+  border-color: var(--encre);
+  outline: 2px solid var(--encre);
+  outline-offset: -1px;
+  font-weight: 600;
+}
+
+.chip:focus-visible,
+.range:focus-visible {
+  outline: 2px solid var(--encre);
+  outline-offset: 2px;
+}
+
+.slider {
+  display: grid;
+  gap: var(--esp-1);
+}
+
+.sliderHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--esp-1) var(--esp-4);
+}
+
+.sliderValue {
+  font-size: var(--pas-s);
+  font-weight: 600;
+}
+
+.range {
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--encre);
+}
+
+/* Quelques lignes reservees : changer d'heure ne fait pas sauter la page. */
+.answer {
+  display: grid;
+  gap: var(--esp-2);
+  min-height: 7.5em;
+  padding-top: var(--esp-3);
+  border-top: 1px dotted var(--grille);
+}
+
+.answer p {
+  margin: 0;
+}
+
+.sentence {
+  font-size: var(--pas-m);
+}
+
+.lead {
+  font-weight: 600;
+}
+
+/* Le raccord de modele est dit, avec sa raison : trait de marge, comme une note de bas de page. */
+.transition {
+  display: grid;
+  gap: var(--esp-1);
+  padding-left: var(--esp-3);
+  border-left: 3px solid var(--marge);
+  font-size: var(--pas-s);
+}
+
+.transition ul {
+  display: grid;
+  gap: var(--esp-1);
+  margin: 0;
+  padding-left: var(--esp-4);
+}
+
+.rain {
+  font-size: var(--pas-s);
+  color: var(--encre-faible);
+}

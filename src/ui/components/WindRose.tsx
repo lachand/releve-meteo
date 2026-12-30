@@ -6,6 +6,7 @@ import { formatInteger } from '../format';
 import { WIND_STRENGTH_KMH } from '../symbols/windStrength';
 import { ROSE_CLASSES, guideStep, mainClass, windRoseData } from '../windRose';
 import type { RoseClass, RoseDirection } from '../windRose';
+import { ChartValues } from './ChartValues';
 import styles from './WindRose.module.css';
 
 /*
@@ -208,9 +209,9 @@ export function WindRose({ bundle, cascade, windUnit = 'kmh' }: WindRoseProps) {
         </p>
       </figcaption>
 
-      <div className={styles.dataTable}>
+      <ChartValues label="Rose des vents">
         <table>
-          <caption>Répartition de la direction du vent sur {WINDOW_HOURS} heures</caption>
+          <caption>Répartition de la direction du vent sur {WINDOW_HOURS} heures (prévue)</caption>
           <thead>
             <tr>
               <th scope="col">Vent du</th>
@@ -239,7 +240,7 @@ export function WindRose({ bundle, cascade, windUnit = 'kmh' }: WindRoseProps) {
             </tr>
           </tbody>
         </table>
-      </div>
+      </ChartValues>
     </figure>
   );
 }

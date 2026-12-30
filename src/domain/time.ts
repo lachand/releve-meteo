@@ -117,9 +117,81 @@ export function localIsoFromUtc(utcMs: number): LocalIsoHour {
   return `${get('year')}-${get('month')}-${get('day')}T${get('hour')}:${get('minute')}`;
 }
 
+/** Numero du jour civil d'une heure murale ('YYYY-MM-DDTHH:mm') : une date, pas un instant. */
+function localDayNumber(iso: LocalIsoHour): number {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}$/.exec(iso);
+  if (match === null) {
+    throw new Error(`Format d'instant local invalide: ${iso}`);
+  }
+  const [, year, month, day] = match as unknown as [string, string, string, string];
+  return Math.round(Date.UTC(Number(year), Number(month) - 1, Number(day)) / (24 * 60 * 60 * 1000));
+}
+
+/**
+ * Nombre de jours civils entre les dates de deux heures murales Europe/Paris : 0 le meme jour, 1 le
+ * lendemain, quelle que soit l'heure (« demain 8 h » est a 18 h de « ce soir 14 h »). Le calcul porte
+ * sur les dates : un jour de 23 h ou de 25 h (changement d'heure) compte pour un jour.
+ */
+export function calendarDaysBetween(from: LocalIsoHour, to: LocalIsoHour): number {
+  return localDayNumber(to) - localDayNumber(from);
+}
+
+/**
+ * L'heure murale de `days` jours civils plus tard, heure et minute conservees : un jour civil, pas
+ * 24 heures (un changement d'heure ne decale donc rien). Ne passe pas par un instant : c'est une
+ * date, comme `calendarDaysBetween`.
+ */
+export function addLocalDays(iso: LocalIsoHour, days: number): LocalIsoHour {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})$/.exec(iso);
+  if (match === null) {
+    throw new Error(`Format d'instant local invalide: ${iso}`);
+  }
+  const [, year, month, day, time] = match as unknown as [string, string, string, string, string];
+  const shifted = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day) + days));
+  return `${shifted.toISOString().slice(0, 10)}T${time}`;
+}
+
 /** Instant UTC (epoch ms) d'une heure murale locale Europe/Paris. */
 export function utcMsFromLocalIso(iso: LocalIsoHour): number {
   return parseLocalIso(iso);
+}
+
+const PARIS_WALL = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
+
+/**
+ * Instant UTC (epoch ms) d'une heure murale de Paris ecrite `AAAA-MM-JJTHH:MM` ou `AAAA-MM-JJTHH:MM:SS`
+ * (le format sans fuseau du bulletin d'avalanche), ou `null` si le texte n'a pas exactement cette forme
+ * ou nomme un jour ou une heure qui n'existe pas (30 fevrier, 24 h). Un fuseau explicite (`Z`, `+01:00`)
+ * n'est pas une heure murale : on ne le reinterprete pas.
+ */
+export function utcMsFromParisWall(text: string): number | null {
+  const match = PARIS_WALL.exec(text);
+  if (match === null) {
+    return null;
+  }
+  const [year, month, day, hour, minute, second] = [
+    Number(match[1]),
+    Number(match[2]),
+    Number(match[3]),
+    Number(match[4]),
+    Number(match[5]),
+    Number(match[6] ?? '0'),
+  ];
+  const calendar = new Date(Date.UTC(year, month - 1, day));
+  if (
+    month < 1 ||
+    month > 12 ||
+    calendar.getUTCDate() !== day ||
+    hour > 23 ||
+    minute > 59 ||
+    second > 59
+  ) {
+    return null;
+  }
+  // Les secondes s'ajoutent apres : `utcMsFromLocalIso` travaille a la minute.
+  return (
+    utcMsFromLocalIso(`${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}`) + second * 1000
+  );
 }
 
 /** Index du premier point de timeline egal ou posterieur a now. -1 si aucun. */

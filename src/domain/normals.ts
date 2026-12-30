@@ -47,21 +47,24 @@ function dayRank(monthDay: string): number | null {
   return offset + (monthDay === '02-29' ? 28 : day) - 1;
 }
 
+/** Un jour de la serie : sa place dans les tableaux de `ClimateDaily` et sa date 'AAAA-MM-JJ'. */
+export interface WindowDay {
+  readonly index: number;
+  readonly date: string;
+}
+
 /**
- * Normale du jour `monthDay` ('MM-JJ') : moyenne des maxima et des minima des
- * jours situes a `halfWindowDays` ou moins, sur toute la periode. Le 29 fevrier
- * des annees bissextiles est ignore. null sans assez d'annees ou de valeurs.
+ * Les jours situes a `halfWindowDays` ou moins du jour `monthDay` ('MM-JJ'), quelle que soit l'annee (la
+ * fenetre circule d'une fin d'annee a l'autre). Le 29 fevrier de la serie est ignore ; demande comme date,
+ * il compte pour le 28. null quand `monthDay` est illisible. C'est la fenetre des normales et celle des
+ * jours comparables (records.ts) : une seule definition.
  */
-export function dayNormal(climate: ClimateDaily, monthDay: string): DayNormal | null {
+export function windowDays(climate: ClimateDaily, monthDay: string): readonly WindowDay[] | null {
   const target = dayRank(monthDay);
   if (target === null) {
     return null;
   }
-  let maxSum = 0;
-  let maxCount = 0;
-  let minSum = 0;
-  let minCount = 0;
-  const years = new Set<string>();
+  const found: WindowDay[] = [];
   for (const [index, date] of climate.dates.entries()) {
     const md = date.slice(5);
     if (md === '02-29') {
@@ -72,9 +75,29 @@ export function dayNormal(climate: ClimateDaily, monthDay: string): DayNormal | 
       continue;
     }
     const gap = Math.abs(rank - target);
-    if (Math.min(gap, 365 - gap) > NORMALS.halfWindowDays) {
-      continue;
+    if (Math.min(gap, 365 - gap) <= NORMALS.halfWindowDays) {
+      found.push({ index, date });
     }
+  }
+  return found;
+}
+
+/**
+ * Normale du jour `monthDay` ('MM-JJ') : moyenne des maxima et des minima des
+ * jours de la fenetre (`windowDays`), sur toute la periode. null sans assez
+ * d'annees ou de valeurs.
+ */
+export function dayNormal(climate: ClimateDaily, monthDay: string): DayNormal | null {
+  const days = windowDays(climate, monthDay);
+  if (days === null) {
+    return null;
+  }
+  let maxSum = 0;
+  let maxCount = 0;
+  let minSum = 0;
+  let minCount = 0;
+  const years = new Set<string>();
+  for (const { index, date } of days) {
     const high = climate.tempMax[index] ?? null;
     const low = climate.tempMin[index] ?? null;
     if (high !== null) {

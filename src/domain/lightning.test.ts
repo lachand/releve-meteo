@@ -2,11 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   LIGHTNING,
   LIGHTNING_WATCH,
-  inverseMercator,
   lightningArea,
   lightningFrameTimes,
   lightningNear,
-  mercatorPoint,
 } from './lightning';
 import type { ActiveMask } from './lightning';
 
@@ -22,20 +20,6 @@ describe('lightningFrameTimes', () => {
 
   it('accepte un autre nombre d images et un autre pas', () => {
     expect(lightningFrameTimes(600_000, 3, 1)).toEqual([480_000, 540_000, 600_000]);
-  });
-});
-
-describe('mercatorPoint', () => {
-  it("place l'equateur et le meridien d'origine a zero", () => {
-    const origin = mercatorPoint(0, 0);
-    expect(origin.x).toBe(0);
-    expect(origin.y).toBeCloseTo(0, 6);
-  });
-
-  it('retrouve la valeur connue de Greenwich a 45 degres nord', () => {
-    const { x, y } = mercatorPoint(45, 90);
-    expect(x).toBeCloseTo(10018754.17, 1);
-    expect(y).toBeCloseTo(5621521.49, 1);
   });
 });
 
@@ -63,15 +47,6 @@ describe('lightningArea', () => {
     // A l equateur, la zone est carree.
     expect(area.height).toBe(200);
     expect(area.mercator.minX).toBeCloseTo(-area.mercator.maxX, 6);
-  });
-});
-
-describe('inverseMercator', () => {
-  it('rend la position projetee par mercatorPoint', () => {
-    const { x, y } = mercatorPoint(45.49, 5.47);
-    const back = inverseMercator(x, y);
-    expect(back.latitude).toBeCloseTo(45.49, 8);
-    expect(back.longitude).toBeCloseTo(5.47, 8);
   });
 });
 

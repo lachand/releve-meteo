@@ -13,18 +13,31 @@ const oneDecimal = new Intl.NumberFormat('fr-FR', {
 const integer = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
 const upToOneDecimal = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 
+/**
+ * Le vrai signe moins (U+2212, DESIGN.md) a la place du trait d'union que `Intl` ecrit en francais
+ * (« -2,5 »), et jamais « -0 » : un nombre negatif qui s'arrondit a zero s'ecrit sans signe (« 0,0 »).
+ * Pour un texte que le navigateur a deja mis en forme (infobulle de Chart.js, par exemple).
+ */
+export function withTypographicMinus(text: string): string {
+  if (!text.startsWith('-') && !text.startsWith('\u2212')) {
+    return text;
+  }
+  const magnitude = text.slice(1);
+  const isZero = /\d/.test(magnitude) && !/[1-9]/.test(magnitude);
+  return isZero ? magnitude : `\u2212${magnitude}`;
+}
+
 export function formatOneDecimal(value: number | null): string {
-  return value === null ? MISSING : oneDecimal.format(value);
+  return value === null ? MISSING : withTypographicMinus(oneDecimal.format(value));
 }
 
 export function formatInteger(value: number | null): string {
-  // Evite l'affichage « -0 » d'une valeur arrondie a zero.
-  return value === null ? MISSING : integer.format(Math.round(value) + 0);
+  return value === null ? MISSING : withTypographicMinus(integer.format(Math.round(value)));
 }
 
 /** 0,4 ; 12 ; 3,5 : au plus une decimale, sans zero superflu. */
 export function formatCompact(value: number | null): string {
-  return value === null ? MISSING : upToOneDecimal.format(value);
+  return value === null ? MISSING : withTypographicMinus(upToOneDecimal.format(value));
 }
 
 /** Ecart signe a une decimale : « +0,6 », « −1,2 », « 0,0 ». Signe moins typographique. */

@@ -20,6 +20,8 @@ const VARIABLE_KEYS = {
   windDirection: 'wind_direction_10m',
   cape: 'cape',
   weatherCode: 'weather_code',
+  windGusts: 'wind_gusts_10m',
+  snowfall: 'snowfall',
 } as const;
 
 type GridVariable = keyof typeof VARIABLE_KEYS;
@@ -91,6 +93,8 @@ export function mapForecastGrid(input: {
       precipitation: series('precipitation'),
       windSpeed: series('windSpeed'),
       windDirection: series('windDirection'),
+      windGusts: series('windGusts'),
+      snowfall: series('snowfall'),
       cape: series('cape'),
       weatherCode: series('weatherCode'),
     },

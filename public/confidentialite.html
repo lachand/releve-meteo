@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Confidentialité : Relevé</title>
+    <meta
+      name="description"
+      content="Ce que Relevé garde sur votre appareil, ce qu’il envoie et à qui : aucun compte, aucune publicité, aucune mesure d’audience."
+    />
+    <style>
+      @font-face {
+        font-family: 'IBM Plex Sans';
+        src: url('/fonts/plex-sans-400.woff2') format('woff2');
+        font-weight: 400;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'IBM Plex Sans';
+        src: url('/fonts/plex-sans-600.woff2') format('woff2');
+        font-weight: 600;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'IBM Plex Mono';
+        src: url('/fonts/plex-mono-400.woff2') format('woff2');
+        font-weight: 400;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'EB Garamond';
+        src: url('/fonts/garamond-600-normal.woff2') format('woff2');
+        font-weight: 600;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'EB Garamond';
+        src: url('/fonts/garamond-400-italic.woff2') format('woff2');
+        font-weight: 400;
+        font-style: italic;
+        font-display: swap;
+      }
+      :root {
+        --papier: #f2ede2;
+        --papier-haut: #fbf8f1;
+        --grille: #d6ccb8;
+        --encre: #1c2733;
+        --encre-faible: #5b6570;
+        --marge: #ac4336;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --papier: #131920;
+          --papier-haut: #1a222b;
+          --grille: #2f3a45;
+          --encre: #e8e1d2;
+          --encre-faible: #a39a8b;
+          --marge: #e0715f;
+        }
+      }
+      body {
+        margin: 0;
+        background-color: var(--papier);
+        background-image:
+          repeating-linear-gradient(
+            0deg,
+            color-mix(in srgb, var(--grille) 45%, transparent) 0 1px,
+            transparent 1px 40px
+          ),
+          repeating-linear-gradient(
+            90deg,
+            color-mix(in srgb, var(--grille) 45%, transparent) 0 1px,
+            transparent 1px 40px
+          );
+        color: var(--encre);
+        font-family: 'IBM Plex Sans', system-ui, sans-serif;
+        line-height: 1.6;
+      }
+      main {
+        max-width: 720px;
+        margin: 32px auto 80px;
+        padding: 40px 28px 56px;
+        background: var(--papier-haut);
+        border: 1px solid var(--grille);
+        border-left: 2px solid var(--marge);
+      }
+      h1,
+      h2 {
+        font-family: 'EB Garamond', Georgia, serif;
+        font-weight: 600;
+        line-height: 1.15;
+      }
+      h1 {
+        font-size: 2.4rem;
+        margin: 0;
+      }
+      p.lead {
+        font-family: 'EB Garamond', Georgia, serif;
+        font-style: italic;
+        font-size: 1.15rem;
+        color: var(--encre-faible);
+        margin-top: 6px;
+      }
+      section {
+        margin-top: 40px;
+      }
+      h2 {
+        font-size: 1.45rem;
+        border-bottom: 1px solid var(--encre);
+        padding-bottom: 6px;
+      }
+      dl {
+        margin: 0;
+      }
+      dt {
+        font-weight: 600;
+        margin-top: 16px;
+      }
+      dd {
+        margin: 4px 0 0;
+        color: var(--encre-faible);
+      }
+      ol li,
+      ul li {
+        margin-top: 8px;
+      }
+      code {
+        font-family: 'IBM Plex Mono', ui-monospace, monospace;
+        font-size: 0.9em;
+      }
+      a {
+        color: var(--encre);
+        text-decoration-color: var(--marge);
+        text-underline-offset: 0.2em;
+      }
+      .retour {
+        display: inline-block;
+        margin-top: 48px;
+        font-size: 0.9rem;
+      }
+      @media (max-width: 640px) {
+        main {
+          margin: 0;
+          border: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Confidentialité</h1>
+      <p class="lead">Ce que Relevé garde sur votre appareil, ce qu’il envoie, et à qui.</p>
+
+      <section>
+        <h2>En bref</h2>
+        <ul>
+          <li>
+            Relevé n’a <strong>aucun compte</strong>, aucune publicité, aucune mesure d’audience et
+            aucun serveur à lui : ce que vous réglez et ce que vous enregistrez reste sur votre
+            appareil.
+          </li>
+          <li>
+            Pour afficher une prévision, l’application interroge des
+            <strong>services publics de données</strong>, listés plus bas. Chacun reçoit ce dont il
+            a besoin pour répondre : le plus souvent les coordonnées du lieu regardé. Chacun voit
+            aussi l’adresse IP de l’appareil, comme tout site web consulté.
+          </li>
+          <li>
+            Votre <strong>position</strong> n’est lue que lorsque vous touchez « Ma position ». Rien
+            ne la suit en arrière-plan.
+          </li>
+          <li>Vous pouvez tout effacer, depuis les Réglages ou en désinstallant l’application.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>Qui publie Relevé</h2>
+        <p>
+          Relevé est un projet personnel, sans but commercial, indépendant de Météo-France et des
+          autres organismes dont il affiche les données. Son code et son historique sont publics.
+          Relevé ne détient aucune donnée vous concernant : tout est sur votre appareil. Pour une
+          question sur cette page, ouvrez un ticket sur
+          <a href="https://github.com/lachand/releve-meteo/issues">la page des tickets du projet</a>
+          (elle est publique : n’y écrivez ni lieu précis ni donnée personnelle).
+        </p>
+      </section>
+
+      <section>
+        <h2>Ce qui reste sur votre appareil</h2>
+        <p>
+          Relevé garde ces données dans le stockage du navigateur ou, dans l’application Android,
+          dans celui de l’application (stockage local, base IndexedDB, préférences, caches). Relevé
+          ne les envoie à personne :
+        </p>
+        <ul>
+          <li>vos lieux favoris, les lieux récents et le dernier lieu ouvert ;</li>
+          <li>
+            vos réglages : thème, unités, seuils d’alerte, rythme de l’actualisation automatique,
+            modèle choisi pour chaque lieu, et les explications du premier lancement que vous avez
+            fermées ;
+          </li>
+          <li>
+            les prévisions déjà chargées, gardées pour fonctionner hors ligne et pour comparer plus
+            tard ce qui était prévu et ce qui a été observé ;
+          </li>
+          <li>les observations et les relevés que vous saisissez vous-même ;</li>
+          <li>
+            les clés personnelles de Météo-France, si vous en saisissez : une pour le bulletin
+            d’avalanche, une autre pour les mesures des stations (ou la même pour les deux) ; elles
+            restent sur cet appareil, et n’entrent ni dans la sauvegarde en fichier, ni dans le
+            bilan, ni dans le journal de diagnostic ;
+          </li>
+          <li>
+            sur Android, ce qu’il faut aux widgets et aux notifications : les lieux veillés et le
+            dernier contenu calculé ;
+          </li>
+          <li>
+            l’heure de la dernière actualisation en arrière-plan, le nombre de lieux relus et si le
+            service gratuit a demandé d’attendre.
+          </li>
+        </ul>
+        <p>
+          La sauvegarde en fichier, le partage d’images (le bilan) et l’enregistrement d’un tableau
+          CSV (le relevé horaire, la liste des jours) se font à votre initiative, par la feuille de
+          partage de votre appareil ou par un téléchargement : Relevé ne reçoit rien en retour. Le
+          tableau est fabriqué sur l’appareil ; il dit le nom du lieu, ses coordonnées et d’où
+          viennent les données, et c’est à vous de choisir à qui le remettre.
+        </p>
+      </section>
+
+      <section>
+        <h2>Ce qui est envoyé, et à qui</h2>
+        <p>
+          Ces services répondent à des requêtes web ordinaires. Aucun ne reçoit d’identifiant de
+          Relevé, puisqu’il n’y en a pas. Chacun reçoit en revanche l’adresse IP de l’appareil, et
+          traite ce qu’il reçoit selon sa propre politique, que Relevé ne contrôle pas.
+        </p>
+        <dl>
+          <dt>Open-Meteo : prévisions, historique, air, mer, sol et recherche de lieu</dt>
+          <dd>
+            <code>api.open-meteo.com</code>, <code>archive-api.open-meteo.com</code>,
+            <code>previous-runs-api.open-meteo.com</code>, <code>ensemble-api.open-meteo.com</code>,
+            <code>air-quality-api.open-meteo.com</code>, <code>marine-api.open-meteo.com</code> et
+            <code>geocoding-api.open-meteo.com</code>. Reçoivent les
+            <strong>coordonnées du lieu</strong> regardé et des dates. Pour « Ma position », ce sont
+            celles que donne votre appareil, sans arrondi. La recherche d’un lieu envoie aussi le
+            <strong>texte que vous tapez</strong>.
+          </dd>
+          <dt>Meteostat : observations des stations</dt>
+          <dd>
+            <code>data.meteostat.net</code> reçoit l’identifiant d’une station proche du lieu et
+            l’année demandée.
+          </dd>
+          <dt>RainViewer : radar de pluie</dt>
+          <dd>
+            <code>api.rainviewer.com</code> donne la liste des images disponibles (rien de vous).
+            <code>tilecache.rainviewer.com</code> sert les vignettes de la carte : il reçoit donc la
+            zone que vous regardez.
+          </dd>
+          <dt>EUMETSAT : satellite et éclairs</dt>
+          <dd>
+            <code>view.eumetsat.int</code> reçoit une zone géographique. Pour le satellite, la zone
+            fait 800 km de côté et son centre est arrondi au demi-degré. Pour les éclairs, la zone
+            fait 600 km de côté et elle est centrée sur le lieu.
+          </dd>
+          <dt>Météo-France : vigilance</dt>
+          <dd>
+            <code>meteofrance.s3.sbg.io.cloud.ovh.net</code> sert le bulletin de vigilance du jour.
+            La requête ne porte que la date : rien du lieu.
+          </dd>
+          <dt>Météo-France : bulletin d’avalanche (facultatif, avec votre clé)</dt>
+          <dd>
+            Seulement si vous avez saisi dans les Réglages la clé personnelle que Météo-France vous
+            a délivrée. <code>public-api.meteofrance.fr</code> reçoit alors cette
+            <strong>clé</strong> (dans l’en-tête de la requête, jamais dans l’adresse) et le
+            <strong>numéro du massif</strong> du lieu regardé, jamais ses coordonnées : le massif
+            est trouvé sur l’appareil, dans des contours livrés avec l’application. Météo-France
+            connaît donc votre clé, comme pour toute requête faite avec elle. Sans clé, Relevé
+            n’envoie rien à ce service. Le compte et la clé se créent sur le portail de
+            Météo-France, dans votre navigateur : Relevé n’en voit rien, et les liens vers ce
+            portail et vers le bulletin officiel ne sont ouverts que par vous. Dans les Réglages, «
+            Tester la clé » fait une seule demande avec la clé saisie, même avant son enregistrement
+            : le bulletin du Mont-Blanc (le numéro du massif), sans rien garder.
+          </dd>
+          <dt>Météo-France : sol et neige mesurés à une station (facultatif, avec votre clé)</dt>
+          <dd>
+            Seulement si vous avez saisi dans les Réglages une clé pour cette API
+            <strong>et</strong> que le feuillet <strong>« Sol, neige et eau » est ouvert</strong> :
+            quand vous l’ouvrez, puis à chaque affichage de la page si vous l’avez laissé ouvert
+            (l’appareil retient ce choix). Replié, le feuillet ne lit pas la station, et
+            l’impression ne la lit pas non plus. <code>public-api.meteofrance.fr</code> reçoit alors
+            la <strong>clé</strong> (dans l’en-tête de la requête, jamais dans l’adresse), d’abord
+            la liste des stations d’observation, la même pour tout le monde (ni position ni nom de
+            lieu, gardée un jour sur l’appareil), puis le <strong>numéro</strong> d’une à trois
+            stations proches du lieu, jamais ses coordonnées : les stations proches sont choisies
+            sur l’appareil, d’après cette liste. Un numéro de station dit pourtant, à quelques
+            dizaines de kilomètres près, la zone que vous regardez. Sans clé, Relevé n’envoie rien à
+            ces demandes. Relevé accepte une clé pour chaque API de Météo-France. Si vous n’avez
+            saisi aucune clé propre aux stations, celle du bulletin d’avalanche est alors envoyée à
+            la place : c’est la seule qui part vers ce service. Pour la clé des stations, « Tester
+            la clé » demande seulement la liste des stations, la même pour tout le monde, avec la
+            clé saisie, même avant son enregistrement.
+          </dd>
+          <dt>Hub’Eau (Eaufrance) : stations de mesure des cours d’eau</dt>
+          <dd>
+            <code>hubeau.eaufrance.fr</code> n’est interrogé que lorsque le feuillet
+            <strong>« Cours d’eau » est ouvert</strong> : quand vous l’ouvrez, puis à chaque
+            affichage de la page si vous l’avez laissé ouvert (l’appareil retient ce choix). Replié,
+            le feuillet ne lit rien, et l’impression ne le lit pas non plus. Il reçoit un rectangle
+            d’environ 56 km de côté, centré sur le lieu
+            <strong>arrondi au dixième de degré</strong> (la position exacte ne part pas), puis les
+            <strong>codes des stations</strong> proches, des identifiants publics. Aucune clé, aucun
+            compte : rien de vous.
+          </dd>
+          <dt>OpenStreetMap : fond de carte</dt>
+          <dd>
+            <code>tile.openstreetmap.org</code> sert les vignettes de la carte : il reçoit la zone
+            que vous regardez. Les vignettes que vous avez regardées sont gardées sur l’appareil (au
+            plus 1 500) et ne sont redemandées au serveur qu’après sept jours, pour que la carte
+            reste lisible hors ligne et d’un lancement à l’autre, dans l’application Android comme
+            dans le navigateur. Elles disent quelles zones vous avez regardées : elles ne quittent
+            pas l’appareil, et la purge des données locales les efface.
+          </dd>
+          <dt>GitHub : observations relayées et, pour l’APK seulement, version disponible</dt>
+          <dd>
+            <code>raw.githubusercontent.com</code> sert un fichier public des observations de
+            Météo-France, déposé par une automatisation du projet : lecture seule, rien de vous.
+            <code>api.github.com</code> n’est interrogé que par l’application Android téléchargée
+            sur GitHub (pas par la version de Google Play, mise à jour par Google Play) : une seule
+            requête anonyme, sans paramètre, pour savoir s’il existe une version plus récente.
+          </dd>
+        </dl>
+      </section>
+
+      <section>
+        <h2>Votre position</h2>
+        <p>
+          Relevé ne demande l’autorisation de position que lorsque vous touchez « Ma position ». Sur
+          Android, il demande la position précise et la position approximative ensemble, et l’une
+          des deux suffit : vous pouvez choisir « approximative » dans la fenêtre d’Android. La
+          position n’est lue qu’au toucher : il n’y a ni suivi, ni accès en arrière-plan. Elle sert
+          à désigner le lieu, dont les coordonnées sont ensuite envoyées comme celles de n’importe
+          quel lieu (voir plus haut). Vous pouvez ne jamais l’utiliser : chercher un lieu par son
+          nom ou le désigner sur la carte donne les mêmes prévisions.
+        </p>
+      </section>
+
+      <section>
+        <h2>Actualisation automatique des prévisions</h2>
+        <p>
+          Dans les Réglages, « Actualisation automatique » relit la prévision toutes les heures (par
+          défaut), toutes les 2 heures ou jamais. Ce sont <strong>les mêmes requêtes</strong>
+          que celles qui affichent un lieu : mêmes services, mêmes données envoyées (les coordonnées
+          du lieu), aucun service de plus. Relevé ouvert, c’est le lieu affiché, tant que l’écran
+          est visible. Application fermée, ce sont vos lieux favoris et ceux qui ont des alertes,
+          cinq au plus, au moment que le système ou le navigateur choisit.
+        </p>
+        <p>
+          Rien n’est tenté hors ligne, et tout s’arrête dès qu’un service gratuit demande
+          d’attendre. Le choix « Jamais » arrête ces lectures : sur Android, les widgets et les
+          alertes ne se mettent alors à jour qu’à l’ouverture ou à votre demande.
+        </p>
+      </section>
+
+      <section>
+        <h2>Widgets et notifications (Android)</h2>
+        <p>
+          Les widgets et les notifications sont calculés sur le téléphone, au rythme de
+          l’actualisation automatique (toutes les heures par défaut) : l’application interroge les
+          services ci-dessus pour les lieux que vous avez choisi de veiller. Les notifications sont
+          locales : aucun serveur ne les envoie, et aucun ne connaît votre appareil.
+        </p>
+      </section>
+
+      <section>
+        <h2>Ce que Relevé ne fait pas</h2>
+        <ul>
+          <li>
+            Aucun compte, aucun cookie, aucun identifiant publicitaire, aucune mesure d’audience,
+            aucune bibliothèque d’analyse.
+          </li>
+          <li>Aucune publicité, aucune revente ni cession de données.</li>
+          <li>Aucune position suivie en arrière-plan.</li>
+        </ul>
+        <p>
+          Si vous installez l’application par Google Play, Google applique ses propres règles à
+          l’installation et aux mises à jour : elles ne dépendent pas de Relevé.
+        </p>
+      </section>
+
+      <section>
+        <h2>Effacer vos données</h2>
+        <p>
+          Dans les Réglages, « Purger les données locales » efface sur cet appareil les lieux, les
+          réglages, les saisies, l’historique, les prévisions gardées, les cartes téléchargées et
+          les vignettes de carte regardées (une confirmation est demandée). Dans l’application
+          Android, vous pouvez aussi effacer les données de l’application depuis les réglages
+          d’Android, ou la désinstaller. Les services ci-dessus gardent, selon leur propre
+          politique, les journaux de leurs serveurs : Relevé ne peut pas les effacer pour vous.
+        </p>
+      </section>
+
+      <section>
+        <h2>Enfants</h2>
+        <p>
+          Relevé ne demande aucune donnée personnelle, à personne : il ne distingue pas ses
+          utilisateurs et ne s’adresse pas particulièrement aux enfants.
+        </p>
+      </section>
+
+      <section>
+        <h2>Modifications</h2>
+        <p>
+          Cette page décrit la version actuelle. Elle est dans le dépôt public, avec son historique
+          : un changement de ce que Relevé garde ou envoie la modifie dans le même changement de
+          code. Dernière mise à jour : 28 décembre 2026.
+        </p>
+      </section>
+      <a class="retour" href="/">Retour au relevé</a>
+    </main>
+  </body>
+</html>

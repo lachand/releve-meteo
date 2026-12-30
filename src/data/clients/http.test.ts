@@ -1,7 +1,7 @@
 import { http, HttpResponse, delay as mswDelay } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { server } from '../../../tests/msw';
-import { request, requestText } from './http';
+import { httpStatusOf, request, requestText } from './http';
 
 const URL = 'https://example.test/data';
 
@@ -213,5 +213,49 @@ describe('requestText', () => {
     const result = await requestText(URL, { retries: 1 });
     expect(result).toEqual({ ok: false, failure: { kind: 'server_error', status: 500 } });
     expect(calls).toBe(2);
+  });
+});
+
+describe('en-tetes de requete', () => {
+  it('envoie les en-tetes demandes, pour le texte comme pour le JSON', async () => {
+    const seen: (string | null)[] = [];
+    server.use(
+      http.get(URL, ({ request: incoming }) => {
+        seen.push(incoming.headers.get('apikey'));
+        return HttpResponse.json({ ok: true });
+      }),
+    );
+    await requestText(URL, { headers: { apikey: 'cle-d-essai' }, retries: 0 });
+    await request(URL, { headers: { apikey: 'cle-d-essai' }, retries: 0 });
+    expect(seen).toEqual(['cle-d-essai', 'cle-d-essai']);
+  });
+
+  it('n’en envoie aucun de plus quand on n’en demande pas', async () => {
+    let apikey: string | null = 'inchange';
+    server.use(
+      http.get(URL, ({ request: incoming }) => {
+        apikey = incoming.headers.get('apikey');
+        return HttpResponse.json({});
+      }),
+    );
+    await request(URL, { retries: 0 });
+    expect(apikey).toBeNull();
+  });
+});
+
+describe('httpStatusOf', () => {
+  it('lit le code HTTP d’un echec qui en porte un', () => {
+    expect(httpStatusOf({ kind: 'malformed', detail: 'HTTP 401' })).toBe(401);
+    expect(httpStatusOf({ kind: 'malformed', detail: 'HTTP 404' })).toBe(404);
+    expect(httpStatusOf({ kind: 'server_error', status: 503 })).toBe(503);
+    expect(httpStatusOf({ kind: 'rate_limited', retryAfterMs: 5000 })).toBe(429);
+  });
+
+  it('ne devine rien pour les autres echecs', () => {
+    expect(httpStatusOf({ kind: 'malformed', detail: 'JSON invalide' })).toBeNull();
+    expect(httpStatusOf({ kind: 'malformed', detail: 'HTTP 4xx' })).toBeNull();
+    expect(httpStatusOf({ kind: 'network' })).toBeNull();
+    expect(httpStatusOf({ kind: 'timeout' })).toBeNull();
+    expect(httpStatusOf({ kind: 'aborted' })).toBeNull();
   });
 });

@@ -2,7 +2,8 @@ import type { Briefing } from '../domain/briefing';
 import type { DayDigest } from '../domain/dayDigest';
 import type { Preferences } from '../domain/types';
 import { briefingSentence } from './briefingPresentation';
-import { formatCompact, formatOneDecimal, formatTemperature } from './format';
+import { formatCompact, formatTemperature } from './format';
+import { waterAmountPhrase } from './precipitationPresentation';
 import { convertWindSpeed, windUnitLabel } from './windUnit';
 
 /*
@@ -22,7 +23,13 @@ function dayLine(digest: DayDigest, windUnit: WindUnit): string | null {
   }
   if (digest.rainMm !== null) {
     parts.push(
-      digest.rainMm === 0 ? 'pas de pluie' : `${formatOneDecimal(digest.rainMm)}\u00a0mm de pluie`,
+      digest.rainMm === 0
+        ? 'pas de pluie'
+        : waterAmountPhrase({
+            waterMm: digest.rainMm,
+            snowCm: digest.snowCm,
+            phase: digest.phase,
+          }),
     );
   }
   const gust = digest.gustMax === null ? null : convertWindSpeed(digest.gustMax, windUnit);

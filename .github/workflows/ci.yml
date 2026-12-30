@@ -53,3 +53,35 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+      # Regression visuelle (TESTING.md 6.3) : les images attendue, obtenue et de difference des ecrans qui
+      # different, et la liste de ces ecrans dans le resume du job. Un changement voulu s'accepte par
+      # `npm run visual:accept`.
+      - name: Upload visual diffs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-diff
+          path: |
+            test-results/**/*-actual.png
+            test-results/**/*-expected.png
+            test-results/**/*-diff.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Summarize visual diffs
+        if: failure()
+        run: |
+          shopt -s globstar nullglob
+          files=(test-results/**/*-diff.png)
+          if [ "${#files[@]}" -gt 0 ]; then
+            {
+              echo '### Visual regression: screens that differ'
+              echo
+              for file in "${files[@]}"; do
+                echo "- \`$file\`"
+              done
+              echo
+              echo 'The images (expected, actual, diff) are in the artifact `visual-diff`. If the change is wanted, run `npm run visual:accept`.'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi

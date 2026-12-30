@@ -1,41 +1,21 @@
 import type { CSSProperties } from 'react';
 import { useEffect, useRef } from 'react';
-import type { VerificationReference, VerificationReport } from '../../data/clients/verification';
+import type { VerificationReport } from '../../data/clients/verification';
 import { MODEL_ORDER } from '../../domain/models';
 import type { ModelVerification } from '../../domain/reliability';
 import type { ModelId, WeatherVariable } from '../../domain/types';
 import { Chart, TOOLTIP_STYLE, axisX, axisY } from '../chartTheme';
-import {
-  MISSING,
-  formatCompact,
-  formatDayHour,
-  formatDayMonth,
-  formatInteger,
-  formatOneDecimal,
-  formatPercent,
-} from '../format';
+import { MISSING, formatDayHour, formatOneDecimal, formatPercent } from '../format';
 import type { DatasetState } from '../hooks/useDataset';
 import { MODEL_LABELS, modelColor, modelColorVar } from '../modelPresentation';
 import { VARIABLE_LABELS, VARIABLE_UNITS } from '../selectionExplanation';
+import { REANALYSIS_CAVEAT, referenceSentence } from '../referenceSentence';
 import { PeriodBiasTable } from './PeriodBiasTable';
 import { ReliabilityHistory } from './ReliabilityHistory';
 import styles from './ReliabilityPanel.module.css';
 
 const LEADS = [1, 2, 3, 5, 7] as const;
 const VARIABLES: readonly WeatherVariable[] = ['temperature', 'precipitation', 'wind'];
-
-function referenceSentence(reference: VerificationReference): string {
-  const period = `du ${formatDayMonth(reference.window.startDate)} au ${formatDayMonth(reference.window.endDate)}`;
-  if (reference.provenance === 'observed' && reference.station !== null) {
-    const { station, distanceKm, elevationDelta } = reference.station;
-    const delta =
-      elevationDelta === null
-        ? 'altitude inconnue'
-        : `${elevationDelta >= 0 ? '+' : '−'}${formatInteger(Math.abs(elevationDelta))} m`;
-    return `mesures de la station ${station.name} (${formatCompact(distanceKm)} km, ${delta}), ${period}`;
-  }
-  return `réanalyse ERA5, une estimation et non une mesure, ${period}`;
-}
 
 function cell(
   verification: readonly ModelVerification[],
@@ -272,10 +252,7 @@ export function ReliabilityPanel({ state, activeModel = null }: ReliabilityPanel
           ))}
         </ul>
         {references.some((r) => r.provenance === 'estimated') && (
-          <p className={styles.caveat}>
-            ERA5 est produite par l’ECMWF sur une maille d’environ 30 km : elle avantage ECMWF et
-            pénalise les modèles fins là où la ville ou le relief créent des effets locaux.
-          </p>
+          <p className={styles.caveat}>{REANALYSIS_CAVEAT}</p>
         )}
       </div>
 

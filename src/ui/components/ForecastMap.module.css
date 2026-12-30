@@ -12,17 +12,26 @@
   gap: var(--esp-2) var(--esp-4);
 }
 
-/* Bascule pluie / temperature : deux onglets de registre. */
+/*
+ * Choix de la grandeur : des onglets de registre. Six boutons ne tiennent pas sur une ligne a 380 px :
+ * ils passent a la ligne, et le trait d'encre qui les separe est l'ecart de 1 px qui laisse voir le fond
+ * d'encre du groupe, entre deux boutons comme entre deux lignes.
+ */
 .layers {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  max-width: 100%;
+  background: var(--encre);
   border: var(--filet-encre);
   border-radius: var(--rayon);
   overflow: hidden;
 }
 
 .layers button {
+  flex: 1 1 auto;
   min-height: 44px;
-  padding: 0 var(--esp-4);
+  padding: 0 var(--esp-3);
   border: none;
   background: var(--papier-haut);
   color: var(--encre-faible);
@@ -32,10 +41,6 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   cursor: pointer;
-}
-
-.layers button + button {
-  border-left: var(--filet-encre);
 }
 
 .layers button[aria-pressed='true'] {
@@ -86,6 +91,52 @@
     0 0 1px rgb(255 255 255 / 85%);
   pointer-events: none;
   white-space: nowrap;
+  gap: 2px;
+}
+
+/* Fleche de vent de la case : le meme halo clair que le texte, pour rester lisible sur la couleur. */
+.cellLabel svg {
+  flex: none;
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 85%));
+}
+
+/*
+ * Mesure d'aerodrome posee a sa place exacte : une etiquette a bord plein, sur fond de papier, qui ne se
+ * confond pas avec une case prevue (texte sans cadre). Un bulletin ancien prend un trait en pointilles.
+ */
+.observationTag {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 4px;
+  box-sizing: border-box;
+  background: var(--papier-haut);
+  color: var(--encre);
+  border: 1.5px solid var(--encre);
+  border-radius: 3px;
+  font-family: var(--font-donnee);
+  line-height: 1.15;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.observationTag > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.observationTag > small {
+  font-size: 9px;
+  font-weight: 500;
+  color: var(--encre-faible);
+}
+
+.observationTag[data-old] {
+  border-style: dashed;
 }
 
 .controls {

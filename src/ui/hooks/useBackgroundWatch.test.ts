@@ -209,6 +209,31 @@ describe('useBackgroundWatch', () => {
     expect(result.current.busy).toBe(false);
   });
 
+  it('inscrit la veille au rythme de l actualisation choisie', async () => {
+    mocked.readWatchStatus.mockResolvedValue('off');
+    mocked.enableWatch.mockResolvedValue('on');
+    const { result, rerender } = renderHook(
+      ({ hours }: { hours: 0 | 1 | 2 }) => useBackgroundWatch(inputs({ refreshHours: hours })),
+      { initialProps: { hours: 2 as 0 | 1 | 2 } },
+    );
+    await waitFor(() => expect(result.current.status).toBe('off'));
+    act(() => result.current.enable());
+    await waitFor(() => expect(mocked.enableWatch).toHaveBeenCalledWith(2 * 60 * 60 * 1000));
+    // Actualisation coupee : la veille des alertes garde son pas de trois heures.
+    rerender({ hours: 0 });
+    act(() => result.current.enable());
+    await waitFor(() => expect(mocked.enableWatch).toHaveBeenLastCalledWith(3 * 60 * 60 * 1000));
+  });
+
+  it('inscrit la veille toutes les heures quand le rythme n est pas donne', async () => {
+    mocked.readWatchStatus.mockResolvedValue('off');
+    mocked.enableWatch.mockResolvedValue('on');
+    const { result } = renderHook(() => useBackgroundWatch(inputs()));
+    await waitFor(() => expect(result.current.status).toBe('off'));
+    act(() => result.current.enable());
+    await waitFor(() => expect(mocked.enableWatch).toHaveBeenCalledWith(60 * 60 * 1000));
+  });
+
   it('garde le resume du matin voulu, relu a la prochaine ouverture', async () => {
     const { result, unmount } = renderHook(() => useBackgroundWatch(inputs()));
     await waitFor(() => expect(result.current.status).toBe('on'));

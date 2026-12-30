@@ -1,4 +1,6 @@
 import type { AlertPoint } from './alerts';
+import { phaseInputOfPoint, summarizePrecipitation } from './precipitationPhase';
+import type { PrecipitationPhase } from './precipitationPhase';
 import { localIsoFromUtc, utcMsFromLocalIso } from './time';
 import type { LocalIsoHour, ModelId } from './types';
 
@@ -47,6 +49,32 @@ function nextHour(time: LocalIsoHour): LocalIsoHour {
   return localIsoFromUtc(utcMsFromLocalIso(time) + 60 * 60 * 1000);
 }
 
+/** Les heures de jour qui restent aujourd'hui, de l'heure courante a la nuit : celles que l'on cherche. */
+function daylightHours(input: {
+  readonly points: readonly AlertPoint[];
+  readonly now: Date;
+}): AlertPoint[] {
+  const nowIso = localIsoFromUtc(input.now.getTime());
+  const today = nowIso.slice(0, 10);
+  const currentHour = `${nowIso.slice(0, 13)}:00`;
+  return input.points.filter(
+    (point) =>
+      point.time.slice(0, 10) === today && point.time >= currentHour && point.isDay === true,
+  );
+}
+
+/**
+ * Ce qui tombe pendant les heures de jour qui restent : de la pluie, de la neige, un melange. Le meme
+ * perimetre que le creneau, pour que l'ecran dise « pluie » ou « précipitations » d'apres les heures
+ * qu'il vient de juger. Sans heure de jour, rien ne le dit : inconnue.
+ */
+export function dryWindowPhase(input: {
+  readonly points: readonly AlertPoint[];
+  readonly now: Date;
+}): PrecipitationPhase {
+  return summarizePrecipitation(daylightHours(input).map(phaseInputOfPoint)).phase;
+}
+
 /**
  * Meilleur creneau sec de la fin de journee, ou `{ status: 'none' }` : rien
  * ne remplit DRY_WINDOW.minHours heures d'affilee. A duree egale, le plus
@@ -56,13 +84,7 @@ export function bestDryWindow(input: {
   readonly points: readonly AlertPoint[];
   readonly now: Date;
 }): DryWindow {
-  const nowIso = localIsoFromUtc(input.now.getTime());
-  const today = nowIso.slice(0, 10);
-  const currentHour = `${nowIso.slice(0, 13)}:00`;
-  const daylight = input.points.filter(
-    (point) =>
-      point.time.slice(0, 10) === today && point.time >= currentHour && point.isDay === true,
-  );
+  const daylight = daylightHours(input);
 
   const runs: AlertPoint[][] = [];
   let run: AlertPoint[] = [];

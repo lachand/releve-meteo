@@ -7,25 +7,53 @@ interface ShareButtonProps {
   /** Titre propose au partage natif (nom du lieu). */
   readonly title: string;
   readonly className?: string;
+  /**
+   * Texte a partager a la place du seul lien. Il porte lui-meme l'adresse, en dernier : le partage
+   * natif ne recoit donc pas l'adresse a part (elle serait repetee dans le message).
+   */
+  readonly text?: string;
+  /** Ce que l'on partage, dit dans la confirmation : « Lien copie. », « Bilan partage. ». */
+  readonly noun?: 'Lien' | 'Bilan';
+  /** Intitule du bouton quand il n'est qu'une icone (lecteur d'ecran et infobulle). */
+  readonly label?: string;
+  /** Intitule visible : le bouton n'est plus une icone seule, son nom est ce texte. */
+  readonly visibleLabel?: string;
 }
 
 type Outcome = 'idle' | 'copied' | 'shared' | 'failed';
 
 const CONFIRMATION_MS = 2500;
 
-const MESSAGES: Readonly<Record<Outcome, string>> = {
-  idle: '',
-  copied: 'Lien copié.',
-  shared: 'Lien partagé.',
-  failed: 'Copie impossible : le navigateur refuse l’accès au presse-papiers.',
-};
+const FAILED = 'Copie impossible : le navigateur refuse l’accès au presse-papiers.';
+
+function message(outcome: Outcome, noun: 'Lien' | 'Bilan'): string {
+  switch (outcome) {
+    case 'idle':
+      return '';
+    case 'copied':
+      return `${noun} copié.`;
+    case 'shared':
+      return `${noun} partagé.`;
+    case 'failed':
+      return FAILED;
+  }
+}
 
 /**
  * « Copier le lien » : le partage natif quand le navigateur en propose un
  * (mobile), sinon le presse-papiers. Le lien porte le modele choisi : le
  * destinataire voit alors « Choix manuel », jamais un modele impose en silence.
+ * Avec `text`, c'est un texte entier qui est partage ou copie (le bilan de fiabilite).
  */
-export function ShareButton({ url, title, className }: ShareButtonProps) {
+export function ShareButton({
+  url,
+  title,
+  className,
+  text,
+  noun = 'Lien',
+  label = 'Copier le lien de ce relevé',
+  visibleLabel,
+}: ShareButtonProps) {
   const [outcome, setOutcome] = useState<Outcome>('idle');
 
   useEffect(() => {
@@ -39,7 +67,7 @@ export function ShareButton({ url, title, className }: ShareButtonProps) {
   const share = async () => {
     if (typeof navigator.share === 'function') {
       try {
-        await navigator.share({ title, url });
+        await navigator.share(text === undefined ? { title, url } : { title, text });
         setOutcome('shared');
         return;
       } catch (error) {
@@ -50,26 +78,29 @@ export function ShareButton({ url, title, className }: ShareButtonProps) {
       }
     }
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(text ?? url);
       setOutcome('copied');
     } catch {
       setOutcome('failed');
     }
   };
 
+  const done = outcome === 'copied' || outcome === 'shared';
   return (
     <>
       <button
         type="button"
         className={className}
         onClick={() => void share()}
-        aria-label="Copier le lien de ce relevé"
-        title="Copier le lien de ce relevé"
+        // Un intitule visible est le nom du bouton : le doubler d'une infobulle differente
+        // ferait lire un autre nom que celui que l'on voit.
+        {...(visibleLabel === undefined ? { 'aria-label': label, title: label } : {})}
       >
-        {outcome === 'copied' || outcome === 'shared' ? <CheckIcon /> : <ShareIcon />}
+        {done ? <CheckIcon /> : <ShareIcon />}
+        {visibleLabel}
       </button>
       <span role="status" className="visually-hidden">
-        {MESSAGES[outcome]}
+        {message(outcome, noun)}
       </span>
     </>
   );

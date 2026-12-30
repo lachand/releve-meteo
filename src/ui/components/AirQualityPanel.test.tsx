@@ -47,6 +47,7 @@ describe('AirQualityPanel', () => {
     const skeleton = container.querySelector('[aria-busy="true"]');
     expect(skeleton).not.toBeNull();
     expect(skeleton).toHaveAttribute('aria-label', "Chargement de la qualité de l'air");
+    expect(skeleton).toHaveAttribute('role', 'status');
   });
 
   it('affiche un message d indisponibilite a l etat error', () => {

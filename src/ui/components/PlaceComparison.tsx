@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { comparisonPhase } from '../../domain/dayDigest';
 import type { ComparisonHour } from '../../domain/dayDigest';
 import type { Place } from '../../domain/types';
 import { Chart, TOOLTIP_STYLE, axisX, axisY, faintInk, ink } from '../chartTheme';
@@ -7,7 +8,15 @@ import type { FavouriteSnapshot } from '../hooks/useFavouriteSnapshots';
 import { MODEL_LABELS } from '../modelLabels';
 import { modelsSentence } from '../comparisonPresentation';
 import { cssVar } from '../modelPresentation';
+import {
+  SNOW_WATER_NOTE,
+  precipitationReadingLabel,
+  waterUnit,
+} from '../precipitationPresentation';
+import { placeComparisonValues } from '../valuesTables';
+import { ChartValues } from './ChartValues';
 import styles from './PlaceComparison.module.css';
+import { ValuesTable } from './ValuesTable';
 
 /*
  * Deux lieux cote a cote sur 48 heures : temperature et pluie, chaque lieu
@@ -15,6 +24,10 @@ import styles from './PlaceComparison.module.css';
  * est dit dans la legende et dans l'infobulle de chaque heure : l'ecart entre
  * deux lieux peut venir en partie de deux modeles differents, et le tableau
  * ne doit pas le cacher.
+ *
+ * Les millimetres sont de l'EAU tombee, neige comprise : tant qu'aucun des deux lieux n'annonce de neige
+ * le graphique dit « Pluie par heure » en mm ; sinon « Précipitations par heure » en mm d'eau, avec la
+ * note qui explique les millimetres.
  */
 
 type ReadySnapshot = Extract<FavouriteSnapshot, { readonly status: 'ready' }>;
@@ -57,6 +70,7 @@ function ComparisonChart({
           : hour.precipitation;
     const colors = [ink(), cssVar('--marge') || '#ac4336'];
     const bars = variable === 'rain';
+    const unit = bars ? waterUnit([comparisonPhase(first.hours, second.hours)]) : '°C';
     const chart = new Chart(canvas, {
       type: bars ? 'bar' : 'line',
       data: {
@@ -79,7 +93,7 @@ function ComparisonChart({
         animation: false,
         scales: {
           x: axisX(8),
-          y: { ...axisY(bars ? 'mm' : '°C'), beginAtZero: bars },
+          y: { ...axisY(unit), beginAtZero: bars },
         },
         plugins: {
           tooltip: {
@@ -89,7 +103,6 @@ function ComparisonChart({
               label: (item) => {
                 const series = item.datasetIndex === 0 ? first : second;
                 const model = valueOf(series.hours, times[item.dataIndex] ?? '')?.model;
-                const unit = bars ? 'mm' : '°C';
                 return `${series.name} : ${formatOneDecimal(item.parsed.y)} ${unit}${model === undefined ? '' : ` (${MODEL_LABELS[model]})`}`;
               },
             },
@@ -99,7 +112,10 @@ function ComparisonChart({
     });
     return () => chart.destroy();
   }, [variable, first, second]);
-  const label = variable === 'temperature' ? 'Température' : 'Pluie par heure';
+  const label =
+    variable === 'temperature'
+      ? 'Température'
+      : `${precipitationReadingLabel(comparisonPhase(first.hours, second.hours))} par heure`;
   return (
     <figure className={styles.figure}>
       <figcaption className={styles.caption}>{label}</figcaption>
@@ -110,6 +126,9 @@ function ComparisonChart({
           aria-label={`${label}, ${first.name} et ${second.name}, 48 heures`}
         />
       </div>
+      <ChartValues label={`${label}, ${first.name} et ${second.name}`}>
+        <ValuesTable data={placeComparisonValues(variable, first, second)} />
+      </ChartValues>
     </figure>
   );
 }
@@ -119,7 +138,7 @@ interface PlaceComparisonProps {
   readonly activePlaceId: string;
 }
 
-/** Comparaison de deux favoris sur 48 h ; rien tant que deux lieux n'ont pas leur prevision. */
+/** Comparaison de deux lieux sur 48 h ; rien tant que deux lieux n'ont pas leur prevision. */
 export function PlaceComparison({ snapshots, activePlaceId }: PlaceComparisonProps) {
   const id = useId().replace(/:/g, '');
   const ready = snapshots.filter(
@@ -132,7 +151,7 @@ export function PlaceComparison({ snapshots, activePlaceId }: PlaceComparisonPro
   if (ready.length < 2) {
     return (
       <p className={styles.muted}>
-        La comparaison s’affiche dès que la prévision de deux favoris est chargée.
+        La comparaison s’affiche dès que la prévision de deux lieux est chargée.
       </p>
     );
   }
@@ -190,6 +209,9 @@ export function PlaceComparison({ snapshots, activePlaceId }: PlaceComparisonPro
       </ul>
       <ComparisonChart variable="temperature" first={a} second={b} />
       <ComparisonChart variable="rain" first={a} second={b} />
+      {waterUnit([comparisonPhase(a.hours, b.hours)]) !== 'mm' && (
+        <p className={styles.note}>{SNOW_WATER_NOTE}</p>
+      )}
       <p className={styles.note}>
         Chaque lieu est tracé selon le modèle que sa propre page retiendrait, heure par heure : une
         partie de l’écart peut venir de deux modèles différents, nommés ci-dessus et dans

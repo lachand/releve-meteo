@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { hourlyPoint as makePoint } from '../../../tests/factories';
+import { openValues } from '../../../tests/chartValues';
 import type { ForecastBundle, HourlyPoint, Place } from '../../domain/types';
 import { useCascadeView } from '../hooks/useCascadeView';
 import { PrecipitationChart } from './PrecipitationChart';
@@ -57,9 +58,10 @@ function Harness({ bundle }: { readonly bundle: ForecastBundle }) {
 }
 
 describe('PrecipitationChart', () => {
-  it('expose une table de donnees equivalente, en francais, avec modele et provenance', () => {
+  it('expose une table équivalente, en français, avec modèle et provenance, sous « Voir les valeurs »', async () => {
     const bundle = buildBundle();
     render(<Harness bundle={bundle} />);
+    await openValues();
     const table = screen.getByRole('table');
     expect(table).toHaveAccessibleName(/Précipitations horaires/);
     // Virgule decimale et provenance en francais, jamais un code anglais.

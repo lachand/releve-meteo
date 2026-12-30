@@ -110,9 +110,50 @@ export interface Preferences {
   readonly theme: 'auto' | 'light' | 'dark';
   /** Affichage : `quick` ne garde de l'accueil que l'essentiel, en grand. */
   readonly display: { readonly quick: boolean };
+  /**
+   * Actualisation automatique des previsions : toutes les `hours` heures, ou jamais (0). Elle vaut pour la
+   * page ouverte et, application fermee, pour ce que la plateforme permet (domain/refresh.ts).
+   */
+  readonly refresh: { readonly hours: 0 | 1 | 2 };
   readonly solar: { readonly peakKwp: number | null };
-  readonly apiKeys: { readonly vigilance: string | null; readonly infoclimat: string | null };
+  /** Seuils de « Quand ? », les memes pour tous les lieux : ils restent sur l'appareil et dans la sauvegarde. */
+  readonly slots: SlotThresholds;
+  /**
+   * Cles d'API saisies par l'utilisateur : elles restent sur l'appareil (jamais dans le depot, une
+   * sauvegarde, un bilan ou le journal de diagnostic) et ne partent que vers le service qui les delivre.
+   * `meteofrance` : la cle personnelle et gratuite du portail des API de Meteo-France, pour le bulletin
+   * d'avalanche. `meteofranceObservations` : celle de l'API « Donnees d'observation » (le sol et la
+   * neige mesures a une station), quand elle est distincte ; vide, c'est la cle du bulletin qui sert.
+   */
+  readonly apiKeys: {
+    readonly meteofrance: string | null;
+    readonly meteofranceObservations: string | null;
+    readonly infoclimat: string | null;
+  };
   readonly alerts: readonly AlertRule[];
+}
+
+/**
+ * Les heures de la journee qui comptent pour une regle, en heure murale du lieu : de `fromHour`
+ * (comprise) a `toHour` (exclue), chacune de 0 a 23. `fromHour` plus grand que `toHour` : la plage
+ * passe minuit (22 a 7 : de 22 h a 7 h) ; `toHour` a 0 : jusqu'a minuit.
+ */
+export interface AlertHours {
+  readonly fromHour: number;
+  readonly toHour: number;
+}
+
+/**
+ * Les seuils que l'utilisateur ecrit pour « Quand ? » : une grandeur sans seuil vaut `null` (pas de
+ * limite), jamais 0. La pluie est celle de l'heure (mm), le vent est lu en rafales (km/h : c'est la
+ * seule grandeur de vent que l'ensemble donne), `hours` est la plage d'heures murales du lieu.
+ */
+export interface SlotThresholds {
+  readonly rainMaxMm: number | null;
+  readonly gustMaxKmh: number | null;
+  readonly tempMinC: number | null;
+  readonly tempMaxC: number | null;
+  readonly hours: AlertHours | null;
 }
 
 interface AlertRuleBase {
@@ -121,17 +162,24 @@ interface AlertRuleBase {
   readonly comparator: 'lt' | 'gt';
   readonly threshold: number;
   readonly enabled: boolean;
+  /** Absent : toutes les heures comptent (regles enregistrees avant l'existence du champ). */
+  readonly hours?: AlertHours;
+  /** Instant UTC (epoch ms) jusqu'auquel la regle est en pause ; absent ou passe : elle reprend. */
+  readonly pausedUntilUtcMs?: number;
 }
 
 /**
  * Regle sur une grandeur de prevision. 'value' (defaut, regles enregistrees
  * avant l'existence du champ) : la valeur du modele retenu franchit le seuil.
  * 'spread' : les modeles s'ecartent de plus que le seuil, dans l'unite de la
- * grandeur ; le sens est alors toujours 'gt'.
+ * grandeur ; le sens est alors toujours 'gt'. 'probability' : au moins
+ * `probability` % des membres de l'ensemble franchissent le seuil la meme heure.
  */
 export interface WeatherAlertRule extends AlertRuleBase {
-  readonly kind?: 'value' | 'spread';
+  readonly kind?: 'value' | 'spread' | 'probability';
   readonly variable: WeatherVariable;
+  /** Pourcentage de membres, ]0, 100], pour les regles 'probability' seulement. */
+  readonly probability?: number;
 }
 
 /** Grandeurs de qualite de l'air, de pollens et d'UV (CAMS Europe, prevues). */

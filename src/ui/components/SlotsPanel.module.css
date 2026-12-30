@@ -1,0 +1,161 @@
+/* « Quand ? » avec mes seuils : un formulaire de limites, puis la liste des creneaux qui les respectent. */
+
+.panel {
+  display: grid;
+  gap: var(--esp-4);
+}
+
+.note {
+  margin: 0;
+  max-width: 48rem;
+  color: var(--encre-faible);
+  font-size: var(--pas-s);
+}
+
+.form {
+  display: grid;
+  gap: var(--esp-3);
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--esp-3);
+}
+
+.field {
+  display: grid;
+  gap: var(--esp-1);
+}
+
+.field label {
+  font-size: var(--pas-xs);
+  color: var(--encre-faible);
+}
+
+.field input,
+.field select {
+  min-height: 44px;
+  padding: 0 var(--esp-3);
+  border: var(--filet);
+  border-radius: var(--rayon);
+  background: var(--papier-creux);
+  color: var(--encre);
+  font: inherit;
+  font-size: var(--pas-m);
+}
+
+.field input {
+  width: 7rem;
+}
+
+.field input[aria-invalid='true'],
+.field select[aria-invalid='true'] {
+  border-color: var(--alerte);
+}
+
+/* Une plage d'heures : deux listes cote a cote sous une seule legende. */
+.hours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.hours legend {
+  padding: 0;
+  margin-bottom: var(--esp-1);
+  font-size: var(--pas-xs);
+  color: var(--encre-faible);
+}
+
+.error {
+  max-width: 14rem;
+  color: var(--alerte);
+  font-size: var(--pas-xs);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-3);
+}
+
+.search,
+.clear {
+  min-height: 44px;
+  padding: 0 var(--esp-4);
+  border: var(--filet-encre);
+  border-radius: var(--rayon);
+  background: var(--papier-haut);
+  color: var(--encre);
+  font-family: var(--font-display);
+  font-size: var(--pas-xs);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.search {
+  background: var(--encre);
+  color: var(--papier-haut);
+}
+
+.thresholds {
+  margin: 0;
+  font-size: var(--pas-s);
+}
+
+.headline {
+  margin: 0;
+  font-weight: 600;
+}
+
+.list {
+  display: grid;
+  gap: var(--esp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slot {
+  display: grid;
+  gap: var(--esp-1);
+  padding: var(--esp-3) 0;
+  border-top: 1px dotted var(--grille);
+}
+
+.title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.model,
+.agreement {
+  margin: 0;
+  max-width: 48rem;
+  color: var(--encre-faible);
+  font-size: var(--pas-s);
+}
+
+.values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-1) var(--esp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--pas-s);
+}
+
+/* Sur papier, les commandes disparaissent : la phrase des seuils et la liste des creneaux restent. */
+@media print {
+  .form {
+    display: none;
+  }
+}

@@ -22,7 +22,8 @@ const CACHE_PREFIX = 'meteo-fr';
 const CACHES = {
   shell:  `${CACHE_PREFIX}-shell-${__BUILD_ID__}`,
   assets: `${CACHE_PREFIX}-assets-${__BUILD_ID__}`,
-  tiles:  `${CACHE_PREFIX}-tiles-v1`,   // versionne a la main, survit aux deploiements
+  tiles:  `${CACHE_PREFIX}-tiles-v1`,   // fond de carte, versionne a la main, survit aux deploiements
+  radar:  `${CACHE_PREFIX}-radar-v1`,   // images du radar, idem
 } as const;
 
 const ALL_CURRENT = new Set<string>(Object.values(CACHES));
@@ -30,7 +31,16 @@ const ALL_CURRENT = new Set<string>(Object.values(CACHES));
 
 `__BUILD_ID__` est un horodatage de build ou un hash de commit. Deux déploiements ne produisent jamais le même identifiant. C'est ce qui garantit qu'un nouveau déploiement invalide bien l'ancien shell.
 
-Le cache `tiles` est délibérément hors du versionnement de build : les tuiles de carte ne changent pas d'un déploiement à l'autre et les re-télécharger serait un gaspillage de bande passante chez l'utilisateur.
+Les caches `tiles` et `radar` sont délibérément hors du versionnement de build : les tuiles de carte ne changent pas d'un déploiement à l'autre et les re-télécharger serait un gaspillage de bande passante chez l'utilisateur.
+
+**Deux caches de tuiles, pas un** (demande du 29 décembre, « cartes en ligne persistantes »). Avant, le fond de carte (OpenStreetMap) et les images du radar (RainViewer) partageaient `tiles`, plafonné à 300 entrées avec un renouvellement de 15 minutes : le radar, qui change à chaque image, chassait le fond de carte, et une carte regardée la veille n'était plus là. Ils ont maintenant chacun leur politique (`src/pwa/cacheNames.ts`, `src/pwa/tileCache.ts`) :
+
+| Cache | Contenu | Frais pendant | Plafond | Pression de stockage |
+|---|---|---|---|---|
+| `tiles` | fond de carte, `tile.openstreetmap.org` | **7 jours** | 1 500 tuiles | ramené à 600 |
+| `radar` | images du radar, `tilecache.rainviewer.com` | 15 minutes | 300 images | vidé |
+
+Sept jours, parce que la politique d'usage des tuiles d'OpenStreetMap demande de les garder localement selon l'en-tête d'expiration du serveur, sept jours au moins. Le plafond est de la taille de plusieurs semaines de navigation sur les mêmes zones (de l'ordre de vingt à trente mégaoctets), et le plus ancien part le premier.
 
 ## 3. Précaches à l'installation
 
@@ -96,7 +106,9 @@ self.addEventListener('activate', (event) => {
 });
 ```
 
-La purge ne supprime que les caches préfixés `meteo-fr`. Ne jamais itérer et supprimer aveuglément tous les caches du domaine.
+La purge ne supprime que les caches préfixés `meteo-fr`. Ne jamais itérer et supprimer aveuglément tous les caches du domaine. `radar` figure dans `CACHES` : sans cela, chaque déploiement le supprimerait comme un cache d'une version passée (essai : `service-worker.spec.ts`).
+
+**Migration de l'ancien cache unique.** À l'activation, les images du radar restées dans `tiles` (`dropRadarFromBaseCache`) sont retirées : elles ne serviraient plus jamais (une adresse par image et par instant), et le fond de carte, lui, reste. Idempotent : sans image du radar dans `tiles`, il n'y a rien à faire.
 
 ## 5. Table de routage
 
@@ -110,8 +122,10 @@ Le gestionnaire `fetch` applique la première règle qui correspond, dans cet or
 | 4 | même origine, `/fonts/`, `/icons/`, `/data/` | cache d'abord | `shell` | |
 | 5 | hôte `api.open-meteo.com` | **aucune interception** | aucun | voir section 7 |
 | 6 | hôte `geocoding-api.open-meteo.com` | aucune interception | aucun | |
-| 7 | hôte de tuiles carte ou radar | cache d'abord avec expiration | `tiles` | plafond 300 entrées, 15 min pour le radar |
+| 7 | hôte de tuiles carte ou radar | cache d'abord avec expiration | `tiles` (OpenStreetMap) ou `radar` (RainViewer) | 7 jours et 1 500 tuiles pour le fond de carte, 15 minutes et 300 images pour le radar ; copie périmée servie quand le réseau manque ou que le serveur limite ou tombe (429, 5xx) |
 | 8 | tout le reste | réseau, sans repli | aucun | |
+
+**Les images d'EUMETView** (`view.eumetsat.int` : éclairs et satellite, J6) sont dans la règle 8, par choix : réseau seulement, sans repli. Chaque adresse porte l'instant demandé et le serveur laisse déjà les images sept jours au navigateur (`cache-control: max-age=604800`) ; en garder une copie ferait entrer des dizaines de ko par image (treize par produit) dans un cache plafonné, au détriment des tuiles du fond de carte, pour montrer hors ligne un nuage de la veille. Hors ligne, la carte du satellite et celle des éclairs disent qu'elles sont indisponibles.
 
 Squelette :
 
@@ -138,12 +152,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (API_HOSTS.has(url.hostname)) return;      // laisse passer, cf. section 7
-  if (TILE_HOSTS.has(url.hostname)) {
-    event.respondWith(cacheFirstWithExpiry(request, CACHES.tiles, TILE_TTL_MS));
+  const tilePolicy = tilePolicyFor(url.hostname);   // fond de carte -> tiles, radar -> radar
+  if (tilePolicy !== null) {
+    event.respondWith(cacheFirstWithExpiry(request, tilePolicy));
     return;
   }
 });
 ```
+
+`cacheFirstWithExpiry` n'est plus dans `sw.ts` : il vit dans `src/pwa/tileCache.ts`, **le même module que lit la page**. Il horodate chaque copie (`x-meteo-fr-cached-at`), ne garde que ce qui est `ok` **et** une image (une page de portail rendue en 200 resterait sept jours à la place d'une tuile), refuse de perdre une tuile quand le Cache Storage est plein ou refusé (la tuile est rendue quand même), et plafonne le cache par un compte tenu en mémoire (une relecture complète des clés seulement à la première écriture et à chaque plafonnement, qui ramène le cache un dixième sous sa borne).
+
+**La page garde aussi ses tuiles quand le service worker ne tourne pas.** Dans l'application Android (une `WebView`, où il ne tourne pas : voir `WIDGET_ANDROID.md`) et à la première visite, rien ne gardait les tuiles. Le calque du fond de carte (`PersistentTileLayer`, `src/ui/mapBase.ts`) lit alors chaque tuile par `tileCache.ts` dans le **même** `tiles`, avec la même politique et le même horodatage, et la donne à l'image par une adresse `blob:` temporaire. Quand un service worker contrôle la page, c'est le calque ordinaire de Leaflet qui sert (la règle 7 garde déjà tout) ; si le service worker prend la main après le choix du calque, la page continue de lire le cache mais n'y écrit plus (`store: false`) : ses lectures passent par la règle 7, qui écrit déjà.
 
 Navigation :
 
@@ -205,7 +224,7 @@ Le cache des prévisions vit dans IndexedDB, géré par `data/cache/`, pas dans 
 - L'UI a besoin de savoir si une donnée vient du cache et si elle est périmée, pour afficher l'horodatage. Un cache dans le SW rend cette information invisible depuis la page.
 - La déduplication de requêtes concurrentes est déjà faite par `data/queue.ts`.
 
-Hôtes laissés passer (`API_HOSTS` dans `sw.ts`) : les API Open-Meteo, `data.meteostat.net` (relevés de stations) et `public.opendatasoft.com` (vigilance Météo-France republiée). Tout nouvel hôte de données s'y ajoute.
+Hôtes laissés passer (`API_HOSTS` dans `sw.ts`) : les API Open-Meteo, `data.meteostat.net` (relevés de stations), `meteofrance.s3.sbg.io.cloud.ovh.net` (le bucket public où Météo-France dépose ses bulletins de vigilance : la liste d'un jour et le fichier du bulletin), `raw.githubusercontent.com` (le fichier du relais des observations d'aérodromes, renouvelé toutes les demi-heures : un cache du service worker le servirait périmé ; voir ARCHITECTURE.md, §4.9), `api.github.com` (la publication de la dernière APK, lue par l'application Android seulement, §4.13), `public-api.meteofrance.fr` (le bulletin d'avalanche et les observations des stations, lus avec la clé de l'utilisateur dans un en-tête : le service worker n'en garde aucune copie, ni du bulletin ni d'une requête qui porte la clé ; ARCHITECTURE.md, §4.15) et `hubeau.eaufrance.fr` (les stations de mesure des cours d'eau, lues sans clé à l'ouverture du feuillet : une hauteur d'eau périmée servie sans le dire serait pire qu'une absence ; ARCHITECTURE.md, §4.25). Tout nouvel hôte de données s'y ajoute.
 
 Conséquence à assumer : hors ligne, ce n'est pas le SW qui sert la prévision, c'est le repository depuis IndexedDB. Le SW ne garantit que le chargement de l'application elle-même. Cette séparation doit rester nette, et l'agent ne doit pas « améliorer » le SW en y ajoutant un cache d'API.
 
@@ -216,13 +235,15 @@ export async function ensureStorageHeadroom(): Promise<void> {
   if (!navigator.storage?.estimate) return;
   const { usage = 0, quota = 0 } = await navigator.storage.estimate();
   if (quota > 0 && usage / quota > 0.8) {
-    await trimTileCache(150);        // reduit le cache de tuiles
+    await trimTileCaches();          // radar vide, fond de carte ramene a 600 tuiles
     await pruneExpiredForecasts();   // IndexedDB
   }
 }
 ```
 
 Appelé au démarrage de l'application et après chaque écriture importante.
+
+**Purge voulue par l'utilisateur** (Réglages, « Purger les données locales ») : `clearTileCache()` (`src/pwa/storage.ts`) supprime les deux caches de tuiles (`tiles` et `radar`), qui disent quelles zones ont été regardées, et eux seuls ; le refus de l'un n'empêche pas l'effacement de l'autre. Le cache du shell reste : ce sont les fichiers du site, rien de personnel, et sans lui la page ne démarrerait plus hors ligne. Le service worker (ou la page, quand il ne tourne pas) recrée le cache de tuiles à la prochaine tuile.
 
 Persistance : demander `navigator.storage.persist()` une seule fois, après que l'utilisateur a enregistré son premier favori. Demander à froid au premier chargement est refusé par la plupart des navigateurs et gaspille l'unique occasion.
 
@@ -250,7 +271,7 @@ Le texte de l'interface reflète le mode réel et ne promet jamais de temps rée
 Fonctionnement :
 
 1. La page recopie dans IndexedDB (`datasets`, clé `watch.v1|all`, `src/data/cache/watchStore.ts`) les lieux veillés : favoris et lieux portant une règle active, avec les intrants de leur cascade (terrain, vérification en cache, choix manuel), que le service worker ne peut pas recalculer seul (les préférences vivent en `localStorage`).
-2. Sur `periodicsync` (étiquette `releve-veille`), le service worker recharge la prévision de chaque lieu à alertes (4 jours), recalcule la même cascade que la page (`src/ui/cascadeView.ts`, pur), évalue les règles (`domain/alerts.ts`) et lit la vigilance du département (orange et rouge seulement).
+2. Sur `periodicsync` (étiquette `releve-veille`), le service worker commence par **actualiser la prévision des lieux veillés** (voir « Actualisation automatique » ci-dessous), puis lit la prévision de chaque lieu à alertes à travers le cache de la page (`src/data/forecastRepository.ts` : dix jours et un jour passé, comme la page, donc la copie que l'actualisation vient de ranger), recalcule la même cascade que la page (`src/ui/cascadeView.ts`, pur), évalue les règles (`domain/alerts.ts`) et lit la vigilance du département (orange et rouge seulement).
 3. Chaque notification a une clé (règle et première heure franchie, ou phénomène, niveau et début de vigilance) ; une clé déjà notifiée, ou déjà montrée dans la page, n'est pas renotifiée. Les clés sont oubliées après 96 h.
 4. Le titre nomme le lieu et la règle ; le corps nomme le modèle de la valeur (« selon AROME ») ou le bulletin Météo-France : la provenance survit à la notification.
 
@@ -261,6 +282,18 @@ self.addEventListener('notificationclick', (event) => {
   // Ouvre ou ramène au premier plan le relevé du lieu (chemin de même origine seulement).
 });
 ```
+
+### Actualisation automatique de la prévision (K13)
+
+Le réglage « Actualisation automatique » des Réglages (`Preferences.refresh.hours`, dans la sauvegarde) vaut **1 heure** (par défaut), **2 heures** ou **jamais**. Il gouverne trois contextes, que la page recopie dans IndexedDB (`datasets`, clé `refresh.v1|state`, `src/data/cache/refreshStore.ts`) pour ceux qui tournent sans elle :
+
+- **Écran ouvert** (`ui/hooks/useForecast.ts`) : la prévision du lieu affiché est relue à l'échéance (`domain/refresh.ts`, `nextRefreshAt` : la lecture affichée plus le rythme), seulement quand la page est visible et le réseau disponible (`usePageActive`) ; jamais de retour à un écran de chargement. Une relecture qui échoue **laisse l'écran tel qu'il est**, daté, sans bandeau « hors ligne » (la copie périmée que le dépôt rend à sa place n'est pas une lecture), et la suivante attend 15 minutes, ou ce que le service demande après un 429 (de 15 minutes à 6 heures). Un lieu jamais lu qui échoue est retenté de même.
+- **Service worker** (`src/pwa/refreshRun.ts`, appelé en tête de `runWatch`) : la prévision de chaque lieu veillé (favoris d'abord, puis lieux à alerte, **cinq au plus**) est relue **en forçant** la requête, au pas où le navigateur réveille la veille, puis rangée dans le cache de la page ; les instantanés et les notifications qui suivent lisent cette même copie, sans seconde requête. Elle s'arrête à la **première limite d'appels ou au premier échec de réseau** (les lieux suivants échoueraient de même : jamais de rafale hors ligne), et note son passage (`last` : instant, source, lieux essayés, lieux relus, limite d'appels). Réglage sur « jamais » : elle ne fait rien et n'écrit rien ; la veille garde ses lectures ordinaires, par le cache.
+- **Widgets Android** (`src/widget/run.ts`) : chaque calcul relit la prévision de ses lieux en forçant (c'est un relevé frais, daté comme tel) et note son passage avec la source `android`. L'application planifie son travail périodique sur le rythme voulu, ou l'annule (`android/.../RefreshPolicy.kt`, `WidgetScheduler`).
+
+**Ce que chaque plateforme tient, dit à l'écran, jamais promis plus haut** : Android, `WorkManager` ne descend pas sous 15 minutes, choisit le moment (économie d'énergie, Doze) et n'exécute rien sans réseau (contrainte `CONNECTED`) ; Chromium installé, la synchronisation périodique est accordée à un rythme que le navigateur choisit, souvent 12 heures ou plus, quelle que soit la demande (`minInterval` suit le réglage, via `rescheduleWatch`, **seulement quand le réglage change** : s'inscrire de nouveau à chaque ouverture pourrait repousser le prochain réveil) ; Firefox, Safari et iOS : rien application fermée, et les Réglages le disent.
+
+**Écarts consignés** (BACKLOG.md, Écarts constatés) : les lieux récemment ouverts ne sont pas actualisés en arrière-plan (leur liste vit dans `localStorage`, que ni le service worker ni la page sans interface des widgets ne lisent, et les mettre dans la veille leur ferait notifier) ; la veille et les widgets lisent désormais la prévision de la page (dix jours) à la place de leur ancienne requête de quatre jours.
 
 Un message `RELEVE_VEILLE` de la page lance une veille immédiate (après activation, une fois les lieux recopiés) ; le service worker répond `RELEVE_VEILLE_FAITE` aux pages ouvertes, qui relisent l'heure de la dernière veille.
 
@@ -310,7 +343,9 @@ Un message `RELEVE_VEILLE` de la page lance une veille immédiate (après activa
 4. Ne pas appeler `event.respondWith()` de façon conditionnelle après un `await` : la décision d'intercepter doit être synchrone.
 5. Ne pas intercepter les requêtes `chrome-extension:` ni les schémas non `http`.
 6. Ne pas supposer que `caches.match()` retourne rapidement, c'est asynchrone et peut être lent sur un stockage saturé.
-7. Ne pas versionner le cache de tuiles sur le build, cela vide la carte à chaque déploiement.
+7. Ne pas versionner les caches de tuiles sur le build, cela vide la carte à chaque déploiement.
+8. Ne pas ranger le radar et le fond de carte dans le même cache : le radar change à chaque image et chasse le fond de carte.
+9. Ne pas faire écrire deux fois la même tuile par la page et par le service worker : la page n'écrit pas quand un service worker la contrôle (`store: false`).
 
 ## 13. Vérifications avant mise en production
 
