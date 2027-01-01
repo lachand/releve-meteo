@@ -144,6 +144,24 @@ export async function openAllSheets(page: Page): Promise<void> {
 }
 
 /**
+ * Comme `openAllSheets`, mais seulement les feuillets replies qui portent le texte donne (et ceux qui les
+ * enferment, ouverts du plus exterieur au plus interieur). Un essai qui ne lit qu'une phrase n'a pas a
+ * ouvrir toute la page : sur l'accueil cela fait une soixantaine de clics, et sous WebKit, quand les essais
+ * tournent a plusieurs, ils depassent a eux seuls les 30 s de l'essai (snow-screens.spec.ts, CI de 633cf3d :
+ * trois echecs sur trois, et trois sur trois en local avec trois processus). Un clic sans effet (Firefox,
+ * voir `openSheetIn`) se rejoue a la tournee suivante.
+ */
+export async function openSheetsHolding(page: Page, text: RegExp): Promise<void> {
+  const closed = page
+    .locator('details:not([open])', { hasText: text })
+    .locator(':scope > summary:visible');
+  for (let clicks = 0; clicks < 12 && (await closed.count()) > 0; clicks += 1) {
+    await closed.first().click();
+  }
+  await expect(closed).toHaveCount(0);
+}
+
+/**
  * Pose, juste avant un clic sur le resume d'un feuillet, de quoi dire ce qu'il est devenu : le clic est-il
  * arrive au document (en capture, avant l'application), l'application l'a-t-elle traite (en remontee, apres
  * elle : `defaultPrevented`), et l'attribut `open` a-t-il change, puis change encore. Rien n'est garde ailleurs

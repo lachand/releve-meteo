@@ -1,5 +1,5 @@
 import { LYON_URL, stubApis } from './apiStub';
-import { expect, openAllSheets, seedFavourites, tabByLabel, test } from './fixtures';
+import { expect, openSheetsHolding, seedFavourites, tabByLabel, test } from './fixtures';
 
 /*
  * K18 : les ecrans qui comptaient « la pluie » disent ce qui tombe. Meme prevision que snow.spec.ts (la
@@ -33,8 +33,9 @@ test.describe('prevision avec de la neige', () => {
     await expect(panel.getByText('Sortir sans précipitations', { exact: true })).toBeVisible();
     await expect(panel.getByText(/précipitations ou rafales\./)).toBeVisible();
     await expect(panel.getByText('Sortir sans pluie', { exact: true })).toHaveCount(0);
-    // La ligne d'ensemble de « Quand ? » est dans un feuillet replie.
-    await openAllSheets(page);
+    // La ligne d'ensemble de « Quand ? » est dans un feuillet replie : on ouvre celui-la, pas toute la
+    // page (soixante clics, trop pour WebKit sous charge).
+    await openSheetsHolding(page, /scénarios de l’ensemble/);
     // La ligne d'ensemble de « Quand ? » : les membres ne disent pas ce qui tombe.
     await expect(
       panel.getByText(/aucun des \d+\sscénarios de l’ensemble n’annonce de précipitations/),
@@ -65,7 +66,10 @@ test.describe('prevision avec de la neige', () => {
     await page.goto(LYON_URL);
     await expect(page.getByText('Modèle retenu', { exact: true })).toBeVisible({ timeout: 15000 });
     await tabByLabel(page, 'Modèles').click();
-    await openAllSheets(page);
+    await openSheetsHolding(
+      page,
+      /Plus grand écart|annonce des précipitations|colonne « Pluie ou sec J\+1 »/,
+    );
     const panel = page.getByRole('tabpanel');
     await expect(panel.getByText(/Plus grand écart .*\smm\sd’eau\sentre/)).toBeVisible();
     await expect(

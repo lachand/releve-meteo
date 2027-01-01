@@ -14,6 +14,22 @@
 }
 
 /*
+ * Attribution des fonds et des couches : c'est la provenance, elle doit se lire quoi qu'il y ait dessous.
+ * Leaflet la pose sur un blanc a 80 % avec des liens bleus (#0078a8) : sur un fond de carte sombre, ou pas
+ * encore charge, le contraste d'un lien tombait sous 4,5:1. Un fond opaque aux couleurs du theme le garantit
+ * dans chacun ; le lien se distingue du texte par son soulignement, pas par la seule couleur.
+ */
+:global(.leaflet-container .leaflet-control-attribution.leaflet-control) {
+  background: var(--papier-haut);
+  color: var(--encre);
+}
+
+:global(.leaflet-container .leaflet-control-attribution a) {
+  color: var(--encre);
+  text-decoration: underline;
+}
+
+/*
  * Impression : pas de commandes de zoom, fond clair quel que soit le theme ;
  * l'attribution (OpenStreetMap, RainViewer) reste, c'est la provenance.
  */
