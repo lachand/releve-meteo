@@ -10,6 +10,7 @@ Le service worker est le composant le plus coûteux à déboguer en production d
 - Portée `/`. Le fichier doit être servi depuis la racine, jamais depuis `/assets/`.
 - **Pas de Workbox.** La logique est courte et explicite. Une dépendance de plus ici ajoute une couche de comportement implicite exactement là où l'implicite coûte cher.
 - Aucun appel à `skipWaiting()` automatique. Voir section 6.
+- **Dans l'application Android, ce service worker ne s'inscrit pas** (mesuré sur l'émulateur de la CI le 1er janvier 2027 : « An unknown error occurred when fetching the script », car la `WebView` sert la page par `WebViewAssetLoader` sans `ServiceWorkerClient`). Les tuiles de carte y sont gardées par la page (`PersistentTileLayer`, Cache Storage, mêmes noms de caches et mêmes durées que ci-dessous), qui n'a besoin d'aucun service worker ; ce qui demande un service worker (veille du navigateur, téléchargement à l'avance de « Cartes hors ligne ») est absent de l'application. Voir `WIDGET_ANDROID.md` et `BACKLOG.md`, « Écarts constatés », 2027-01-01.
 
 ## 2. Nommage et versionnement des caches
 
