@@ -27,6 +27,7 @@ function verificationInput(state: DatasetState<VerificationReport>): Verificatio
 
 function Card({ card, idBase }: { readonly card: DivergenceCard; readonly idBase: string }) {
   const titleId = `${idBase}-${card.variable}`;
+  const captionId = `${titleId}-caption`;
   return (
     <section className={styles.card} aria-labelledby={titleId}>
       <h3 id={titleId} className={styles.title}>
@@ -36,42 +37,46 @@ function Card({ card, idBase }: { readonly card: DivergenceCard; readonly idBase
         {card.headline}
       </p>
       {card.rows.length > 0 && (
-        <table className={styles.table} data-provenance="forecast">
-          <caption className="visually-hidden">
-            {card.title} annoncée par chaque modèle {card.hourLabel}, du plus haut au plus bas
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Modèle</th>
-              <th scope="col">Maille</th>
-              <th scope="col" className={styles.value}>
-                {card.title}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {card.rows.map((row, index) => (
-              <tr
-                key={row.model}
-                data-extreme={
-                  index === 0 ? 'high' : index === card.rows.length - 1 ? 'low' : undefined
-                }
-                style={{ '--model': modelColorVar(row.model) } as CSSProperties}
-              >
-                <th scope="row" className={styles.model}>
-                  <span className={styles.dot} aria-hidden="true" />
-                  {row.label}
+        // Le tableau defile dans son cadre quand la colonne est trop etroite : il ne deborde jamais de la page.
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        <div className={styles.scroller} role="region" aria-labelledby={captionId} tabIndex={0}>
+          <table className={styles.table} data-provenance="forecast">
+            <caption id={captionId} className="visually-hidden">
+              {card.title} annoncée par chaque modèle {card.hourLabel}, du plus haut au plus bas
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Modèle</th>
+                <th scope="col">Maille</th>
+                <th scope="col" className={styles.value}>
+                  {card.title}
                 </th>
-                <td data-donnee className={styles.mesh}>
-                  {row.mesh}
-                </td>
-                <td data-donnee className={styles.value}>
-                  {row.value}
-                </td>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {card.rows.map((row, index) => (
+                <tr
+                  key={row.model}
+                  data-extreme={
+                    index === 0 ? 'high' : index === card.rows.length - 1 ? 'low' : undefined
+                  }
+                  style={{ '--model': modelColorVar(row.model) } as CSSProperties}
+                >
+                  <th scope="row" className={styles.model}>
+                    <span className={styles.dot} aria-hidden="true" />
+                    {row.label}
+                  </th>
+                  <td data-donnee className={styles.mesh}>
+                    {row.mesh}
+                  </td>
+                  <td data-donnee className={styles.value}>
+                    {row.value}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {card.rain !== null && (
         <p className={styles.line} data-provenance="forecast">

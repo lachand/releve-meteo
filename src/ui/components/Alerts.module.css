@@ -20,6 +20,7 @@
 
 .hits {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-1);
   margin: 0;
   padding-left: var(--esp-4);
@@ -27,6 +28,7 @@
 
 .editor {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-4);
 }
 
@@ -44,6 +46,7 @@
 
 .rules {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-2);
   margin: 0;
   padding: 0;
@@ -109,13 +112,18 @@
 
 .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-1);
+  min-width: 0;
+  max-width: 100%;
   font-size: var(--pas-xs);
   color: var(--encre-faible);
 }
 
 .field select,
 .field input {
+  min-width: 0;
+  max-width: 100%;
   min-height: 44px;
   padding: 0 var(--esp-3);
   border: var(--filet);

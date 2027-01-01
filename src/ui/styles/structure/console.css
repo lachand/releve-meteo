@@ -1,0 +1,353 @@
+/*
+ * Console : la structure (DESIGN.md section 10). Les jetons (couleurs, polices, filets) sont dans
+ * directions.css ; ce fichier place les choses : un rail d'icones a gauche, une barre haute, des tuiles
+ * separees par des traits de 1 px, aucun arrondi, aucune ombre. Il ne cible que les reperes `data-part`
+ * (ui/parts.ts), jamais une classe de composant, et ne vaut qu'a l'ecran : a l'impression, la page garde
+ * la mise en page du carnet avec les jetons clairs de la direction.
+ */
+@media screen {
+  :root[data-direction='console'] {
+    --rail: 76px;
+    --barre: 52px;
+  }
+
+  /* La page : pleine largeur a droite du rail, les tuiles touchent les bords. */
+  :root[data-direction='console'] [data-part='page'] {
+    max-width: none;
+    margin: 0;
+    padding: 0 0 calc(var(--esp-12) * 2);
+  }
+
+  :root[data-direction='console'] [data-part='page']::before {
+    display: none;
+  }
+
+  /* Bandeaux de mise a jour, reglages : ce qui n'a pas de repere garde une marge. */
+  :root[data-direction='console'] [data-part='page'] > :not([data-part]) {
+    margin: var(--esp-4);
+  }
+
+  :root[data-direction='console'] [data-part='main'] {
+    padding-top: 0;
+  }
+
+  :root[data-direction='console'] [data-part='main'] > :not([data-part='stack']) {
+    margin: var(--esp-4);
+  }
+
+  /* Barre haute : le logo a gauche (dans le coin du rail), la recherche, les actions. */
+  :root[data-direction='console'] [data-part='masthead'] {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: var(--barre) auto;
+    column-gap: var(--esp-4);
+    row-gap: 0;
+    padding: 0;
+  }
+
+  /* Le nom de la marque est petit ici : il tient a cote des boutons des 320 px, la barre garde ses deux colonnes. */
+  @media (max-width: 359px) {
+    :root[data-direction='console'] [data-part='masthead'] {
+      grid-template-areas:
+        'brand actions'
+        'search search'
+        'place place';
+    }
+  }
+
+  :root[data-direction='console'] [data-part='brand'] > p {
+    font-family: var(--font-display);
+    font-size: var(--pas-s);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  :root[data-direction='console'] [data-part='brand'] > p > span {
+    display: none;
+  }
+
+  :root[data-direction='console'] [data-part='brand'] {
+    padding-left: var(--esp-4);
+  }
+
+  :root[data-direction='console'] [data-part='search'] {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: 26rem;
+  }
+
+  :root[data-direction='console'] [data-part='buttons'] {
+    margin-left: auto;
+    gap: var(--esp-1);
+  }
+
+  :root[data-direction='console'] [data-part='action'] {
+    border-radius: 0;
+    background: var(--papier-haut);
+  }
+
+  :root[data-direction='console'] [data-part='action']:hover {
+    border-color: var(--marge);
+  }
+
+  /* Bande du lieu : un nom en capitales condensees, ses reperes en chasse fixe a sa droite. */
+  :root[data-direction='console'] [data-part='place'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: end;
+    gap: var(--esp-1) var(--esp-6);
+    padding: var(--esp-4);
+    border-top: var(--filet);
+    border-bottom: var(--filet);
+  }
+
+  :root[data-direction='console'] [data-part='place-name'] {
+    font-weight: 600;
+    font-size: clamp(2rem, 5vw, 2.75rem);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  :root[data-direction='console'] [data-part='place-meta'],
+  :root[data-direction='console'] [data-part='dateline'] {
+    margin: 0;
+    font-family: var(--font-donnee);
+    font-size: var(--pas-xs);
+    font-style: normal;
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--encre-faible);
+  }
+
+  /* Tuiles : un trait a droite et en dessous de chacune, rien d'autre. */
+  :root[data-direction='console'] [data-part='stack'] {
+    gap: 0;
+  }
+
+  :root[data-direction='console'] [data-part='sheet'] {
+    padding: var(--esp-4) calc(var(--u) * 5);
+    border: 0;
+    border-right: var(--filet);
+    border-bottom: var(--filet);
+    border-radius: 0;
+    box-shadow: none;
+    align-content: start;
+    scroll-margin-top: var(--esp-4);
+  }
+
+  /* Deux feuillets cote a cote (« Deux prochaines heures », « Phenomenes ») : les traits se rejoignent. */
+  :root[data-direction='console'] [data-part='stack'] > :not([data-part]) {
+    gap: 0;
+    align-items: stretch;
+  }
+
+  :root[data-direction='console'] [data-part='sheet-head'] {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  :root[data-direction='console'] [data-part='sheet-title'] {
+    font-size: 1.0625rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  :root[data-direction='console'] [data-sheet='now'] {
+    border-top: 0;
+  }
+
+  /* Le modele retenu : un cadre a plat, a la couleur du modele, sans l'inclinaison du tampon. */
+  :root[data-direction='console'] [data-part='stamp'] {
+    align-items: flex-start;
+    border: 1px solid var(--stamp);
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    text-align: left;
+    transform: none;
+  }
+
+  :root[data-direction='console'] [data-part='now-margin'] {
+    border-left: var(--filet);
+  }
+
+  :root[data-direction='console'] [data-part='now-temperature'] {
+    letter-spacing: -0.04em;
+  }
+
+  :root[data-direction='console'] [data-part='now-readings'] {
+    border-top: var(--filet);
+  }
+
+  :root[data-direction='console'] [data-part='footer'] {
+    margin-top: 0;
+    padding: var(--esp-4);
+    border-top: 0;
+  }
+
+  /* Rail : six icones, leur mot court dessous, une barre ambre a gauche de l'onglet ouvert. */
+  @media (min-width: 640px) {
+    :root[data-direction='console'] [data-part='page'] {
+      padding-left: var(--rail);
+    }
+
+    :root[data-direction='console'] [data-part='brand'] {
+      position: fixed;
+      z-index: 31;
+      top: 0;
+      left: 0;
+      width: var(--rail);
+      height: var(--barre);
+      justify-content: center;
+      padding: 0;
+      border-bottom: var(--filet);
+    }
+
+    :root[data-direction='console'] [data-part='brand'] > p {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    :root[data-direction='console'] [data-part='tabs'] {
+      position: fixed;
+      z-index: 30;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: var(--rail);
+      margin: 0;
+      padding: var(--barre) 0 0;
+      background: var(--papier-creux);
+      border-right: var(--filet);
+      border-bottom: 0;
+      backdrop-filter: none;
+      overflow-y: auto;
+    }
+
+    :root[data-direction='console'] [data-part='tablist'] {
+      flex-direction: column;
+      gap: 0;
+      overflow: visible;
+    }
+
+    :root[data-direction='console'] [data-part='tab'] {
+      position: relative;
+      display: grid;
+      justify-items: center;
+      align-content: center;
+      gap: 6px;
+      width: 100%;
+      min-height: 64px;
+      margin: 0;
+      padding: var(--esp-2) 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      font-size: 0.59375rem;
+      letter-spacing: 0.1em;
+    }
+
+    :root[data-direction='console'] [data-part='tab'][aria-selected='true'] {
+      background: var(--papier-haut);
+      color: var(--marge);
+      box-shadow: inset 3px 0 0 var(--marge);
+      transform: none;
+    }
+
+    :root[data-direction='console'] [data-part='tab']:hover {
+      color: var(--encre);
+    }
+
+    :root[data-direction='console'] [data-part='tab'][aria-selected='true']:hover {
+      color: var(--marge);
+    }
+
+    :root[data-direction='console'] [data-part='tab-icon'] {
+      display: inline-flex;
+    }
+
+    :root[data-direction='console'] [data-part='tab-label'] {
+      display: inline;
+    }
+
+    :root[data-direction='console'] [data-part='tab-name'] {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  /* Petit ecran : la barre basse du carnet, en traits de 1 px et en capitales condensees. */
+  @media (max-width: 639px) {
+    :root[data-direction='console'] [data-part='tabs'] {
+      background: var(--papier-creux);
+      border-top: var(--filet);
+    }
+
+    :root[data-direction='console'] [data-part='tab'] {
+      font-size: 0.5625rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    :root[data-direction='console'] [data-part='tab'][aria-selected='true'] {
+      background: var(--papier-haut);
+      color: var(--marge);
+    }
+
+    :root[data-direction='console'] [data-part='place'] {
+      padding: var(--esp-3) var(--esp-4);
+    }
+
+    :root[data-direction='console'] [data-part='masthead'] {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: none;
+    }
+
+    :root[data-direction='console'] [data-part='brand'] {
+      min-height: var(--barre);
+    }
+
+    :root[data-direction='console'] [data-part='search'] {
+      max-width: none;
+      margin: 0 var(--esp-4) var(--esp-3);
+    }
+  }
+
+  /* Bureau : le lieu tient sur une ligne et les tuiles se rangent par deux. */
+  @media (min-width: 1024px) {
+    :root[data-direction='console'] [data-part='place'] {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    :root[data-direction='console'] [data-part='dateline'] {
+      text-align: right;
+    }
+  }
+
+  @media (min-width: 1200px) {
+    /* Deux colonnes de tuiles, comme un journal : chaque tuile garde sa hauteur, aucun trou. */
+    :root[data-direction='console'] [data-part='stack'] {
+      display: block;
+      columns: 2;
+      column-gap: 0;
+    }
+
+    :root[data-direction='console'] [data-part='stack'] > * {
+      break-inside: avoid;
+    }
+
+    /* Bandeaux, paires de feuillets, « Maintenant » et feuillets larges : toute la largeur. */
+    :root[data-direction='console'] [data-part='stack'] > :not([data-part='sheet']),
+    :root[data-direction='console'] [data-part='stack'] > [data-sheet] {
+      column-span: all;
+    }
+  }
+}

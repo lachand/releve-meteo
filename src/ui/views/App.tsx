@@ -62,9 +62,13 @@ import type { StationObsAccess } from '../stationObsView';
 import { forecastFailureSentence } from '../failurePresentation';
 import { formatCompact, formatLongDate } from '../format';
 import { failureText } from '../lazyFailure';
-import { PrintIcon } from '../tabIcons';
+import { FavouriteMark, PrintIcon, SettingsMark } from '../tabIcons';
+import { ActionLabel } from '../components/ActionLabel';
+import { DirectionContext } from '../directionContext';
+import { part } from '../parts';
 import { useAppliedReading } from '../hooks/useAppliedReading';
 import { useAndroidBars } from '../hooks/useAndroidBars';
+import { useAppliedDirection } from '../hooks/useAppliedDirection';
 import { useAppliedTheme } from '../hooks/useAppliedTheme';
 import { useCascadeView } from '../hooks/useCascadeView';
 import { useConfidenceView } from '../hooks/useConfidenceView';
@@ -84,6 +88,7 @@ import { usePreferences } from '../hooks/usePreferences';
 import { useRecentPlaces } from '../hooks/useRecentPlaces';
 import { useServiceWorkerUpdate } from '../hooks/useServiceWorkerUpdate';
 import { useTerrain } from '../hooks/useTerrain';
+import { useThemeColorMeta } from '../hooks/useThemeColorMeta';
 import { useWelcomeCards } from '../hooks/useWelcomeCards';
 import { TERRAIN_KIND_LABELS } from '../modelPresentation';
 import { explainSelection } from '../selectionExplanation';
@@ -358,8 +363,12 @@ export function App() {
   });
   const confidence = useConfidenceView(bundle, terrain);
 
+  // Le theme et la direction se posent sur <html> AVANT que les deux lecteurs de couleur (barres Android,
+  // barre du navigateur) relisent le fond de la page : les effets tournent dans l'ordre des appels.
   useAppliedTheme(preferences.preferences.theme);
-  useAndroidBars(preferences.preferences.theme);
+  useAppliedDirection(preferences.preferences.direction);
+  useAndroidBars(preferences.preferences.theme, preferences.preferences.direction);
+  useThemeColorMeta(preferences.preferences.theme, preferences.preferences.direction);
   useAppliedReading(preferences.preferences.display.quick);
 
   // Raccourci « Ma position » du manifeste : `?geo=1` localise au demarrage.
@@ -654,330 +663,346 @@ export function App() {
   const metaPlace = resolvedPlace ?? place;
 
   return (
-    <div className={styles.page}>
-      <a className={styles.skip} href="#contenu">
-        Aller au relevé
-      </a>
-      {updateAvailable && <UpdateBanner onRefresh={applyUpdate} />}
-      {!updateAvailable && installAvailable && !installDismissed && (
-        <InstallPrompt
-          onInstall={() => {
-            void promptInstall();
-          }}
-          onDismiss={() => setInstallDismissed(true)}
-        />
-      )}
-      {!settingsOpen &&
-        apkUpdate.installed !== null &&
-        apkUpdate.offer?.showBanner === true &&
-        apkUpdate.offer.newer !== null && (
-          <ApkUpdateBanner
-            installed={apkUpdate.installed}
-            newer={apkUpdate.offer.newer}
-            onPostpone={() => {
-              apkUpdate.postpone();
-              // Le bandeau disparait avec le bouton qui avait le focus : il revient en haut du contenu.
-              titleRef.current?.focus();
+    <DirectionContext.Provider value={preferences.preferences.direction}>
+      <div className={styles.page} {...part('page')}>
+        <a className={styles.skip} href="#contenu">
+          Aller au relevé
+        </a>
+        {updateAvailable && <UpdateBanner onRefresh={applyUpdate} />}
+        {!updateAvailable && installAvailable && !installDismissed && (
+          <InstallPrompt
+            onInstall={() => {
+              void promptInstall();
             }}
+            onDismiss={() => setInstallDismissed(true)}
+          />
+        )}
+        {!settingsOpen &&
+          apkUpdate.installed !== null &&
+          apkUpdate.offer?.showBanner === true &&
+          apkUpdate.offer.newer !== null && (
+            <ApkUpdateBanner
+              installed={apkUpdate.installed}
+              newer={apkUpdate.offer.newer}
+              onPostpone={() => {
+                apkUpdate.postpone();
+                // Le bandeau disparait avec le bouton qui avait le focus : il revient en haut du contenu.
+                titleRef.current?.focus();
+              }}
+            />
+          )}
+
+        <header className={styles.masthead} {...part('masthead')}>
+          <div className={styles.brand} {...part('brand')}>
+            <img src="/icons/mark.svg" alt="" width={28} height={28} className={styles.mark} />
+            <p className={styles.brandName}>
+              Relevé <span className={styles.brandSub}>carnet météorologique</span>
+            </p>
+          </div>
+          <div className={styles.actions} {...part('actions')}>
+            <div className={styles.searchColumn} {...part('search')}>
+              <PlaceSearch
+                onSelect={setPlace}
+                recents={recentPlacesToShow(
+                  recentPlaces.recents,
+                  preferences.preferences.favourites,
+                  place?.id ?? null,
+                )}
+                onClearRecents={recentPlaces.clear}
+              />
+            </div>
+            <div className={styles.buttons} {...part('buttons')}>
+              {place !== null && (
+                <button
+                  type="button"
+                  className={styles.iconButton}
+                  {...part('action')}
+                  data-action="favori"
+                  aria-pressed={isFavourite}
+                  // Le lieu de la prevision, pas celui demande : un lieu ouvert sans altitude (position,
+                  // lien partage, point de carte) est a 0 m jusqu'a la reponse du modele, qui lit la vraie.
+                  onClick={() =>
+                    isFavourite
+                      ? preferences.removeFavourite(place.id)
+                      : preferences.addFavourite(bundle?.place ?? place)
+                  }
+                  aria-label={isFavourite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                  title={isFavourite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                >
+                  <FavouriteMark filled={isFavourite} />
+                  <ActionLabel>Favori</ActionLabel>
+                </button>
+              )}
+              {place !== null && (
+                <ShareButton
+                  className={styles.iconButton}
+                  title={place.alias ?? place.name}
+                  headerAction="Partager"
+                  url={`${window.location.origin}${window.location.pathname}${sharedPlaceSearch(place, searchView, preferred)}`}
+                />
+              )}
+              {place !== null && (
+                <button
+                  type="button"
+                  className={styles.iconButton}
+                  {...part('action')}
+                  data-action="imprimer"
+                  onClick={() => window.print()}
+                  aria-label="Imprimer le relevé"
+                  title="Imprimer le relevé"
+                >
+                  <PrintIcon />
+                  <ActionLabel>Imprimer</ActionLabel>
+                </button>
+              )}
+              <button
+                type="button"
+                className={styles.iconButton}
+                {...part('action')}
+                data-action="reglages"
+                onClick={() => setSettingsOpen((open) => !open)}
+                aria-label="Réglages"
+                aria-expanded={settingsOpen}
+                title="Réglages"
+              >
+                <SettingsMark />
+                <ActionLabel>Réglages</ActionLabel>
+              </button>
+            </div>
+          </div>
+          {place !== null && (
+            <div className={styles.placeBlock} {...part('place')}>
+              <h1 ref={titleRef} tabIndex={-1} className={styles.placeName} {...part('place-name')}>
+                {displayName}
+              </h1>
+              <p className={styles.placeMeta} {...part('place-meta')}>
+                {[
+                  place.admin,
+                  metaPlace === null ? null : `${Math.round(metaPlace.elevation)} m`,
+                  terrain !== null ? TERRAIN_KIND_LABELS[terrain.kind] : null,
+                  coordinates(place),
+                ]
+                  .filter((value): value is string => value !== null)
+                  .join(' · ')}
+              </p>
+              {vm !== null && (
+                <p className={styles.printOnly}>
+                  Feuille de registre, imprimée le {formatLongDate(vm.today)}. Les valeurs sont des
+                  prévisions ou des estimations, jamais des mesures, sauf celles attribuées à une
+                  station.
+                </p>
+              )}
+              {bundle !== null && (
+                <p className={styles.dateline} {...part('dateline')}>
+                  Relevé du {formatLongDate(localIsoFromUtc(bundle.fetchedAt))}
+                </p>
+              )}
+            </div>
+          )}
+        </header>
+
+        {settingsOpen && (
+          <Settings
+            preferences={preferences.preferences}
+            onSetWindUnit={preferences.setWindUnit}
+            onSetTheme={preferences.setTheme}
+            onSetDirection={preferences.setDirection}
+            onSetQuickReading={preferences.setQuickReading}
+            onSetRefreshHours={preferences.setRefreshHours}
+            onRestored={() => window.location.reload()}
+            onSetPeakKwp={preferences.setPeakKwp}
+            onSetMeteoFranceKey={preferences.setMeteoFranceKey}
+            onSetMeteoFranceObservationsKey={preferences.setMeteoFranceObservationsKey}
+            onPurge={async () => {
+              await preferences.purgeLocalData();
+              // Comme au premier lancement : les cartes d'explication reviennent.
+              welcome.reset();
+            }}
+            onClose={() => setSettingsOpen(false)}
+            watch={watch}
+            apkUpdate={apkUpdate}
           />
         )}
 
-      <header className={styles.masthead}>
-        <div className={styles.brand}>
-          <img src="/icons/mark.svg" alt="" width={28} height={28} className={styles.mark} />
-          <p className={styles.brandName}>
-            Relevé <span className={styles.brandSub}>carnet météorologique</span>
-          </p>
-        </div>
-        <div className={styles.actions}>
-          <div className={styles.searchColumn}>
-            <PlaceSearch
-              onSelect={setPlace}
-              recents={recentPlacesToShow(
-                recentPlaces.recents,
-                preferences.preferences.favourites,
-                place?.id ?? null,
-              )}
-              onClearRecents={recentPlaces.clear}
-            />
-          </div>
-          <div className={styles.buttons}>
-            {place !== null && (
-              <button
-                type="button"
-                className={styles.iconButton}
-                aria-pressed={isFavourite}
-                // Le lieu de la prevision, pas celui demande : un lieu ouvert sans altitude (position,
-                // lien partage, point de carte) est a 0 m jusqu'a la reponse du modele, qui lit la vraie.
-                onClick={() =>
-                  isFavourite
-                    ? preferences.removeFavourite(place.id)
-                    : preferences.addFavourite(bundle?.place ?? place)
-                }
-                aria-label={isFavourite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-                title={isFavourite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-              >
-                {isFavourite ? '★' : '☆'}
-              </button>
-            )}
-            {place !== null && (
-              <ShareButton
-                className={styles.iconButton}
-                title={place.alias ?? place.name}
-                url={`${window.location.origin}${window.location.pathname}${sharedPlaceSearch(place, searchView, preferred)}`}
+        {!settingsOpen && place !== null && (
+          <Tabs
+            items={TABS}
+            active={view}
+            onChange={setView}
+            label="Sections du relevé"
+            idPrefix="releve"
+          />
+        )}
+
+        {!settingsOpen && (
+          <main
+            id="contenu"
+            ref={contentRef}
+            tabIndex={-1}
+            className={styles.main}
+            {...part('main')}
+            // La vue montree : l'echelle agrandie de la lecture rapide ne vaut que pour l'accueil (tokens.css).
+            data-vue={place === null ? 'accueil' : view}
+          >
+            {/* L'accueil seulement : l'accueil de recherche, ou l'onglet Aujourd'hui d'un lieu. */}
+            {(place === null || view === 'jour') && (
+              <WelcomeCards
+                cards={welcome.cards}
+                onClose={welcome.close}
+                onCloseAll={welcome.closeAll}
+                onAllClosed={focusContent}
               />
             )}
-            {place !== null && (
-              <button
-                type="button"
-                className={styles.iconButton}
-                onClick={() => window.print()}
-                aria-label="Imprimer le relevé"
-                title="Imprimer le relevé"
-              >
-                <PrintIcon />
-              </button>
-            )}
-            <button
-              type="button"
-              className={styles.iconButton}
-              onClick={() => setSettingsOpen((open) => !open)}
-              aria-label="Réglages"
-              aria-expanded={settingsOpen}
-              title="Réglages"
-            >
-              ⚙
-            </button>
-          </div>
-        </div>
-        {place !== null && (
-          <div className={styles.placeBlock}>
-            <h1 ref={titleRef} tabIndex={-1} className={styles.placeName}>
-              {displayName}
-            </h1>
-            <p className={styles.placeMeta}>
-              {[
-                place.admin,
-                metaPlace === null ? null : `${Math.round(metaPlace.elevation)} m`,
-                terrain !== null ? TERRAIN_KIND_LABELS[terrain.kind] : null,
-                coordinates(place),
-              ]
-                .filter((value): value is string => value !== null)
-                .join(' · ')}
-            </p>
-            {vm !== null && (
-              <p className={styles.printOnly}>
-                Feuille de registre, imprimée le {formatLongDate(vm.today)}. Les valeurs sont des
-                prévisions ou des estimations, jamais des mesures, sauf celles attribuées à une
-                station.
-              </p>
-            )}
-            {bundle !== null && (
-              <p className={styles.dateline}>
-                Relevé du {formatLongDate(localIsoFromUtc(bundle.fetchedAt))}
-              </p>
-            )}
-          </div>
-        )}
-      </header>
-
-      {settingsOpen && (
-        <Settings
-          preferences={preferences.preferences}
-          onSetWindUnit={preferences.setWindUnit}
-          onSetTheme={preferences.setTheme}
-          onSetQuickReading={preferences.setQuickReading}
-          onSetRefreshHours={preferences.setRefreshHours}
-          onRestored={() => window.location.reload()}
-          onSetPeakKwp={preferences.setPeakKwp}
-          onSetMeteoFranceKey={preferences.setMeteoFranceKey}
-          onSetMeteoFranceObservationsKey={preferences.setMeteoFranceObservationsKey}
-          onPurge={async () => {
-            await preferences.purgeLocalData();
-            // Comme au premier lancement : les cartes d'explication reviennent.
-            welcome.reset();
-          }}
-          onClose={() => setSettingsOpen(false)}
-          watch={watch}
-          apkUpdate={apkUpdate}
-        />
-      )}
-
-      {!settingsOpen && place !== null && (
-        <Tabs
-          items={TABS}
-          active={view}
-          onChange={setView}
-          label="Sections du relevé"
-          idPrefix="releve"
-        />
-      )}
-
-      {!settingsOpen && (
-        <main
-          id="contenu"
-          ref={contentRef}
-          tabIndex={-1}
-          className={styles.main}
-          // La vue montree : l'echelle agrandie de la lecture rapide ne vaut que pour l'accueil (tokens.css).
-          data-vue={place === null ? 'accueil' : view}
-        >
-          {/* L'accueil seulement : l'accueil de recherche, ou l'onglet Aujourd'hui d'un lieu. */}
-          {(place === null || view === 'jour') && (
-            <WelcomeCards
-              cards={welcome.cards}
-              onClose={welcome.close}
-              onCloseAll={welcome.closeAll}
-              onAllClosed={focusContent}
-            />
-          )}
-          {place === null && (
-            <div className={styles.emptyState}>
-              <p className={styles.emptyTitle}>Aucun lieu au carnet.</p>
-              <p>
-                Cherchez une commune de France métropolitaine, ou utilisez votre position, pour
-                ouvrir son relevé : le meilleur modèle y est choisi automatiquement, et justifié.
-              </p>
-              {geolocation.isSupported && (
-                <button
-                  type="button"
-                  className={styles.primaryAction}
-                  onClick={geolocation.locate}
-                  disabled={geolocation.state.status === 'loading'}
-                >
-                  Utiliser ma position
-                </button>
-              )}
-              {geolocation.state.status === 'error' && (
-                <p role="alert">{geolocation.state.message}</p>
-              )}
-              <ol className={styles.howto} aria-label="Comment lire ce carnet">
-                <li>
-                  Plusieurs modèles de prévision sont comparés ; celui qui convient le mieux au lieu
-                  est choisi, et le choix est justifié.
-                </li>
-                <li>
-                  Chaque valeur dit d’où elle vient : prévision d’un modèle nommé, estimation, ou
-                  mesure d’une station.
-                </li>
-                <li>
-                  Les modèles sont notés contre les mesures des stations voisines. La veille en
-                  arrière-plan, facultative, se règle dans les réglages.
-                </li>
-              </ol>
-              <div className={styles.examples}>
-                <p className="note">
-                  Ou ouvrir un lieu d’exemple, chacun sur un terrain différent :
+            {place === null && (
+              <div className={styles.emptyState}>
+                <p className={styles.emptyTitle}>Aucun lieu au carnet.</p>
+                <p>
+                  Cherchez une commune de France métropolitaine, ou utilisez votre position, pour
+                  ouvrir son relevé : le meilleur modèle y est choisi automatiquement, et justifié.
                 </p>
-                <ul>
-                  {EXAMPLE_PLACES.map((example) => (
-                    <li key={example.place.id}>
-                      <button
-                        type="button"
-                        aria-label={`${example.place.name}, ${example.terrain}`}
-                        onClick={() => setPlace(example.place)}
-                      >
-                        {example.place.name}
-                        <span>{example.terrain}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                {geolocation.isSupported && (
+                  <button
+                    type="button"
+                    className={styles.primaryAction}
+                    onClick={geolocation.locate}
+                    disabled={geolocation.state.status === 'loading'}
+                  >
+                    Utiliser ma position
+                  </button>
+                )}
+                {geolocation.state.status === 'error' && (
+                  <p role="alert">{geolocation.state.message}</p>
+                )}
+                <ol className={styles.howto} aria-label="Comment lire ce carnet">
+                  <li>
+                    Plusieurs modèles de prévision sont comparés ; celui qui convient le mieux au
+                    lieu est choisi, et le choix est justifié.
+                  </li>
+                  <li>
+                    Chaque valeur dit d’où elle vient : prévision d’un modèle nommé, estimation, ou
+                    mesure d’une station.
+                  </li>
+                  <li>
+                    Les modèles sont notés contre les mesures des stations voisines. La veille en
+                    arrière-plan, facultative, se règle dans les réglages.
+                  </li>
+                </ol>
+                <div className={styles.examples}>
+                  <p className="note">
+                    Ou ouvrir un lieu d’exemple, chacun sur un terrain différent :
+                  </p>
+                  <ul>
+                    {EXAMPLE_PLACES.map((example) => (
+                      <li key={example.place.id}>
+                        <button
+                          type="button"
+                          aria-label={`${example.place.name}, ${example.terrain}`}
+                          onClick={() => setPlace(example.place)}
+                        >
+                          {example.place.name}
+                          <span>{example.terrain}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {place !== null && forecastState?.status === 'loading' && (
-            <div
-              className={styles.loading}
-              role="status"
-              aria-busy="true"
-              aria-label="Chargement de la prévision"
-            >
-              <div className={styles.skeleton} />
-              <div className={styles.skeletonShort} />
-              <p className="note">Interrogation de sept modèles de prévision…</p>
-            </div>
-          )}
-
-          {place !== null && forecastState?.status === 'error' && (
-            <div className={styles.errorState} role="alert">
-              <p className={styles.emptyTitle}>Prévision indisponible.</p>
-              <p>{forecastFailureSentence(forecastState.failure, forecastState.failedAt)}</p>
-              <button type="button" onClick={() => setPlace({ ...place })}>
-                Réessayer
-              </button>
-            </div>
-          )}
-
-          {vm !== null && forecastState?.status === 'ready' && (
-            <>
-              {forecastState.result.stale && (
-                <p className={styles.staleBanner}>
-                  Hors ligne · Relevé du {formatFetchedAt(vm.bundle.fetchedAt)}, se met à jour dès
-                  que le réseau revient
-                </p>
-              )}
+            {place !== null && forecastState?.status === 'loading' && (
               <div
-                role="tabpanel"
-                id={`releve-panel-${view}`}
-                aria-labelledby={`releve-tab-${view}`}
-                className={styles.panel}
+                className={styles.loading}
+                role="status"
+                aria-busy="true"
+                aria-label="Chargement de la prévision"
               >
-                <LazyBoundary
-                  key={view}
-                  failure={failureText('Cet onglet')}
-                  fallback={
-                    <div
-                      className={styles.loading}
-                      role="status"
-                      aria-busy="true"
-                      aria-label="Chargement"
-                    >
-                      <div className={styles.skeleton} />
-                    </div>
-                  }
-                >
-                  {view === 'jour' && <TodayView vm={vm} />}
-                  {view === 'heures' && <HoursView vm={vm} />}
-                  {view === 'jours' && <DaysView vm={vm} drift={drift} />}
-                  {view === 'carte' && <MapView vm={vm} />}
-                  {view === 'modeles' && <ModelsView vm={vm} />}
-                  {view === 'fiabilite' && <ReliabilityView vm={vm} rainRevision={rainRevision} />}
-                </LazyBoundary>
+                <div className={styles.skeleton} />
+                <div className={styles.skeletonShort} />
+                <p className="note">Interrogation de sept modèles de prévision…</p>
               </div>
-            </>
-          )}
-        </main>
-      )}
+            )}
 
-      {!settingsOpen && (
-        <PlaceSwitcher
-          favourites={preferences.preferences.favourites}
-          activePlaceId={place?.id ?? null}
-          onSelect={setPlace}
-          onReorder={preferences.reorderFavourites}
-          onRemove={preferences.removeFavourite}
-          onRename={preferences.setAlias}
-        />
-      )}
+            {place !== null && forecastState?.status === 'error' && (
+              <div className={styles.errorState} role="alert">
+                <p className={styles.emptyTitle}>Prévision indisponible.</p>
+                <p>{forecastFailureSentence(forecastState.failure, forecastState.failedAt)}</p>
+                <button type="button" onClick={() => setPlace({ ...place })}>
+                  Réessayer
+                </button>
+              </div>
+            )}
 
-      <footer className={styles.footer}>
-        <p>
-          Prévisions Open-Meteo (Météo-France, DWD, ECMWF, NOAA), observations Meteostat, réanalyse
-          ERA5 et qualité de l’air Copernicus, radar RainViewer, éclairs EUMETSAT, fonds
-          OpenStreetMap.
-        </p>
-        <p>
-          <a href="/lire.html">Comment lire Relevé</a>
-          {' · '}
-          <a href="/sources.html">Sources, licences et méthode</a>
-          {' · '}
-          <a href="/accessibilite.html">Accessibilité</a>
-          {' · '}
-          <a href="/confidentialite.html">Confidentialité</a>
-        </p>
-      </footer>
-    </div>
+            {vm !== null && forecastState?.status === 'ready' && (
+              <>
+                {forecastState.result.stale && (
+                  <p className={styles.staleBanner}>
+                    Hors ligne · Relevé du {formatFetchedAt(vm.bundle.fetchedAt)}, se met à jour dès
+                    que le réseau revient
+                  </p>
+                )}
+                <div
+                  role="tabpanel"
+                  id={`releve-panel-${view}`}
+                  aria-labelledby={`releve-tab-${view}`}
+                  className={styles.panel}
+                >
+                  <LazyBoundary
+                    key={view}
+                    failure={failureText('Cet onglet')}
+                    fallback={
+                      <div
+                        className={styles.loading}
+                        role="status"
+                        aria-busy="true"
+                        aria-label="Chargement"
+                      >
+                        <div className={styles.skeleton} />
+                      </div>
+                    }
+                  >
+                    {view === 'jour' && <TodayView vm={vm} />}
+                    {view === 'heures' && <HoursView vm={vm} />}
+                    {view === 'jours' && <DaysView vm={vm} drift={drift} />}
+                    {view === 'carte' && <MapView vm={vm} />}
+                    {view === 'modeles' && <ModelsView vm={vm} />}
+                    {view === 'fiabilite' && (
+                      <ReliabilityView vm={vm} rainRevision={rainRevision} />
+                    )}
+                  </LazyBoundary>
+                </div>
+              </>
+            )}
+          </main>
+        )}
+
+        {!settingsOpen && (
+          <PlaceSwitcher
+            favourites={preferences.preferences.favourites}
+            activePlaceId={place?.id ?? null}
+            onSelect={setPlace}
+            onReorder={preferences.reorderFavourites}
+            onRemove={preferences.removeFavourite}
+            onRename={preferences.setAlias}
+          />
+        )}
+
+        <footer className={styles.footer} {...part('footer')}>
+          <p>
+            Prévisions Open-Meteo (Météo-France, DWD, ECMWF, NOAA), observations Meteostat,
+            réanalyse ERA5 et qualité de l’air Copernicus, radar RainViewer, éclairs EUMETSAT, fonds
+            OpenStreetMap.
+          </p>
+          <p>
+            <a href="/lire.html">Comment lire Relevé</a>
+            {' · '}
+            <a href="/sources.html">Sources, licences et méthode</a>
+            {' · '}
+            <a href="/accessibilite.html">Accessibilité</a>
+            {' · '}
+            <a href="/confidentialite.html">Confidentialité</a>
+          </p>
+        </footer>
+      </div>
+    </DirectionContext.Provider>
   );
 }

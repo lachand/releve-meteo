@@ -3,6 +3,13 @@
  * Papier de registre crème, encre bleu-noir de stylo-plume, filet de marge
  * rouge. La couleur reste réservée aux modèles (Okabe-Ito, ajustés pour
  * tenir l'AA sur le papier crème).
+ *
+ * C'est la direction visuelle d'origine, « carnet » : aucun attribut sur <html>.
+ * Les autres directions (console, gazette, ciel, lisible) redéfinissent
+ * les mêmes jetons dans directions.css, chargé après ce fichier (DESIGN.md
+ * section 10). Le sélecteur [data-preview-direction] sert aux aperçus des
+ * réglages : un élément qui le porte reprend les jetons de sa direction, clairs
+ * ou sombres selon le thème, sans que la page change.
  */
 
 @font-face {
@@ -51,7 +58,8 @@
   font-display: swap;
 }
 
-:root {
+:root,
+[data-preview-direction='carnet'] {
   color-scheme: light;
 
   /* Surfaces : papier de registre */
@@ -119,7 +127,13 @@
   --rose-3: #9a7340;
   --rose-4: #5a3c18;
 
+  /* Titres : la police change avec la direction visuelle. */
   --font-titre: 'EB Garamond', 'Iowan Old Style', Georgia, serif;
+  /*
+   * Annotations du météorologue (italique de la serif) : la même dans toutes les directions. La note qui
+   * justifie le choix d'un modèle est un encodage de DESIGN.md section 5, pas un habillage.
+   */
+  --font-note: 'EB Garamond', 'Iowan Old Style', Georgia, serif;
   --font-display: 'IBM Plex Sans Condensed', system-ui, sans-serif;
   --font-corps: 'IBM Plex Sans', system-ui, sans-serif;
   --font-donnee: 'IBM Plex Mono', ui-monospace, monospace;
@@ -141,9 +155,14 @@
   --esp-12: calc(var(--u) * 12); /* 48px */
 
   --rayon: 2px; /* quasi nul : c'est un relevé, pas une carte de visite */
+  --rayon-feuillet: 2px; /* le feuillet et les grandes surfaces : un rayon à part pour les directions arrondies */
   --filet: 1px solid var(--grille);
   --filet-encre: 1px solid var(--encre);
+  /* Filet de marge du registre, à gauche de la colonne sur grand écran (App.module.css) : un ornement du carnet. */
+  --filet-marge: 1.5px solid color-mix(in srgb, var(--marge) 70%, transparent);
   --ombre-feuillet: 0 1px 0 rgb(60 45 20 / 6%), 0 8px 24px -16px rgb(60 45 20 / 30%);
+  /* Fond de carte : gris sépia, pour que les couches de données ressortent (mapBase.module.css). */
+  --carte-filtre: grayscale(1) sepia(0.28) contrast(0.92) brightness(1.03);
   --largeur-max: 1180px;
 
   --duree-courte: 150ms;
@@ -178,9 +197,14 @@
  * laisse l'auto sombre l'emporter tant que rien ne force le clair, et le
  * bloc [data-theme='dark'] force le sombre même sur un système clair.
  * Sombre : « carnet de nuit », encre claire sur papier bleu-noir.
+ *
+ * Les jetons sombres ne valent qu'à l'écran (@media screen) : à l'impression,
+ * l'encre claire du thème sombre sortait sur le blanc de l'imprimante (1,3:1).
+ * Le papier clair de la direction choisie s'imprime, quel que soit le thème.
  */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']),
+  :root:not([data-theme='light']) [data-preview-direction='carnet'] {
     color-scheme: dark;
     --papier: #131920;
     --papier-haut: #1a222b;
@@ -215,44 +239,49 @@
     --rose-3: #a8854f;
     --rose-4: #e2c287;
     --ombre-feuillet: 0 1px 0 rgb(0 0 0 / 30%), 0 8px 24px -16px rgb(0 0 0 / 70%);
+    --carte-filtre: grayscale(1) invert(0.9) sepia(0.2) contrast(0.85) brightness(0.85);
   }
 }
 
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --papier: #131920;
-  --papier-haut: #1a222b;
-  --papier-creux: #0f141a;
-  --grille: #2f3a45;
-  --grille-faible: #232c36;
-  --encre: #e8e1d2;
-  --encre-faible: #a39a8b;
-  --marge: #e0715f;
-  --arome: #5ab0e8;
-  --arome-france: #8fc6ea;
-  --icon-d2: #7fc78f;
-  --arpege: #ee9150;
-  --icon-eu: #3fbf98;
-  --ecmwf: #d9b640;
-  --gfs: #d08fb8;
-  --alerte: #f06a5a;
-  --observe: #e8e1d2;
-  --estime: #a39a8b;
-  --risque-faible: #b4aa98;
-  --risque-modere: #e59a5e;
-  --risque-fort: #f06a5a;
-  --ombre-feuillet: 0 1px 0 rgb(0 0 0 / 30%), 0 8px 24px -16px rgb(0 0 0 / 70%);
-  --picto-soleil: #f2c04a;
-  --picto-lune: #e8dfc6;
-  --picto-nuage: #2a3440;
-  --picto-nuage-sombre: #4a5563;
-  --picto-pluie: #6db2ec;
-  --picto-neige: #b9d8f2;
-  --picto-eclair: #f5cf4a;
-  --rose-1: #5b5242;
-  --rose-2: #6f5d3e;
-  --rose-3: #a8854f;
-  --rose-4: #e2c287;
+@media screen {
+  :root[data-theme='dark'],
+  :root[data-theme='dark'] [data-preview-direction='carnet'] {
+    color-scheme: dark;
+    --papier: #131920;
+    --papier-haut: #1a222b;
+    --papier-creux: #0f141a;
+    --grille: #2f3a45;
+    --grille-faible: #232c36;
+    --encre: #e8e1d2;
+    --encre-faible: #a39a8b;
+    --marge: #e0715f;
+    --arome: #5ab0e8;
+    --arome-france: #8fc6ea;
+    --icon-d2: #7fc78f;
+    --arpege: #ee9150;
+    --icon-eu: #3fbf98;
+    --ecmwf: #d9b640;
+    --gfs: #d08fb8;
+    --alerte: #f06a5a;
+    --observe: #e8e1d2;
+    --estime: #a39a8b;
+    --risque-faible: #b4aa98;
+    --risque-modere: #e59a5e;
+    --risque-fort: #f06a5a;
+    --ombre-feuillet: 0 1px 0 rgb(0 0 0 / 30%), 0 8px 24px -16px rgb(0 0 0 / 70%);
+    --picto-soleil: #f2c04a;
+    --picto-lune: #e8dfc6;
+    --picto-nuage: #2a3440;
+    --picto-nuage-sombre: #4a5563;
+    --picto-pluie: #6db2ec;
+    --picto-neige: #b9d8f2;
+    --picto-eclair: #f5cf4a;
+    --rose-1: #5b5242;
+    --rose-2: #6f5d3e;
+    --rose-3: #a8854f;
+    --rose-4: #e2c287;
+    --carte-filtre: grayscale(1) invert(0.9) sepia(0.2) contrast(0.85) brightness(0.85);
+  }
 }
 
 .eyebrow {

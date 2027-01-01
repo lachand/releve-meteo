@@ -1,4 +1,5 @@
 import { mergeCalibrations } from '../../domain/calibration';
+import { normalizeDesignDirection } from '../../domain/designDirections';
 import { mergeJournals } from '../../domain/journal';
 import { isOwnReading } from '../../domain/ownReadings';
 import type { OwnReading } from '../../domain/ownReadings';
@@ -217,6 +218,7 @@ export function parseBackup(
     favourites,
     units: { temperature: 'C', wind: units?.wind === 'kt' ? 'kt' : 'kmh' },
     theme: prefs.theme === 'light' || prefs.theme === 'dark' ? prefs.theme : 'auto',
+    direction: normalizeDesignDirection(prefs.direction),
     display: { quick: display?.quick === true },
     refresh: { hours: normalizeRefreshHours(refresh?.hours) },
     solar: { peakKwp: validPeakKwp(solar?.peakKwp) },

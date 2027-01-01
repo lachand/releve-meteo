@@ -125,7 +125,7 @@
 
 .reason {
   font-style: italic;
-  font-family: var(--font-titre);
+  font-family: var(--font-note);
 }
 
 .legend {

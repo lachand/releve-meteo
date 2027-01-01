@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { blockOf } from './themeBlocks';
 import tokensCss from './tokens.css?raw';
 
 /*
@@ -50,8 +51,7 @@ function declarations(body: string): Readonly<Record<string, string>> {
 }
 
 function rootDeclarations(): Readonly<Record<string, string>> {
-  const start = tokensCss.indexOf(':root {');
-  return declarations(tokensCss.slice(start, tokensCss.indexOf('}', start)));
+  return blockOf('carnet', 'light').declarations;
 }
 
 function rem(value: string | undefined): number {

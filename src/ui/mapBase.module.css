@@ -1,16 +1,10 @@
-/* Fond de carte en gris sepia : les couches de donnees ressortent. */
+/*
+ * Fond de carte teinté : les couches de données ressortent. La teinte est un jeton (--carte-filtre), donc
+ * elle change avec la direction visuelle et avec le thème clair ou sombre, au même endroit que les couleurs
+ * (styles/tokens.css, styles/directions.css).
+ */
 .fond {
-  filter: grayscale(1) sepia(0.28) contrast(0.92) brightness(1.03);
-}
-
-@media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme='light'])) .fond {
-    filter: grayscale(1) invert(0.9) sepia(0.2) contrast(0.85) brightness(0.85);
-  }
-}
-
-:global(:root[data-theme='dark']) .fond {
-  filter: grayscale(1) invert(0.9) sepia(0.2) contrast(0.85) brightness(0.85);
+  filter: var(--carte-filtre);
 }
 
 /*
@@ -30,15 +24,12 @@
 }
 
 /*
- * Impression : pas de commandes de zoom, fond clair quel que soit le theme ;
- * l'attribution (OpenStreetMap, RainViewer) reste, c'est la provenance.
+ * Impression : pas de commandes de zoom ; l'attribution (OpenStreetMap, RainViewer) reste, c'est la
+ * provenance. Le fond est clair quel que soit le thème : les jetons sombres ne valent qu'à l'écran
+ * (tokens.css), donc --carte-filtre est alors celui du papier clair.
  */
 @media print {
   :global(.leaflet-control-zoom) {
     display: none;
-  }
-
-  .fond {
-    filter: grayscale(1) sepia(0.28) contrast(0.92) brightness(1.03) !important;
   }
 }

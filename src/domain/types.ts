@@ -1,3 +1,5 @@
+import type { DesignDirection } from './designDirections';
+
 /**
  * Modeles deterministes interroges chez Open-Meteo. Catalogue complet
  * (portee, maille, forces, faiblesses) dans `models.ts`.
@@ -108,6 +110,11 @@ export interface Preferences {
   readonly favourites: readonly Place[]; // ordre significatif
   readonly units: { readonly temperature: 'C'; readonly wind: 'kmh' | 'kt' };
   readonly theme: 'auto' | 'light' | 'dark';
+  /**
+   * Direction visuelle (DESIGN.md section 10) : l'aspect, independamment de `theme` qui ne dit que clair ou
+   * sombre. `carnet` est l'aspect d'origine.
+   */
+  readonly direction: DesignDirection;
   /** Affichage : `quick` ne garde de l'accueil que l'essentiel, en grand. */
   readonly display: { readonly quick: boolean };
   /**

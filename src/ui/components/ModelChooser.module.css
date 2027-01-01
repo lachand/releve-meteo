@@ -58,6 +58,7 @@
 
 .cardBody {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-2);
 }
 
@@ -138,7 +139,7 @@
 }
 
 .measured {
-  font-family: var(--font-titre);
+  font-family: var(--font-note);
   font-style: italic;
   font-size: 0.98rem;
   color: var(--encre);

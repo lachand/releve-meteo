@@ -1,4 +1,5 @@
 import { isValidHours } from '../../domain/alertSchedule';
+import { DEFAULT_DESIGN_DIRECTION, normalizeDesignDirection } from '../../domain/designDirections';
 import { DEFAULT_REFRESH_HOURS, normalizeRefreshHours } from '../../domain/refresh';
 import type { RefreshHours } from '../../domain/refresh';
 import { NO_SLOT_THRESHOLDS, readSlotThresholds } from '../../domain/slots';
@@ -12,6 +13,7 @@ export function defaultPreferences(): Preferences {
     favourites: [],
     units: { temperature: 'C', wind: 'kmh' },
     theme: 'auto',
+    direction: DEFAULT_DESIGN_DIRECTION,
     display: { quick: false },
     refresh: { hours: DEFAULT_REFRESH_HOURS },
     solar: { peakKwp: null },
@@ -169,6 +171,8 @@ function normalize(preferences: Preferences): Preferences {
   return {
     ...preferences,
     apiKeys: readApiKeys((preferences as { apiKeys?: unknown }).apiKeys),
+    // Un enregistrement d'avant les directions visuelles n'a pas de `direction` : l'aspect d'origine.
+    direction: normalizeDesignDirection((preferences as { direction?: unknown }).direction),
     // Un enregistrement d'avant la lecture rapide n'a pas de `display` : lecture complete.
     display: { quick: (preferences as { display?: { quick?: unknown } }).display?.quick === true },
     // Un enregistrement d'avant l'actualisation automatique n'a pas de `refresh` : toutes les heures.
@@ -271,6 +275,13 @@ export function setWindUnit(preferences: Preferences, wind: 'kmh' | 'kt'): Prefe
 
 export function setTheme(preferences: Preferences, theme: Preferences['theme']): Preferences {
   return { ...preferences, theme };
+}
+
+export function setDirection(
+  preferences: Preferences,
+  direction: Preferences['direction'],
+): Preferences {
+  return { ...preferences, direction };
 }
 
 export function setQuickReading(preferences: Preferences, quick: boolean): Preferences {

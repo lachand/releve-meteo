@@ -1383,3 +1383,82 @@ Peu, et seulement au service de la compréhension.
 - Les cartes de prévision listent sous elles, en mots, leurs cases les plus marquées (`MapCells`) : la couleur ne porte jamais seule l'information.
 - Cibles tactiles de 44 px minimum.
 - Impression : la grille de fond et les commandes disparaissent, les graphiques et valeurs restent.
+
+## 10. Directions visuelles
+
+Une direction visuelle est un jeu de jetons et de règles de mise en page, qu'on choisit dans Réglages, « Style », **indépendamment** de Clair, Sombre et Auto : chaque direction existe en clair et en sombre. Le moteur, les données, leur provenance et les encodages de la section 5 sont les mêmes partout ; seul le CSS change (plus, pour les icônes et pour les noms des quatre actions de l'en-tête, un contexte React qui ne porte que le nom de la direction).
+
+La demande d'origine (« plusieurs design directions, le moteur reste le même, donc des thèmes en CSS seulement ») a d'abord été tenue par quatre palettes, jugées trop semblables ; elle l'est maintenant par cinq directions qui changent aussi la place des choses, la navigation, la densité, la typographie, les icônes et les formes. La proposition a été validée sur maquettes avant d'être écrite.
+
+### 10.1 Principe
+
+- `data-direction` sur `<html>` : `console`, `gazette`, `ciel` ou `lisible`. Le **carnet** (l'aspect d'origine, toutes les sections ci-dessus) ne pose aucun attribut : ce sont les jetons de `:root` (`styles/tokens.css`). Aux largeurs courantes, il est resté identique à l'image près (comparaison de captures avant et après), hors les corrections de mise en page du paragraphe 10.8 et le bruit de rendu des graphiques.
+- Deux feuilles par direction. Les **jetons** (couleurs en clair et en sombre, polices, échelle, rayons, filets) sont dans `styles/directions.css`. La **structure** est dans `styles/structure/<nom>.css` : elle place les choses, et ne vise que des repères stables, jamais les classes hachées des composants.
+- Les repères : `data-part` (le registre est `ui/parts.ts`, posé par l'assistant `part('nom')` : `page`, `masthead`, `brand`, `actions`, `search`, `buttons`, `action`, `place`, `tabs`, `tablist`, `tab`, `main`, `stack`, `sheet`, `sheet-head`, `now-main`, `now-temperature`, `stamp`, `footer`, etc.), `data-sheet` (`now`, `wide`, `fold`), `data-tab`, `data-action`. Deux essais tiennent la liste : chaque repère écrit dans une feuille de direction existe dans le registre, et chaque repère du registre est posé quelque part.
+- Règles d'écriture de la structure : tout sous `@media screen` (à l'impression, la page garde la mise en page du carnet avec les jetons **clairs** de la direction, même si l'écran est sombre) ; des sélecteurs plats, `:root[data-direction='x'] [data-part='y']` (pas d'imbrication CSS, pas de `:has()`) ; les seuls jetons d'espacement `--esp-1` à `--esp-12`, qui suivent l'échelle `--u` de la direction ; cibles tactiles de 44 px au moins (60 px en Lisible).
+- Un composant ne connaît pas les directions, sauf les icônes et le nom des actions de l'en-tête (`ui/directionContext.ts`, `ui/tabIcons.tsx`, `ui/components/ActionLabel.tsx`). Les deux familles d'aspect (jetons, structure) passent par le CSS.
+
+### 10.2 Les cinq directions
+
+| | Carnet | Console | Gazette | Ciel | Lisible |
+|---|---|---|---|---|---|
+| Idée | Le carnet du météorologue : papier crème, encre bleu-noir, onglets de classeur. L'aspect d'origine. | Un poste de pilotage dense : tuiles sur une grille, traits fins, chiffres en chasse fixe. | Le bulletin de presse : noir, blanc et un rouge, une une de journal, des rubriques en texte. | Douce et arrondie, aux couleurs du ciel : cartes très arrondies, chiffre géant et fin. | Grand format et contraste maximal : gros caractères, gros boutons avec un mot, une valeur par ligne. |
+| Polices | EB Garamond, IBM Plex | IBM Plex Sans (Condensed), IBM Plex Mono | Playfair Display, Source Serif 4 (le grand chiffre en IBM Plex Sans Condensed) | Nunito | Atkinson Hyperlegible |
+| Navigation | Onglets de classeur | Rail d'icônes à gauche | Rubriques en texte sous un double filet | Barre flottante en bas, l'onglet ouvert porte son nom | Grosses touches : colonne à gauche qui suit le défilement dès 1200 px, grille de trois par deux sur téléphone (deux par ligne sous 360 px), dans le flux, jamais en barre fixe |
+| Icônes | Glyphes ★ ☆ ⚙ et pictogrammes au trait fin | Trait carré | Aucune : des mots | Deux tons, à plat | Trait arrondi épais, avec un mot |
+| Formes | Filets, coins vifs | Aucun arrondi, aucune ombre | Aucun arrondi, aucune ombre, colonnes séparées par un filet | Très arrondies, ombre douce | Cadres de 3 px |
+| Contraste du texte | 4,5:1 | 4,5:1 | 4,5:1 | 4,5:1 | 7:1 |
+
+Les noms et les phrases que les réglages montrent sont dans `ui/designDirections.ts` (`DIRECTION_TEXTS`) ; les familles d'icônes, l'épaisseur du trait et les actions nommées sont dans `DIRECTION_TRAITS`.
+
+### 10.3 Ce qui ne change jamais
+
+C'est la règle qui fait qu'un style reste un style : aucune direction ne peut diluer la transparence de la provenance.
+
+- Les encodages de la section 5 : la couleur appartient au modèle, la texture du trait dit la confiance, la bande hachurée dit l'écart entre modèles, le tampon nomme le modèle retenu, la note dit pourquoi.
+- La provenance (`observed`, `estimated`, `forecast`) : **l'observé est l'encre pleine, l'estimé l'encre affaiblie**, dans toutes les directions, et la prévision ne porte pas de pastille. Aucune direction n'invente une teinte propre à l'observé ou à l'estimé (un essai le vérifie).
+- Les couleurs officielles de la vigilance (`--vigilance-*`) ne sont redéfinies par aucune direction.
+- Les textes, leur ordre de lecture et l'ordre de tabulation : une direction déplace les blocs à l'écran (la Gazette range l'en-tête par `order`), pas dans le DOM.
+- Les widgets Android gardent l'aspect du carnet : ils sont dessinés en Kotlin, hors de la page.
+- L'impression : toujours claire, toujours la mise en page du carnet.
+
+### 10.4 Jetons
+
+- Chaque bloc de direction définit **tous** les jetons de couleur du carnet (un oubli hériterait en silence du carnet). Les blocs sombres, celui du thème forcé et celui du thème automatique, sont identiques (`styles/themeBlocks.ts` les compare).
+- Le texte atteint 4,5:1 sur les trois papiers (7:1 en Lisible), les traces de modèle 3:1 (4,5:1 en Lisible) : `styles/contrast.test.ts` et `styles/directions.test.ts` le calculent pour chaque direction, en clair et en sombre.
+- `--font-note` est la police des notes en marge, propre à chaque direction. L'italique est un invariant : une note est toujours en italique, quelle que soit la police, parce que c'est ce qui la distingue d'une mesure ; `styles/notes.test.ts` relit toutes les feuilles de style et refuse une règle qui emploie `--font-note` sans italique.
+- Un jeton qui n'existe pas est une erreur : un essai refuse toute `var(--x)` des feuilles de direction dont `--x` n'est défini nulle part.
+- Les aperçus des réglages (10.6) portent les mêmes jetons sur un petit élément (`[data-preview-direction]`), sans changer la page.
+- **Ce qui est dessiné suit les jetons, et rien d'autre** : les graphiques relisent l'encre, la grille et la couleur de chaque modèle dans les jetons de la direction **à chaque création** (`chartTheme.ts`, `cssVar` lit le style calculé de `<html>`) ; comme Réglages remplace le relevé à l'écran, les graphiques sont recréés au retour, avec les couleurs du style choisi. Les pictogrammes du temps prennent leurs teintes dans les jetons `--picto-*` (les quatre directions autres que le carnet en ont de propres, clairs et sombres). Le fond des cartes prend son filtre dans `--carte-filtre` (gris sépia pour le carnet, gris franc pour Console et Gazette, bleuté pour Ciel, contrasté pour Lisible), et les couches de données ne sont jamais filtrées. **Limite** : le texte dessiné dans un canevas (graduations, légendes) garde IBM Plex Mono, qui est livré avec tous les styles : un canevas ne lit pas `--font-corps`.
+
+### 10.5 Structure
+
+- **Console.** Un rail d'icônes à gauche (76 px), une barre haute (52 px) avec le logo, la recherche et les actions ; les feuillets sont des tuiles qui se touchent, séparées par un trait de 1 px. En dessous de 360 px, la barre garde ses deux colonnes.
+- **Gazette.** L'en-tête est vide de boîte (`display: contents`) pour que la ligne d'outils, la manchette centrée, les rubriques sous leur double filet et le titre du lieu à la une se rangent dans l'ordre d'une une (`order`). Le contenu suit en colonnes séparées par un filet.
+- **Ciel.** Un fond en dégradé qui s'éclaircit vers le bas, des cartes très arrondies, une grande carte bleue pour « Maintenant », une recherche en pilule, des boutons ronds, une barre d'onglets flottante en bas.
+- **Lisible.** Une colonne de texte étroite (`--colonne-texte: 52rem`), une navigation en grosses touches, des boutons hauts qui portent un mot, des cadres de 3 px. Dès 1200 px la navigation est une colonne à gauche (17 rem) qui suit le défilement, face à la colonne de texte ; sur téléphone c'est une grille dans le flux, qui ne masque jamais le contenu.
+- Les feuillets de `data-sheet="now"`, `"wide"` et `"fold"` restent sur toute la largeur dans les directions à colonnes : un bloc insécable plus haut que la moitié de la pile rend l'équilibrage des colonnes de Chromium très lent (7 s à chaque mise en page dans la vue Fiabilité), et un accordéon qui s'ouvre ne doit pas faire sauter les autres feuillets d'une colonne à l'autre.
+- Les composants qui ont une mise en page propre à leur largeur (liste des jours, rose des vents, comparaison à la station, choix du style) la règlent par une requête de conteneur, pas de fenêtre : dans une demi-colonne ou une colonne de rail, la fenêtre ne dit rien de la place que le composant a.
+
+### 10.6 Le choix dans les réglages
+
+- « Style » est un groupe de cinq boutons radio, sous Thème. Chaque carte montre un aperçu **vivant** (les jetons de la direction, clairs ou sombres selon le thème en cours), donc l'aperçu ne ment pas sur ce que le choix donnera ; l'aperçu est décoratif (`aria-hidden`), le nom et la phrase sont ce que lit un lecteur d'écran. Une note dit que le style ne change ni les données ni leur provenance.
+- Le choix est une préférence (`preferences.direction`), gardée avec les autres, comprise dans la sauvegarde ; un enregistrement d'avant les directions, ou une valeur inconnue, vaut « carnet ».
+- Le script de pré-peinture de `index.html` pose le thème et la direction enregistrés avant le premier affichage : pas d'éclair du carnet avant le style choisi. Il ne pose rien pour le carnet.
+- La barre du navigateur (`<meta name="theme-color">`) et les barres du système dans l'application Android reprennent la couleur réelle du fond de la page (`hooks/pageBackground.ts`, `useThemeColorMeta`, `useAndroidBars`), relue au lieu d'être recopiée dans une table qui se désynchroniserait des jetons.
+
+### 10.7 Polices
+
+Les polices sont auto-hébergées (`public/fonts/`, woff2, licence OFL jointe pour chaque famille, crédits dans `public/sources.html`). Un `@font-face` ne charge rien tant qu'aucun texte n'en a besoin : un utilisateur du carnet ne télécharge rien de plus. Les fichiers ne sont pas dans le précache du service worker ; ils se gardent au premier usage (cache d'abord, `SERVICE_WORKER.md`). `tests/fonts.test.ts` garantit que chaque `@font-face` cite un fichier présent, que chaque fichier est cité, et que chaque famille a sa licence.
+
+### 10.8 Règle d'alignement : aucun texte ne sort de son cadre
+
+Une direction change les tailles, les polices et les rangements : chaque changement peut faire sortir un texte de son élément. La règle, qui vaut pour le carnet aussi, de 320 px à 1600 px, en clair et en sombre, sur tous les écrans :
+
+- aucun texte ne dépasse de son cadre, ni de la page, ni ne se coupe en silence ;
+- aucun texte n'en recouvre un autre, et aucune commande ne recouvre le texte d'un autre élément ;
+- l'invite d'un champ vide et le choix affiché d'une liste tiennent dans leur champ (sinon, une ellipse le dit : elle n'est qu'un filet de sécurité aux largeurs sous 320 px, qui n'est plus une largeur prise en charge) ;
+- un pictogramme garde sa taille : une flèche de vent, une icône d'onglet ne s'écrase pas pour laisser passer du texte ;
+- le remède d'un tableau large est la zone qui défile (`overflow-x: auto`), pas un texte coupé.
+
+`tests/e2e/layoutAudit.ts` la mesure sur le rendu réel, `tests/e2e/directions-layout.spec.ts` la fait tenir pour les cinq directions (TESTING.md 6.8). Corrections faites au carnet au passage, parce que l'audit les a trouvées : la flèche du vent de « Maintenant », qui tombait à 4 px à 520 px et à 0 px à 768 px, garde ses 28 px et la valeur passe dessous quand la place manque ; la rose des vents laisse sa légende sous le dessin quand la colonne est étroite ; la ligne de commandes de la carte radar garde un curseur d'au moins 3 rem ; les réglages d'alertes tiennent à 320 px ; la planche des symboles garde ses pictogrammes à 32 px ; le nom « Relevé » n'est plus recouvert par le premier bouton à 320 px.

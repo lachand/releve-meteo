@@ -21,7 +21,7 @@
 }
 
 .caveat {
-  font-family: var(--font-titre);
+  font-family: var(--font-note);
   font-style: italic;
   color: var(--encre-faible);
 }

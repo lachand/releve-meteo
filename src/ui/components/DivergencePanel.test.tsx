@@ -86,8 +86,17 @@ describe('DivergencePanel', () => {
     renderPanel();
     for (const name of ['Température', 'Vent', 'Précipitations']) {
       expect(screen.getByRole('heading', { level: 3, name })).toBeInTheDocument();
+      expect(screen.getByRole('region', { name })).toBeInTheDocument();
     }
-    expect(screen.getAllByRole('region')).toHaveLength(3);
+  });
+
+  it('met chaque tableau dans une zone qui défile au clavier quand l’écran est étroit', () => {
+    renderPanel();
+    const name = 'Température annoncée par chaque modèle lundi 15h, du plus haut au plus bas';
+    // Un tableau plus large que le feuillet (320 px) ne doit ni sortir du cadre ni etre coupe sans recours.
+    const scroller = screen.getByRole('region', { name });
+    expect(scroller).toHaveAttribute('tabindex', '0');
+    expect(within(scroller).getByRole('table', { name })).toBeInTheDocument();
   });
 
   it('dit l’heure du plus grand écart avec chaque modèle et sa valeur', () => {

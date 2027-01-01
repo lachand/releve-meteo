@@ -1,5 +1,6 @@
 .panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-4);
 }
 
@@ -23,6 +24,7 @@
 
 .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-1);
   font-size: var(--pas-s);
 }
@@ -109,7 +111,7 @@
 
 .caption {
   margin: 0;
-  font-family: var(--font-titre);
+  font-family: var(--font-note);
   font-style: italic;
   color: var(--encre-faible);
 }

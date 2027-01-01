@@ -6,6 +6,7 @@ import { ModelRankingTable } from '../components/ModelRanking';
 import { ModelStamp } from '../components/ModelStamp';
 import { TERRAIN_KIND_LABELS } from '../modelPresentation';
 import { Section } from './Section';
+import { part } from '../parts';
 import styles from './Views.module.css';
 import type { ForecastViewModel } from './viewModel';
 
@@ -16,7 +17,7 @@ export function ModelsView({ vm }: { readonly vm: ForecastViewModel }) {
   const automatic = cascade.rankingNow.find((r) => r.eligible)?.model ?? null;
 
   return (
-    <div className={styles.stack}>
+    <div className={styles.stack} {...part('stack')}>
       <Section eyebrow="Sélection" title="Quel modèle, et pourquoi">
         <div className={styles.explanation}>
           {cascade.activeModel !== null && (

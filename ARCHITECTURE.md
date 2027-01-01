@@ -42,6 +42,7 @@ src/
 │   ├── lightning.ts       # eclairs observes : instants et zone des images
 │   ├── sun.ts             # hauteur du soleil (formule NOAA)
 │   ├── astro.ts           # lune (phase, eclairement, lever, coucher, prochaines phases) et crepuscules, calcules (K8)
+│   ├── designDirections.ts # les cinq directions visuelles : liste, valeur par defaut, lecture defensive (DESIGN.md 10)
 │   ├── nightSky.ts        # la nuit (du crepuscule civil du soir a celui du matin) et la nebulosite prevue heure par heure (K8)
 │   ├── records.ts         # rang d'une valeur parmi les jours comparables de 1991 a 2020, et extremes de ces jours, reanalyse (K9)
 │   ├── satellite.ts       # satellite observe : produits, zone, images a montrer
@@ -96,8 +97,14 @@ src/
 │   ├── symbols/           # pictogrammes du temps, flèches de vent
 │   ├── views/             # App + une vue par onglet
 │   ├── hooks/
+│   ├── parts.ts           # reperes `data-part` et `data-sheet` : les seuls points d'accroche des directions visuelles
+│   ├── designDirections.ts # noms, phrases et traits (icones, trait, actions nommees) de chaque direction
+│   ├── directionContext.ts # la direction en cours, pour les icones et les noms d'action seulement
+│   ├── tabIcons.tsx       # pictogrammes d'onglet et d'action, une famille par direction
 │   └── styles/
-│       ├── tokens.css
+│       ├── tokens.css     # jetons du carnet (l'aspect d'origine) et polices du carnet
+│       ├── directions.css # jetons des quatre autres directions, clairs et sombres, polices, apercus
+│       ├── structure/     # console.css, gazette.css, ciel.css, lisible.css : la mise en page de chaque direction
 │       └── base.css
 ├── pwa/
 │   ├── sw.ts
@@ -1035,6 +1042,30 @@ export function upcomingPhase(points: readonly (PhasePoint | null)[], now: Date,
 - **Widget** : la charge utile (`src/widget/payload.ts`) type `WidgetDay` avec `snowCm` et `phase` (le résumé `dayDigest` les portait déjà) ; le Kotlin les lit comme **facultatifs** (`WidgetDay.snowCm`, `WidgetDay.phase`, valeurs par défaut `null`), et `WidgetFormat.precipitation(day, mm)` choisit ses mots : un contenu sans phase, la pluie et le sec disent « de pluie » comme avant. Un essai (`payload.test.ts`) verrouille les six clés de `day`.
 - Tests K18 : environ 125 essais de plus (4 670 à 4 799), domaine toujours à 100 % de couverture.
 
+### 3.31 `designDirections.ts`
+
+```ts
+export const DESIGN_DIRECTIONS = ['carnet', 'console', 'gazette', 'ciel', 'lisible'] as const;
+export type DesignDirection = (typeof DESIGN_DIRECTIONS)[number];
+export const DEFAULT_DESIGN_DIRECTION: DesignDirection;       // 'carnet', l'aspect d'origine
+export function isDesignDirection(value: unknown): value is DesignDirection;
+export function normalizeDesignDirection(value: unknown): DesignDirection;   // toute autre valeur : le carnet
+```
+
+Le domaine ne connaît que la liste et la lecture défensive : aucune couleur, aucun nom affiché (DESIGN.md section 10). Les identifiants sont la valeur stockée dans les préférences et l'attribut `data-direction` de `<html>`.
+
+**Ce que l'interface en fait** (aucune règle de domaine) :
+
+- `ui/designDirections.ts` : `DIRECTION_TEXTS` (nom et phrase affichés dans les réglages) et `DIRECTION_TRAITS` (famille d'icônes `'glyphe' | 'fin' | 'carre' | 'doux' | 'aucune'`, épaisseur du trait, actions de l'en-tête nommées ou non).
+- `ui/hooks/useAppliedDirection.ts` : pose `data-direction` sur `<html>` (rien pour le carnet). `ui/hooks/useThemeColorMeta.ts` et `useAndroidBars.ts` relisent la couleur réelle du fond de la page (`ui/hooks/pageBackground.ts`) au changement de thème ou de direction, pour la barre du navigateur et pour les barres du système d'Android.
+- `ui/directionContext.ts` : `DirectionContext` et `useDirection()`. **Seuls** les pictogrammes (`ui/tabIcons.tsx`) et le nom écrit des actions de l'en-tête (`ui/components/ActionLabel.tsx`) le lisent ; tout le reste de l'aspect est du CSS.
+- `ui/parts.ts` : le registre des repères `data-part` (`part('nom')`) et des feuillets `data-sheet`. Les feuilles de `ui/styles/structure/` ne visent **que** ces repères : `ui/parts.test.ts` vérifie que chaque repère écrit dans une feuille existe au registre, et que chaque repère du registre est posé dans le balisage.
+- `ui/components/DirectionPicker.tsx` : le choix dans Réglages, avec un aperçu vivant par direction (les jetons de la direction sur un petit élément `[data-preview-direction]`).
+
+**Règles de structure** (`styles/structure/*.css`) : tout sous `@media screen` (l'impression garde la mise en page du carnet) ; sélecteurs plats ; espacements seulement par `--esp-*` ; les feuillets `now`, `wide` et `fold` restent sur toute la largeur dans les directions à colonnes ; les composants dont la mise en page dépend de leur propre largeur (liste des jours, rose des vents, comparaison à la station, choix du style) emploient une requête de conteneur, pas de fenêtre.
+
+- Tests : `domain/designDirections.test.ts` (4, **100 % de couverture**, écrits avant le module), `ui/designDirections.test.ts` (4), `ui/parts.test.ts` (7), `ui/tabIcons.test.tsx` (19), `ui/styles/*.test.ts` et `ui/styles/structure/structure.test.ts` (jetons, contraste, notes en italique, structure), `tests/fonts.test.ts` (3), `tests/e2e/directions.spec.ts` et `tests/e2e/directions-layout.spec.ts` (TESTING.md 6.8).
+
 ## 4. Couche données
 
 ### 4.1 Correspondance des identifiants de modèle
@@ -1213,6 +1244,7 @@ export interface Preferences {
   readonly favourites: readonly Place[];   // ordre significatif
   readonly units: { readonly temperature: 'C'; readonly wind: 'kmh' | 'kt' };
   readonly theme: 'auto' | 'light' | 'dark';
+  readonly direction: DesignDirection;      // direction visuelle (DESIGN.md 10), independante du theme ; 'carnet' par defaut
   readonly solar: { readonly peakKwp: number | null };
   readonly slots: SlotThresholds;          // seuils de « Quand ? » (K7), les memes pour tous les lieux
   readonly display: { readonly quick: boolean };
@@ -1235,6 +1267,8 @@ export interface AlertRule {
 ```
 
 Lecture défensive : un JSON corrompu ou d'une version inconnue retourne les préférences par défaut sans faire planter l'application.
+
+**La direction visuelle (`direction`)** est une préférence comme le thème : gardée sur l'appareil, **reprise par la sauvegarde en fichier** (ce n'est pas un secret) et remise à « carnet » par « Purger les données locales ». `normalize` la lit avec `normalizeDesignDirection` : un enregistrement d'avant les directions, ou une valeur inconnue, vaut `'carnet'`, jamais une erreur. Le script de pré-peinture de `index.html` lit la même clé pour poser thème et direction avant le premier affichage (`ui/prePaint.test.ts` garde que les deux lisent la même forme).
 
 **Les clés d'API (`apiKeys`) sont des secrets de l'appareil** (K2) : saisies par l'utilisateur dans Réglages, jamais dans le dépôt, **jamais dans la sauvegarde en fichier, le bilan, le journal de diagnostic, une adresse ou une clé de cache**, et effacées par « Purger les données locales » (la clé est dans cette valeur). `validApiKey` n'en garde qu'une exploitable (8 à 4 096 caractères ASCII imprimables, sans espace : un en-tête HTTP n'en accepte pas d'autres) et rend `null` pour une clé à moitié valide. `apiKeyFingerprint` en tire une empreinte courte (FNV-1a, 8 hexadécimaux, qui ne protège rien) pour recharger un jeu de données quand la clé change, sans jamais mettre la clé elle-même dans un identifiant. **Météo-France a deux clés distinctes (K16, 30 décembre 2026)** : `meteofrance` (le bulletin d'avalanche) et `meteofranceObservations` (la mesure d'une station), chacune dans son champ des Réglages, avec son essai et son effacement, parce que le portail délivre une clé par application et qu'une API peut avoir la sienne. `observationsApiKey(apiKeys)` dit laquelle ouvre l'API « Données d'observation » : celle des stations quand elle existe, **à défaut celle du bulletin** (une seule application souscrite aux deux API n'a qu'une clé : rien ne change pour qui n'en a saisi qu'une), **jamais la clé d'un autre service** ; le bulletin, lui, ne prend jamais la clé des stations. Un enregistrement d'avant K16 lit `meteofranceObservations` comme vide. Aucune des deux n'est dans la sauvegarde, et la restauration garde celles de l'appareil.
 
@@ -1457,7 +1491,7 @@ export function fetchApkRelease(): Promise<HttpResult<ApkRelease>>;
 export function getApkRelease(options?: { force?: boolean }): Promise<HttpResult<DatasetResult<ApkRelease>>>;   // genre 'apkRelease' v1, TTL 6 h
 // data/cache/apkUpdatePostponed.ts : clé « meteo-fr:apk-update-postponed », hors préférences et hors sauvegarde
 // pwa/androidApp.ts : androidInstalledVersion(): ApkVersion | null ; androidInstallChannel(): AppChannel | null
-// ui/hooks/useAndroidBars.ts : useAndroidBars(theme) ; cssColorToHex(css): string | null   (J10, voir ci-dessous)
+// ui/hooks/useAndroidBars.ts : useAndroidBars(theme, direction) ; ui/hooks/pageBackground.ts : cssColorToHex(css): string | null, watchPageBackground(apply)   (J10, voir ci-dessous)
 ```
 
 - **Vie privée** : une seule requête GET, sans paramètre ni en-tête d'identification, vers un hôte public ; ni lieu, ni identifiant, ni version installée n'en partent (la comparaison se fait sur l'appareil). Un test du client le garde (aucun paramètre, aucun en-tête d'autorisation ni de cookie). `api.github.com` figure dans `API_HOSTS` du service worker (rien n'est gardé par lui) et dans la liste d'hôtes de la page « Sources ».
@@ -1467,7 +1501,7 @@ export function getApkRelease(options?: { force?: boolean }): Promise<HttpResult
 - **Pas d'installation directe** : le lien s'ouvre dans le navigateur du téléphone (`shouldOverrideUrlLoading` ouvre tout lien hors de l'application dans le navigateur) et Android demande lui-même de confirmer l'installation ; l'application n'installe jamais rien seule. L'installation directe (téléchargement dans l'application puis `PackageInstaller`) n'est pas faite.
 - **Le même appareil, la même clé** : l'APK est signée par la clé de debug du dépôt (`android/app/debug.keystore`), ce qui permet d'installer une version plus récente par-dessus. Cette clé est publique : elle ne prouve pas la provenance (voir « Sources »).
 - **Deux canaux de distribution** (J10) : `android/app/build.gradle.kts` définit deux variantes du même code, `direct` (l'APK de GitHub) et `play` (le paquet de Google Play), et `BuildConfig.CHANNEL` dit laquelle est construite. Le pont ajoute ce canal à la version (`"channel":"direct"`). **Seul « direct » lit GitHub et propose un fichier** : le règlement de Google Play interdit à une application de se mettre à jour par une autre voie que Google Play (relu le 28 décembre 2026). Dans la variante `play`, `useApkUpdate` ne lit rien (aucune requête vers `api.github.com`), ne rend aucune offre, et **Réglages > Application Android** dit seulement la version et que Google Play la met à jour (ni lien, ni bouton). **Refus par défaut** : un canal absent, inconnu ou mal écrit (`parseInstalledChannel` n'accepte que « direct » et « play », en minuscules, sans espace) est traité comme « pas direct » ; l'application ne propose alors rien et ne montre pas le feuillet. Le canal est la variante elle-même, pas un réglage : un paquet `play` ne peut pas oublier de le dire. Gardé par `ChannelTest` dans chaque variante (JVM), `InstalledVersionTest` (émulateur, variante `direct`), les essais du hook, du feuillet et d'`App`, et `tests/e2e/apk-update.spec.ts` (aucune requête à GitHub dans la variante `play`).
-- **Barres du système (J10)** : Android 15 et plus (application visant l'API 35 ou plus) force le bord à bord, et les barres sont transparentes : la couleur qu'on voit derrière est peinte par la coque, et seule la page connaît son fond (qui suit le thème clair, sombre ou automatique). `useAndroidBars(theme)` lit `getComputedStyle(document.body).backgroundColor` (`cssColorToHex` : `rgb` ou `rgba` opaque entier, sinon `null`) et l'envoie par `ReleveAndroid.setBarsColor("#rrggbb")` au montage, à chaque changement de réglage de thème, et quand le système change de thème (`prefers-color-scheme`). Absent d'un navigateur ou d'une version du pont qui n'a pas la méthode : rien ne part. Un fond translucide ou illisible n'est jamais envoyé (la coque garde la couleur précédente). Côté Kotlin, `BarsColor.parse` n'accepte que `#rrggbb` (la page est l'auteur du texte : jamais d'exception) et `BarsColor.isLight` choisit les icônes (seuil de luminance relative 0,179).
+- **Barres du système (J10)** : Android 15 et plus (application visant l'API 35 ou plus) force le bord à bord, et les barres sont transparentes : la couleur qu'on voit derrière est peinte par la coque, et seule la page connaît son fond (qui suit le thème clair, sombre ou automatique). `useAndroidBars(theme, direction)` lit `getComputedStyle(document.body).backgroundColor` (`pageBackground.ts`, `cssColorToHex` : `rgb` ou `rgba` opaque entier, sinon `null`) et l'envoie par `ReleveAndroid.setBarsColor("#rrggbb")` au montage, à chaque changement de réglage de thème **ou de direction visuelle** (chaque direction a son papier, DESIGN.md 10), et quand le système change de thème (`prefers-color-scheme`). La barre du navigateur (`<meta name="theme-color">`) suit la même couleur par `useThemeColorMeta`. Absent d'un navigateur ou d'une version du pont qui n'a pas la méthode : rien ne part. Un fond translucide ou illisible n'est jamais envoyé (la coque garde la couleur précédente). Côté Kotlin, `BarsColor.parse` n'accepte que `#rrggbb` (la page est l'auteur du texte : jamais d'exception) et `BarsColor.isLight` choisit les icônes (seuil de luminance relative 0,179).
 - **Poser le bandeau** : au-dessus de la barre d'onglets, hors du flux (aucun décalage), masqué quand les réglages sont ouverts (ils disent la même chose). **Réglages > Application Android** : version installée, ce que dit la publication, dernière lecture, lien « Télécharger l'APK » quand une version est plus récente, « Vérifier maintenant », empreinte dans un élément replié.
 - **Purge** : « Purger les données locales » efface aussi la version repoussée.
 - **Capture** : `tests/fixtures/live/github-release-apk-latest.json` (28 décembre 2026, les seuls champs lus). Contrôle hebdomadaire : `tests/contract/apkRelease.contract.ts` (forme, empreinte, taille, lien qui sert un fichier ZIP).

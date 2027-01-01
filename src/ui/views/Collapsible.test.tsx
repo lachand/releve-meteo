@@ -33,6 +33,20 @@ describe('Collapsible', () => {
     expect(heading.closest('details')).not.toHaveAttribute('open');
   });
 
+  it('se declare feuillet repliable pour les directions (data-sheet="fold")', () => {
+    // Les directions en colonnes le laissent sur toute la largeur : ouvert, il peut etre plus haut que la
+    // moitie de la pile, ce qui rendait l'equilibrage des colonnes de Chromium 8 s plus lent a chaque mise
+    // en page (vue Fiabilite). Le repere fait partie du contrat entre le balisage et les feuilles de style.
+    render(
+      <Collapsible id="air" eyebrow="Air" title="Qualité de l’air">
+        <p>Indice 2</p>
+      </Collapsible>,
+    );
+    const sheet = screen.getByRole('heading', { name: 'Qualité de l’air' }).closest('section');
+    expect(sheet).toHaveAttribute('data-sheet', 'fold');
+    expect(sheet).toHaveAttribute('data-part', 'sheet');
+  });
+
   it('s ouvre par defaut quand on le demande', () => {
     render(
       <Collapsible id="solar" eyebrow="Estimation" title="Solaire" defaultOpen>

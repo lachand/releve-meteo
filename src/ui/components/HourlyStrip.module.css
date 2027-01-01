@@ -67,7 +67,7 @@ thead .col {
 
 .day {
   display: block;
-  font-family: var(--font-titre);
+  font-family: var(--font-note);
   font-style: italic;
   font-size: 0.95rem;
   color: var(--marge);

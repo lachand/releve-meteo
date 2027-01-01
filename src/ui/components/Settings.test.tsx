@@ -56,6 +56,42 @@ describe('Settings', () => {
     expect(onSetTheme).toHaveBeenCalledWith('dark');
   });
 
+  it('montre le choix du style, celui en cours coche, et appelle onSetDirection', async () => {
+    const onSetDirection = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Settings
+        preferences={{ ...defaultPreferences(), direction: 'ciel' }}
+        onSetWindUnit={vi.fn()}
+        onSetTheme={vi.fn()}
+        onSetDirection={onSetDirection}
+        onPurge={vi.fn().mockResolvedValue(undefined)}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const group = screen.getByRole('group', { name: 'Style' });
+    expect(within(group).getByRole('radio', { name: 'Ciel' })).toBeChecked();
+    expect(within(group).getByRole('radio', { name: 'Carnet' })).not.toBeChecked();
+    await user.click(within(group).getByRole('radio', { name: 'Lisible' }));
+    expect(onSetDirection).toHaveBeenCalledWith('lisible');
+  });
+
+  it("ne montre pas le choix du style quand l'application ne sait pas le regler", () => {
+    render(
+      <Settings
+        preferences={defaultPreferences()}
+        onSetWindUnit={vi.fn()}
+        onSetTheme={vi.fn()}
+        onPurge={vi.fn().mockResolvedValue(undefined)}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('group', { name: 'Style' })).not.toBeInTheDocument();
+    // Le theme clair ou sombre, lui, reste : ce sont deux reglages distincts.
+    expect(screen.getByLabelText('Apparence')).toBeInTheDocument();
+  });
+
   it('exige une confirmation avant de purger', async () => {
     const onPurge = vi.fn().mockResolvedValue(undefined);
     const user = userEvent.setup();

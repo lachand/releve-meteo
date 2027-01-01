@@ -71,6 +71,8 @@ Les trois fichiers de `/data/` servent hors ligne : trait de côte (classificati
 
 Les bundles JS et CSS hashés sont ajoutés au manifeste de précache par un plugin Vite au build, pas listés à la main.
 
+**Les polices des directions visuelles ne sont pas dans le précache** (DESIGN.md section 10). Le carnet, l'aspect d'origine, emploie les polices ci-dessus ; les quatre autres directions en ajoutent douze fichiers (Playfair Display, Source Serif 4, Nunito, Atkinson Hyperlegible, 232 ko). Les précacher alourdirait chaque installation pour un choix que la plupart des gens ne feront pas. Elles passent par la règle 4 (même origine, `/fonts/`, cache d'abord) : un `@font-face` ne charge un fichier que si un texte en a besoin, donc le premier affichage d'une direction les demande au réseau une fois, puis le service worker les garde. **Limite** : une direction choisie pour la première fois hors ligne s'affiche avec la police de secours de sa pile (`Georgia` ou `system-ui`), jamais avec une page cassée ; les polices arrivent à la première ouverture en ligne. `tests/fonts.test.ts` garantit que chaque fichier cité existe.
+
 ```ts
 self.addEventListener('install', (event) => {
   event.waitUntil(

@@ -1,4 +1,5 @@
 import { stubApis } from './apiStub';
+import { contrast, parse } from './colour';
 import { expect, openLyon, tabByLabel, test } from './fixtures';
 
 /*
@@ -11,39 +12,6 @@ import { expect, openLyon, tabByLabel, test } from './fixtures';
  */
 
 test.use({ serviceWorkers: 'block' });
-
-interface Rgba {
-  readonly r: number;
-  readonly g: number;
-  readonly b: number;
-  readonly a: number;
-}
-
-function parse(css: string): Rgba {
-  const match = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)(?:[\s,/]+([\d.]+))?\s*\)$/.exec(css.trim());
-  if (match === null) {
-    throw new Error(`couleur illisible : ${css}`);
-  }
-  return {
-    r: Number(match[1]),
-    g: Number(match[2]),
-    b: Number(match[3]),
-    a: match[4] === undefined ? 1 : Number(match[4]),
-  };
-}
-
-function luminance({ r, g, b }: Rgba): number {
-  const channel = (value: number): number => {
-    const c = value / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-}
-
-function contrast(a: Rgba, b: Rgba): number {
-  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
-  return (light + 0.05) / (dark + 0.05);
-}
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`l'attribution des cartes est sur un fond opaque et se lit, theme ${scheme}`, async ({

@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { MODEL_SPECS } from '../../domain/models';
 import type { ModelId } from '../../domain/types';
 import { MODEL_LABELS, modelColorVar, modelResolution } from '../modelPresentation';
+import { part } from '../parts';
 import styles from './ModelStamp.module.css';
 
 interface ModelStampProps {
@@ -21,6 +22,7 @@ export function ModelStamp({ model, manual, compact = false }: ModelStampProps) 
       className={compact ? `${styles.stamp} ${styles.compact}` : styles.stamp}
       style={style}
       data-model={model}
+      {...part('stamp')}
     >
       <span className={styles.eyebrow}>{manual ? 'Choix manuel' : 'Modèle retenu'}</span>
       <span className={styles.model}>{MODEL_LABELS[model]}</span>

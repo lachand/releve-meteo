@@ -1,5 +1,6 @@
 .panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-6);
 }
 
@@ -11,6 +12,7 @@
 
 .card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-3);
   padding-top: var(--esp-4);
   border-top: var(--filet);
@@ -38,6 +40,12 @@
 /* L'erreur passee est une mesure ou une estimation : elle se lit avec le meme poids que le reste. */
 .record[data-provenance] {
   color: var(--encre);
+}
+
+/* Un tableau qui ne tient pas dans la colonne (texte agrandi, ecran etroit) defile dans son cadre. */
+.scroller {
+  max-width: 34rem;
+  overflow-x: auto;
 }
 
 .table {

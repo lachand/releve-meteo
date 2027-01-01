@@ -1,7 +1,6 @@
 import { expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
 import { LYON_URL, stubApis } from './apiStub';
-import AxeBuilder from './axe';
+import { axeViolations } from './axe';
 import { openAllSheets, test } from './fixtures';
 
 /*
@@ -12,19 +11,6 @@ import { openAllSheets, test } from './fixtures';
  */
 
 const VIEWS = ['jour', 'heures', 'jours', 'carte', 'modeles', 'fiabilite'] as const;
-
-async function violations(page: Page): Promise<string[]> {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
-  return results.violations.map(
-    (v) =>
-      `${v.id} (${v.impact ?? 'n/a'}) : ${v.nodes
-        .slice(0, 4)
-        .map((n) => n.target.join(' '))
-        .join(' ; ')}`,
-  );
-}
 
 for (const theme of ['light', 'dark'] as const) {
   for (const view of VIEWS) {
@@ -44,7 +30,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.waitForTimeout(1200);
       // axe ne lit pas un contenu replie : on ouvre tous les feuillets, comme le ferait l'utilisateur.
       await openAllSheets(page);
-      expect(await violations(page)).toEqual([]);
+      expect(await axeViolations(page)).toEqual([]);
     });
   }
 }
@@ -67,7 +53,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(
       page.getByLabel('Clé API Météo-France pour les mesures des stations'),
     ).toBeVisible();
-    expect(await violations(page)).toEqual([]);
+    expect(await axeViolations(page)).toEqual([]);
   });
 }
 
@@ -85,7 +71,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.emulateMedia({ colorScheme: theme });
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
-      expect(await violations(page)).toEqual([]);
+      expect(await axeViolations(page)).toEqual([]);
     });
   }
 }
@@ -101,6 +87,6 @@ test('axe detecte bien un bouton sans nom accessible', async ({ page }) => {
     button.id = 'sans-nom';
     document.body.append(button);
   });
-  const found = await violations(page);
+  const found = await axeViolations(page);
   expect(found.some((line) => line.startsWith('button-name'))).toBe(true);
 });

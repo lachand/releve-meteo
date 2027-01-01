@@ -29,6 +29,7 @@ import { reliabilitySections } from '../reliabilitySections';
 import { sharedPlaceSearch } from '../sharedPlace';
 import { Collapsible } from './Collapsible';
 import { Section } from './Section';
+import { part } from '../parts';
 import styles from './Views.module.css';
 import type { ForecastViewModel } from './viewModel';
 
@@ -157,8 +158,8 @@ export function ReliabilityView({
   };
 
   return (
-    <div className={styles.stack}>
-      <Section eyebrow="Bilan" title="La fiabilité en un coup d’œil">
+    <div className={styles.stack} {...part('stack')}>
+      <Section eyebrow="Bilan" title="La fiabilité en un coup d’œil" sheet="wide">
         <ReliabilityGlance items={items} share={share} />
       </Section>
       <SectionIndex

@@ -14,6 +14,7 @@ import { useDataset } from '../hooks/useDataset';
 import { snapshotFromView, useFavouriteSnapshots } from '../hooks/useFavouriteSnapshots';
 import { MODEL_LABELS } from '../modelPresentation';
 import { Section } from './Section';
+import { part } from '../parts';
 import styles from './Views.module.css';
 import type { ForecastViewModel } from './viewModel';
 
@@ -69,7 +70,7 @@ export function MapView({ vm }: { readonly vm: ForecastViewModel }) {
   );
 
   return (
-    <div className={styles.stack}>
+    <div className={styles.stack} {...part('stack')}>
       <Section eyebrow="Radar" title="Pluie observée, deux dernières heures">
         <p className={styles.lede}>
           Réflectivité radar composite (RainViewer) : les deux dernières heures, observées, image

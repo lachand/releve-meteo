@@ -196,6 +196,21 @@ describe('AstroPanel', () => {
     expect(cell('astro-lune-lever')).toBe('pas de lever aujourd’hui');
   });
 
+  // Mesure du 1er janvier : avec le style Lisible (grands caracteres), a 380 px, le tableau des crepuscules
+  // depasse sa zone et defile de cote ; une zone qui defile sans prendre le focus est hors de portee du
+  // clavier (axe : scrollable-region-focusable). Le carnet n'y echappait que parce que son texte est plus petit.
+  it('chaque tableau qui peut defiler est une region nommee, atteignable au clavier', () => {
+    show();
+    for (const name of [
+      'La lune aujourd’hui (calculé, heure de Paris)',
+      'Les crépuscules aujourd’hui (calculé, heure de Paris)',
+    ]) {
+      const region = screen.getByRole('region', { name });
+      expect(region).toHaveAttribute('tabindex', '0');
+      expect(within(region).getByRole('table')).toBeInTheDocument();
+    }
+  });
+
   it('ne juge jamais la nuit : ni « bonne », ni « belle », ni « ideale », ni conseil', () => {
     const { container } = show();
     expect(container.textContent).not.toMatch(

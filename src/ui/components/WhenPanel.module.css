@@ -2,6 +2,7 @@
 
 .when {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-4);
 }
 
@@ -45,6 +46,7 @@
 
 .slider {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-1);
 }
 

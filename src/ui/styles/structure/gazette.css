@@ -1,0 +1,429 @@
+/*
+ * Gazette : la structure (DESIGN.md section 10). Les jetons (couleurs, polices, filets) sont dans
+ * directions.css ; ce fichier compose une une de journal : une ligne d'outils en mots, une manchette centree,
+ * des rubriques en texte sous un double filet, un titre de lieu a la une, puis le contenu en colonnes separees
+ * par un filet. Aucune icone, aucune ombre, aucun arrondi.
+ *
+ * L'en-tete est vide de boite (`display: contents`) pour que la ligne d'outils, la manchette, les rubriques
+ * et le lieu se rangent dans l'ordre de la une (`order`), alors que la barre d'onglets est, dans le DOM, apres
+ * le lieu : l'ordre de lecture (lieu, puis rubriques) et l'ordre de tabulation restent ceux du carnet.
+ *
+ * Il ne cible que les reperes `data-part` (ui/parts.ts), jamais une classe de composant, et ne vaut qu'a
+ * l'ecran : a l'impression, la page garde la mise en page du carnet avec les jetons clairs de la direction.
+ */
+@media screen {
+  :root[data-direction='gazette'] {
+    /* Hauteur de la barre de rubriques : les liens de saut posent le titre du feuillet sous elle. */
+    --barre: 48px;
+  }
+
+  /* La page : une colonne, dont les blocs de l'en-tete se rangent par `order`. */
+  :root[data-direction='gazette'] [data-part='page'] {
+    display: flex;
+    flex-direction: column;
+    padding: 0 var(--esp-4) calc(var(--esp-12) * 2);
+  }
+
+  :root[data-direction='gazette'] [data-part='page']::before {
+    display: none;
+  }
+
+  :root[data-direction='gazette'] [data-part='masthead'] {
+    display: contents;
+  }
+
+  /* Ligne d'outils : la recherche, puis des mots (pas d'icones) pour les quatre actions. */
+  :root[data-direction='gazette'] [data-part='actions'] {
+    order: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0 var(--esp-6);
+    padding: var(--esp-2) 0;
+  }
+
+  :root[data-direction='gazette'] [data-part='search'] {
+    flex: 1 1 100%;
+    width: auto;
+    max-width: none;
+  }
+
+  /* Marges de 8 px : l'invite et la croix d'effacement du navigateur tiennent des 320 px d'ecran. */
+  :root[data-direction='gazette'] [data-part='search'] input {
+    padding: 0 var(--esp-2);
+  }
+
+  :root[data-direction='gazette'] [data-part='buttons'] {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0;
+  }
+
+  :root[data-direction='gazette'] [data-part='action'] {
+    min-width: 0;
+    padding: 0 var(--esp-2);
+    border: 0;
+    background: transparent;
+    font-family: var(--font-display);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  :root[data-direction='gazette'] [data-part='action']:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
+
+  /* Le favori pose : la couleur de marge et un soulignement, pas la couleur seule. */
+  :root[data-direction='gazette'] [data-part='action'][aria-pressed='true'] {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.3em;
+  }
+
+  /* Manchette : le nom du journal, centre, entre un filet gras et un filet fin. */
+  :root[data-direction='gazette'] [data-part='brand'] {
+    order: 2;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    padding: var(--esp-4) 0 var(--esp-3);
+    border-top: 4px solid var(--encre);
+    border-bottom: 1px solid var(--encre);
+    text-align: center;
+  }
+
+  :root[data-direction='gazette'] [data-part='brand'] > img {
+    display: none;
+  }
+
+  :root[data-direction='gazette'] [data-part='brand'] > p {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 0;
+    font-family: var(--font-titre);
+    font-size: clamp(3.25rem, 13vw, 5.75rem);
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+
+  :root[data-direction='gazette'] [data-part='brand'] > p > span {
+    display: block;
+    margin: var(--esp-2) 0 0;
+    font-size: var(--pas-xs);
+    letter-spacing: 0.24em;
+  }
+
+  /* Rubriques : du texte en capitales condensees, un filet entre elles, un soulignement rouge pour la page ouverte. */
+  :root[data-direction='gazette'] [data-part='tabs'] {
+    order: 3;
+    position: sticky;
+    top: 0;
+    bottom: auto;
+    right: auto;
+    left: auto;
+    z-index: 20;
+    margin: 0;
+    padding: 0;
+    background: var(--papier);
+    backdrop-filter: none;
+    border-top: 0;
+    border-bottom: 4px double var(--encre);
+  }
+
+  :root[data-direction='gazette'] [data-part='tablist'] {
+    display: flex;
+    gap: 0;
+    overflow: visible;
+  }
+
+  :root[data-direction='gazette'] [data-part='tab'] {
+    position: relative;
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 var(--esp-1);
+    white-space: nowrap;
+    border: 0;
+    border-left: 1px solid var(--grille);
+    border-radius: 0;
+    background: transparent;
+    color: var(--encre);
+    font-family: var(--font-display);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transform: none;
+  }
+
+  :root[data-direction='gazette'] [data-part='tab']:first-child {
+    border-left: 0;
+  }
+
+  :root[data-direction='gazette'] [data-part='tab'][aria-selected='true'] {
+    background: transparent;
+    font-weight: 700;
+    box-shadow: inset 0 -3px 0 var(--marge);
+    transform: none;
+  }
+
+  :root[data-direction='gazette'] [data-part='tab']:hover {
+    background: var(--papier-creux);
+  }
+
+  :root[data-direction='gazette'] [data-part='tab-icon'] {
+    display: none;
+  }
+
+  :root[data-direction='gazette'] [data-part='tab-label'] {
+    display: inline;
+  }
+
+  :root[data-direction='gazette'] [data-part='tab-name'] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Le lieu, a la une : un reperage rouge, un titre qui pese, une phrase en italique. */
+  :root[data-direction='gazette'] [data-part='place'] {
+    order: 4;
+    display: flex;
+    flex-direction: column;
+    padding: var(--esp-4) 0;
+    border-top: 0;
+    border-bottom: 1px solid var(--encre);
+  }
+
+  :root[data-direction='gazette'] [data-part='place-meta'] {
+    order: 1;
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--pas-xs);
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--marge);
+  }
+
+  :root[data-direction='gazette'] [data-part='place-name'] {
+    order: 2;
+    margin: var(--esp-1) 0 0;
+    font-size: clamp(2.75rem, 11vw, 6.5rem);
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    overflow-wrap: break-word;
+  }
+
+  :root[data-direction='gazette'] [data-part='dateline'] {
+    order: 3;
+    margin: var(--esp-2) 0 0;
+    font-size: clamp(1.0625rem, 2.6vw, 1.5rem);
+    line-height: 1.35;
+    color: var(--encre-faible);
+  }
+
+  :root[data-direction='gazette'] [data-part='settings'] {
+    order: 3;
+    margin-top: var(--esp-4);
+  }
+
+  :root[data-direction='gazette'] [data-part='main'] {
+    order: 5;
+  }
+
+  /* Articles : un filet en tete de chacun, pas de cadre, pas de fond. */
+  :root[data-direction='gazette'] [data-part='stack'] {
+    gap: 0;
+  }
+
+  :root[data-direction='gazette'] [data-part='sheet'] {
+    padding: var(--esp-4) 0 var(--esp-8);
+    border: 0;
+    border-top: 1px solid var(--encre);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    scroll-margin-top: calc(var(--barre) + var(--esp-4));
+  }
+
+  :root[data-direction='gazette'] [data-part='sheet-head'] {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  :root[data-direction='gazette'] [data-part='sheet-title'] {
+    font-size: 1.625rem;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+
+  :root[data-direction='gazette'] [data-sheet='now'] {
+    border-top: 0;
+  }
+
+  /* Deux feuillets cote a cote (« Deux prochaines heures », « Phenomenes ») : un filet les separe. */
+  :root[data-direction='gazette'] [data-part='stack'] > :not([data-part]) {
+    gap: 0 var(--esp-8);
+  }
+
+  /* Maintenant : le chiffre a la une, puis les mesures en lignes a points de conduite. */
+  :root[data-direction='gazette'] [data-part='now-temperature'] {
+    font-family: var(--font-titre);
+    font-weight: 900;
+    letter-spacing: -0.03em;
+    font-variant-numeric: lining-nums;
+  }
+
+  :root[data-direction='gazette'] [data-part='now-readings'] {
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: var(--esp-8);
+    border-top: 1px solid var(--encre);
+  }
+
+  :root[data-direction='gazette'] [data-part='now-readings'] > div {
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--esp-2);
+    padding: var(--esp-2) 0;
+    border-bottom: 0;
+  }
+
+  :root[data-direction='gazette'] [data-part='now-readings'] dt {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: baseline;
+    gap: var(--esp-2);
+    font-family: var(--font-corps);
+    font-size: var(--pas-m);
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--encre);
+  }
+
+  /* Le point de conduite : un pointille sur la ligne de base, de l'etiquette a la valeur. */
+  :root[data-direction='gazette'] [data-part='now-readings'] dt::after {
+    content: '';
+    flex: 1 1 auto;
+    border-bottom: 1px dotted var(--encre-faible);
+  }
+
+  :root[data-direction='gazette'] [data-part='now-readings'] dd {
+    flex: 0 0 auto;
+    font-weight: 600;
+  }
+
+  :root[data-direction='gazette'] [data-part='now-margin'] {
+    padding-left: var(--esp-6);
+    border-left: 1px solid var(--encre);
+  }
+
+  /* Le modele retenu : un cadre a double filet, droit, sans l'inclinaison du tampon. */
+  :root[data-direction='gazette'] [data-part='stamp'] {
+    align-items: flex-start;
+    border-style: double;
+    border-width: 4px;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    text-align: left;
+    transform: none;
+  }
+
+  :root[data-direction='gazette'] [data-part='footer'] {
+    order: 6;
+    margin-top: 0;
+    padding: var(--esp-4) 0 0;
+    border-top: 4px double var(--encre);
+  }
+
+  /* 320 px : les quatre mots et les six rubriques tiennent sur une ligne, en plus petit et plus serre. */
+  @media (max-width: 399px) {
+    :root[data-direction='gazette'] [data-part='action'] {
+      padding: 0 var(--esp-1);
+      font-size: 0.6875rem;
+      letter-spacing: 0.06em;
+    }
+
+    :root[data-direction='gazette'] [data-part='tab'] {
+      font-size: 0.625rem;
+      letter-spacing: 0.04em;
+    }
+  }
+
+  /* Tablette et bureau : les rubriques en toutes lettres, un peu plus grandes. */
+  @media (min-width: 900px) {
+    :root[data-direction='gazette'] [data-part='tab'] {
+      font-size: 0.8125rem;
+      letter-spacing: 0.12em;
+    }
+
+    :root[data-direction='gazette'] [data-part='tab-label'] {
+      display: none;
+    }
+
+    :root[data-direction='gazette'] [data-part='tab-name'] {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+      white-space: normal;
+    }
+  }
+
+  @media (min-width: 640px) {
+    :root[data-direction='gazette'] [data-part='page'] {
+      padding-right: var(--esp-6);
+      padding-left: var(--esp-6);
+    }
+
+    :root[data-direction='gazette'] [data-part='search'] {
+      flex: 0 1 26rem;
+    }
+
+    :root[data-direction='gazette'] [data-part='buttons'] {
+      flex: 0 0 auto;
+      justify-content: flex-end;
+      gap: var(--esp-1);
+    }
+
+    :root[data-direction='gazette'] [data-part='now-readings'] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 1200px) {
+    /* Deux colonnes d'articles separees par un filet, comme un journal. */
+    :root[data-direction='gazette'] [data-part='stack'] {
+      display: block;
+      columns: 2;
+      column-gap: var(--esp-8);
+      column-rule: 1px solid var(--grille);
+    }
+
+    :root[data-direction='gazette'] [data-part='stack'] > * {
+      break-inside: avoid;
+    }
+
+    /* Bandeaux, paires de feuillets, « Maintenant » et feuillets larges : toute la largeur. */
+    :root[data-direction='gazette'] [data-part='stack'] > :not([data-part='sheet']),
+    :root[data-direction='gazette'] [data-part='stack'] > [data-sheet] {
+      column-span: all;
+    }
+  }
+}

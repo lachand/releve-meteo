@@ -5,6 +5,33 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#F2EDE2" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#131920" media="(prefers-color-scheme: dark)" />
+    <script>
+      // Pre-peinture : pose le theme et la direction visuelle enregistres dans les reglages avant la premiere
+      // image, pour que la page ne s'ouvre pas dans l'aspect par defaut puis change au montage. L'application
+      // les reapplique ensuite et ecarte toute valeur inconnue. Essayee par src/ui/prePaint.test.ts.
+      (function () {
+        try {
+          var stored = JSON.parse(localStorage.getItem('meteo-fr:prefs'));
+          if (typeof stored !== 'object' || stored === null) {
+            return;
+          }
+          var root = document.documentElement;
+          if (stored.theme === 'light' || stored.theme === 'dark') {
+            root.dataset.theme = stored.theme;
+          }
+          var direction = stored.direction;
+          if (
+            typeof direction === 'string' &&
+            direction !== 'carnet' &&
+            /^[a-z]{1,20}$/.test(direction)
+          ) {
+            root.dataset.direction = direction;
+          }
+        } catch (error) {
+          // Stockage interdit ou enregistrement illisible : l'aspect par defaut.
+        }
+      })();
+    </script>
     <meta
       name="description"
       content="Prévisions météo pour la France métropolitaine : le meilleur modèle choisi pour le lieu, justifié et vérifié contre les mesures."

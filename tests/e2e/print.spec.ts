@@ -1,4 +1,5 @@
 import { stubApis } from './apiStub';
+import { contrast, parse } from './colour';
 import { expect, openLyon, test } from './fixtures';
 
 // Feuille de registre : a l'impression, les commandes disparaissent mais la
@@ -23,6 +24,56 @@ test("l'impression garde la provenance et retire les commandes", async ({ page }
   await expect(footer).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'Lyon' })).toBeVisible();
 });
+
+// Mesure du 1er janvier : imprimee en theme sombre (automatique ou choisi), la feuille sortait en encre
+// claire (#e8e1d2) sur le papier blanc de l'imprimante, soit 1,3:1 : illisible. Les jetons sombres ne valent
+// qu'a l'ecran ; a l'impression, c'est le papier clair du theme, que le navigateur imprime sans fond.
+for (const mode of ['automatique', 'choisi'] as const) {
+  test(`l'impression d'un theme sombre ${mode} reste lisible : encre foncee sur papier clair`, async ({
+    page,
+  }) => {
+    if (mode === 'automatique') {
+      await page.emulateMedia({ colorScheme: 'dark' });
+    } else {
+      await page.addInitScript(() => {
+        localStorage.setItem(
+          'meteo-fr:prefs',
+          JSON.stringify({
+            version: 1,
+            favourites: [],
+            units: { temperature: 'C', wind: 'kmh' },
+            theme: 'dark',
+            solar: { peakKwp: null },
+            apiKeys: { meteofrance: null, meteofranceObservations: null, infoclimat: null },
+            alerts: [],
+          }),
+        );
+      });
+    }
+    await stubApis(page);
+    await openLyon(page);
+    await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+
+    await page.emulateMedia({ media: 'print' });
+    const painted = await page.evaluate(() => ({
+      ink: getComputedStyle(document.body).color,
+      paper: getComputedStyle(document.body).backgroundColor,
+      faintInk: getComputedStyle(document.documentElement)
+        .getPropertyValue('--encre-faible')
+        .trim(),
+    }));
+    expect(contrast(parse(painted.ink), parse(painted.paper))).toBeGreaterThanOrEqual(7);
+    // Le meme jeton d'encre affaiblie (annotations, unites) se lit aussi sur le blanc.
+    expect(painted.faintInk).toMatch(/^#[0-9a-f]{6}$/i);
+    const faint = {
+      r: Number.parseInt(painted.faintInk.slice(1, 3), 16),
+      g: Number.parseInt(painted.faintInk.slice(3, 5), 16),
+      b: Number.parseInt(painted.faintInk.slice(5, 7), 16),
+      a: 1,
+    };
+    expect(contrast(faint, parse(painted.paper))).toBeGreaterThanOrEqual(4.5);
+  });
+}
 
 // « Quand ? » est une commande (pastilles et curseur), pas une mesure : la feuille de registre ne
 // garde que le bulletin du moment.

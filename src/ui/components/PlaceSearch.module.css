@@ -4,11 +4,16 @@
 
 .inputRow {
   display: flex;
+  /* Sans effet tant que le champ (base 0) tient a cote du bouton ; une direction peut lui donner une base plus large. */
+  flex-wrap: wrap;
   gap: var(--esp-2);
 }
 
 .inputRow input {
   flex: 1;
+  min-width: 0;
+  /* Plus etroit que son invite (fenetre de 280 px, texte agrandi), le champ la termine par une ellipse. */
+  text-overflow: ellipsis;
   min-height: 44px;
   padding: 0 var(--esp-3);
   border: var(--filet);

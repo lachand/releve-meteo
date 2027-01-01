@@ -262,6 +262,16 @@ la provenance**. L'application ne dit jamais « il fera 14 °C ». Elle dit
 - **Ressemble à un carnet de météorologue** : papier de registre, encre de
   plume, pictogrammes du temps au trait (lune la nuit), flèches de vent,
   thème sombre.
+- **Cinq styles au choix** (Réglages, « Style », avec un aperçu de chacun) :
+  le carnet (l'aspect d'origine), **Console** (un poste de pilotage dense, rail
+  d'icônes à gauche), **Gazette** (une une de journal, des mots à la place des
+  icônes), **Ciel** (doux et arrondi, barre d'onglets flottante) et **Lisible**
+  (grands caractères, contraste maximal, un mot sur chaque bouton). Chacun existe
+  en clair et en sombre, indépendamment de Clair, Sombre et Auto. Le style change
+  l'aspect et la mise en page, jamais les données ni leur provenance : les
+  marques d'observé, d'estimé et de prévu et les couleurs officielles de la
+  vigilance restent les mêmes. Aucun texte ne sort de son cadre, de 320 px à un
+  grand écran (vérifié sur le rendu réel, [TESTING.md](TESTING.md) 6.8).
 - **Fonctionne hors ligne** (PWA installable), sans backend et sans clé d'API
   obligatoire (une seule est facultative : celle de Météo-France, pour le
   bulletin d'avalanche et la mesure d'une station, que vous créez vous-même).
