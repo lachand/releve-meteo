@@ -45,6 +45,12 @@ class WidgetScreenshotTest {
     private companion object {
         /** Une ligne du bas entiere fait au moins 5 dp (capitales de 8 sp) ; une ligne coupee par le bas, moins de 4. */
         const val MIN_BOTTOM_LINE_DP = 4
+
+        /**
+         * Les deux tailles des grands widgets rendues aussi avec la variante d'alerte (nom tres long, temperature negative,
+         * vigilance) : « −12° » est plus large que « 14° », et c'est la que la temperature et l'icone manquent de place.
+         */
+        val ALERT_BIG_CASES = setOf("petit-110x230", "grand-300x215")
     }
 
     private class Case(val name: String, val widget: () -> GlanceAppWidget, val widthDp: Int, val heightDp: Int, val fontScale: Float = 1f)
@@ -79,7 +85,12 @@ class WidgetScreenshotTest {
             assertTrue("contenu illisible", WidgetStore.save(target, WidgetScreenshotFixture.json(variant)))
             // Les deux grands widgets avec le contenu normal ; la vignette avec les trois (alerte, nom long
             // et temperature negative ; contenu ancien), car c'est elle qui manque de place.
-            val cases = if (variant == WidgetScreenshotFixture.Variant.NORMAL) classic + mini + miniLargeFont else mini
+            val cases =
+                when (variant) {
+                    WidgetScreenshotFixture.Variant.NORMAL -> classic + mini + miniLargeFont
+                    WidgetScreenshotFixture.Variant.ALERT -> mini + classic.filter { it.name in ALERT_BIG_CASES }
+                    else -> mini
+                }
             for (case in cases) {
                 for (night in listOf(true, false)) {
                     expected += 1
@@ -110,7 +121,9 @@ class WidgetScreenshotTest {
                 for (variant in listOf(WidgetScreenshotFixture.Variant.NORMAL, WidgetScreenshotFixture.Variant.ALERT)) {
                     assertTrue("contenu illisible", WidgetStore.save(target, WidgetScreenshotFixture.json(variant)))
                     val suffix = if (variant == WidgetScreenshotFixture.Variant.NORMAL) "" else "-${variant.key}"
-                    val cases = if (variant == WidgetScreenshotFixture.Variant.NORMAL) styledSizes else styledSizes.filter { it.name.startsWith("mini-") }
+                    val cases =
+                        if (variant == WidgetScreenshotFixture.Variant.NORMAL) styledSizes
+                        else styledSizes.filter { it.name.startsWith("mini-") || it.name in ALERT_BIG_CASES }
                     for (case in cases) {
                         for (night in listOf(true, false)) {
                             val bitmap = render(case, night)
@@ -128,9 +141,13 @@ class WidgetScreenshotTest {
         }
     }
 
-    /** Le theme de l'application, dit par la page, est suivi : un thème sombre donne le papier sombre meme si le telephone est clair. */
+    /**
+     * Le theme de l'application, dit par la page, est suivi : un theme sombre donne le papier sombre meme si le telephone
+     * est clair, et inversement. Le choix propre a un widget (toujours clair, toujours sombre) se joue dans
+     * `WidgetStyleTest` : un rendu sans widget pose n'a pas de reglage a lire.
+     */
     @Test
-    fun theAppThemeDecidesTheModeAndAWidgetCanOverrideIt() {
+    fun theAppThemeDecidesTheMode() {
         try {
             assertTrue("contenu illisible", WidgetStore.save(target, WidgetScreenshotFixture.json(WidgetScreenshotFixture.Variant.NORMAL)))
             val case = Case("petit-160x230", { SmallWidget() }, 160, 230)
@@ -208,7 +225,8 @@ class WidgetScreenshotTest {
                 paper,
                 leftPx = ((left + 1) * density).toInt(),
                 rightPx = ((f.borderDp + 1) * density).toInt(),
-                bottomPx = (f.borderDp * density).toInt(),
+                // Un dp de plus que le cadre : son epaisseur en pixels est arrondie par Android, pas tronquee comme ici.
+                bottomPx = ((f.borderDp + 1) * density).toInt(),
             )
         val needed = (MIN_BOTTOM_LINE_DP * density).toInt()
         assertTrue("ligne du bas coupee : $name ($band px dessines, $needed attendus)", band >= needed)

@@ -224,7 +224,9 @@ class MainActivity : Activity() {
         fun setLook(direction: String?, theme: String?) {
             if (!WidgetLookStore.save(applicationContext, direction, theme)) return
             WidgetRevision.bump()
-            CoroutineScope(Dispatchers.Default).launch { WidgetStore.refreshWidgets(applicationContext) }
+            // Lance depuis le fil du pont, sans rien pour attraper une erreur : un widget qui se dessine mal ne doit pas
+            // faire tomber l'application, et le prochain calcul le redessinera.
+            CoroutineScope(Dispatchers.Default).launch { runCatching { WidgetStore.refreshWidgets(applicationContext) } }
         }
 
         /**

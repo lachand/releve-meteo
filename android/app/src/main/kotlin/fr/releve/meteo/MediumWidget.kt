@@ -48,8 +48,8 @@ class MediumWidget : GlanceAppWidget() {
                     // La colonne de droite : la largeur moins la marge, les gouttieres et la colonne de gauche.
                     val rightWidth = size.width.value - 150f - frame.lossX()
                     Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-                        Column(modifier = GlanceModifier.width(118.dp)) {
-                            PlaceBlock(shown, nowMs, p, temperatureSize = 48.sp, iconSize = 28.dp)
+                        Column(modifier = GlanceModifier.width(LEFT_COLUMN_DP.dp)) {
+                            PlaceBlock(shown, nowMs, p, widthDp = LEFT_COLUMN_DP.toFloat(), temperatureSize = 48.sp, iconSize = 28.dp)
                             if (tier >= 2) {
                                 SpreadLine(shown, p)
                                 StatsList(shown.place.now, shown.place.sun, rows = if (tier >= 3) 4 else 2, p = p)
@@ -101,6 +101,9 @@ private fun HoursRow(hours: List<WidgetHour>, p: Palette) {
         }
     }
 }
+
+/** La largeur de la colonne de gauche (le bulletin), en dp : la temperature et l'icone s'y ajustent (`TemperatureFit`). */
+private const val LEFT_COLUMN_DP = 118
 
 class MediumWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = MediumWidget()

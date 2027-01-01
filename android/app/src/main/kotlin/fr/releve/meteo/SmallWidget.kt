@@ -45,6 +45,7 @@ class SmallWidget : GlanceAppWidget() {
                         shown,
                         nowMs,
                         p,
+                        widthDp = size.width.value - frame.insetX(compact = false) - 2 * FRAME_PADDING_H_DP,
                         temperatureSize = if (narrow) 36.sp else 44.sp,
                         iconSize = if (narrow) 22.dp else 28.dp,
                         withLead = height >= LEAD_MIN_DP,

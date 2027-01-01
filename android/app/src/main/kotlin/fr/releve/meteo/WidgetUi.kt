@@ -114,6 +114,9 @@ const val CHILD_LIMIT = 10
 
 val COLUMN_GAP: Dp = 8.dp
 
+/** La marge a gauche et a droite du contenu des petit et grand widgets (dp) ; la vignette a la sienne (`MiniLayout`). */
+const val FRAME_PADDING_H_DP = 10
+
 /**
  * La feuille du widget, habillee du style de l'application : papier, coins, et selon le style le filet rouge de la
  * marge (carnet), un cadre (console, lisible) ou un filet en haut (console, gazette). Un clic ouvre l'application
@@ -128,7 +131,7 @@ fun WidgetFrame(
     link: String,
     p: Palette,
     compact: Boolean = false,
-    horizontal: Dp = 10.dp,
+    horizontal: Dp = FRAME_PADDING_H_DP.dp,
     vertical: Dp = 6.dp,
     /** Ce que le lecteur d'ecran dit de la feuille entiere ; sans valeur, il lit les textes un a un. */
     description: String? = null,
@@ -257,29 +260,39 @@ fun PlaceBlock(
     shown: ShownPlace,
     nowMs: Long,
     p: Palette,
+    /** La largeur dont dispose la rangee « temperature, icone » (dp) : le corps de la temperature s'y ajuste (`TemperatureFit`). */
+    widthDp: Float,
     temperatureSize: TextUnit = 52.sp,
     iconSize: Dp = 30.dp,
     withLead: Boolean = true,
 ) {
     val stale = WidgetFormat.isStale(shown.generatedAtMs, nowMs)
     val now = shown.place.now
+    val fontScale = LocalContext.current.resources.configuration.fontScale
     Column {
         Label(caps(shown.place.name, p), 10.sp, p.faint, bold = true, face = Face.CAPS)
         if (now == null) {
             SmallText("Pas de prévision pour cette heure.", p)
         } else {
+            val temperature = WidgetFormat.degrees(now.temperature)
+            val row =
+                TemperatureFit.row(temperature, temperatureSize.value, widthDp, iconSize.value, WidgetGlyphs.has(now.icon), p.style.metrics, fontScale)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Label(WidgetFormat.degrees(now.temperature), temperatureSize, if (stale) p.faint else p.ink, face = Face.FIGURE)
-                Spacer(GlanceModifier.width(6.dp))
-                WeatherIcon(now.icon, now.label, iconSize, p)
+                Label(temperature, row.sizeSp.sp, if (stale) p.faint else p.ink, face = Face.FIGURE)
+                if (row.showIcon) {
+                    Spacer(GlanceModifier.width(TemperatureFit.GAP_DP.dp))
+                    WeatherIcon(now.icon, now.label, iconSize, p)
+                }
             }
             now.label?.let { Label(it, 12.sp, p.ink) }
             if (withLead) {
                 val lead = WidgetFormat.lead(now) + (WidgetFormat.confidence(now)?.let { " · $it" } ?: "")
                 if (p.style.pill) {
-                    // Le style doux : « AROME prevoit... » dans une pastille sur le fond en relief.
+                    // Le style doux : « AROME prevoit... » dans une pastille sur le fond en relief. Sa marge prend de la largeur,
+                    // et la confiance est de la provenance : dans un widget etroit elle passe sur une troisieme ligne
+                    // plutot que de finir en « confiance el... ».
                     Box(modifier = chip(p).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                        Label(lead, 10.sp, p.faint, italic = true, maxLines = 2)
+                        Label(lead, 10.sp, p.faint, italic = true, maxLines = 3)
                     }
                 } else {
                     Label(lead, 10.sp, p.faint, italic = true, maxLines = 2)
