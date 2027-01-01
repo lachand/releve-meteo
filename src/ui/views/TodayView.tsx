@@ -36,6 +36,7 @@ import { Collapsible } from './Collapsible';
 import { Section } from './Section';
 import { part } from '../parts';
 import styles from './Views.module.css';
+import { PHENOMENA_HORIZON_HOURS } from './viewModel';
 import type { ForecastViewModel } from './viewModel';
 
 // Le graphique embarque Chart.js : charge a la demande, seulement avec une puissance saisie.
@@ -81,8 +82,6 @@ const RiverSheet = lazy(() =>
 const RecordsPanel = lazy(() =>
   import('../components/RecordsPanel').then((m) => ({ default: m.RecordsPanel })),
 );
-
-export const PHENOMENA_HORIZON_HOURS = 72;
 
 /** Heures du nowcast (« Deux prochaines heures ») : celles dont la prevision horaire dit ce qui tombe. */
 const NOWCAST_HOURS = 2;

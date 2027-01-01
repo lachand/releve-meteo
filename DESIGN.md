@@ -133,7 +133,7 @@ Un carnet à intercalaires. En-tête « page de registre » (marque, recherche, 
 | Modèles | Tampon et justification ; frise de la cascade ; classement chiffré par critère ; choix manuel avec points forts et faibles ; comparaison superposée |
 | Fiabilité | Référence (station ou réanalyse) ; erreurs par modèle et par échéance ; courbe de l'erreur selon l'échéance |
 
-Seule la vue « Aujourd'hui » est dans le paquet initial ; les autres sont chargées à la demande.
+Aucune vue n'est dans le paquet initial : l'écran d'accueil (recherche, cartes de bienvenue) et l'en-tête n'en ont pas besoin, et les feuillets de « Aujourd'hui » pesaient 22 ko gzip sur le chemin de chaque ouverture. Les six vues sont chargées à la demande ; celle du jour est demandée dès que le lieu est connu, en même temps que la prévision (`ui/views/initialPath.test.ts` garde la règle).
 
 ### 6.1 Aujourd'hui, mobile (largeur 390)
 

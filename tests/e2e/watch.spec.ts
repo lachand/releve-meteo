@@ -372,18 +372,22 @@ test('les reglages se corrigent quand le service worker s active tard', async ({
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'Periodic Background Sync : Chromium seul');
-  // Chaque fichier du precache est ralenti de 2 s, six a la fois : l'installation dure donc d'autant plus que
-  // le build compte de fichiers (47 le 29 decembre, 33 s en tout). L'attente de 40 s ci-dessous ne valait
-  // rien sous le plafond de 30 s par defaut ; `slow` donne a l'essai le temps que son attente prevoit.
+  // `slow` donne a l'essai le temps que son attente prevoit : 40 s ne valaient rien sous le plafond de 30 s.
   test.slow();
   await page.addInitScript(() => {
     Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'granted' });
   });
   await stubApis(page);
-  // Seules les requetes du service worker (son precache) sont ralenties.
+  // Seule la premiere requete du service worker (son precache) est retenue, 12 s : plus que l'attente de la
+  // lecture initiale (5 s, `READY_WAIT_MS`), donc l'installation dure au moins autant. Retarder chaque fichier
+  // de 2 s faisait dependre la duree de l'essai du nombre de fichiers du build (47 le 29 decembre : 33 s ;
+  // 71 le 1er janvier, quand la vue « Aujourd'hui » a ete chargee a la demande : 49 s, au-dela des 40 s
+  // d'attente) sans rien prouver de plus sur l'activation tardive.
+  let held = false;
   await context.route('**/assets/**', async (route) => {
-    if (route.request().serviceWorker() !== null) {
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+    if (route.request().serviceWorker() !== null && !held) {
+      held = true;
+      await new Promise((resolve) => setTimeout(resolve, 12000));
     }
     await route.continue();
   });

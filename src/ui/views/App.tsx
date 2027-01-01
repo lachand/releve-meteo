@@ -96,13 +96,15 @@ import { openSection } from '../sectionNav';
 import { sharedModel, sharedPlaceSearch, sharedView } from '../sharedPlace';
 import { startingPlace } from '../startingPlace';
 import styles from './App.module.css';
-import { PHENOMENA_HORIZON_HOURS, TodayView } from './TodayView';
-import { VIEW_KEYS } from './viewModel';
+import { PHENOMENA_HORIZON_HOURS, VIEW_KEYS } from './viewModel';
 import type { ForecastViewModel, ViewKey } from './viewModel';
 
-// Seule la vue « Aujourd'hui » est dans le paquet initial : elle n'utilise
-// ni Chart.js ni Leaflet. Les autres vues sont chargees a la demande (et
-// precachees par le service worker pour le hors ligne).
+// Aucune vue n'est dans le paquet initial (initialPath.test.ts) : l'ecran d'accueil et l'en-tete n'en ont
+// pas besoin, et les feuillets de la vue « Aujourd'hui » pesaient 22 ko gzip sur le chemin de chaque ouverture.
+// Les vues sont chargees a la demande (et precachees par le service worker pour le hors ligne). Celle du jour
+// est demandee des que le lieu est connu (effet plus bas), en meme temps que la prevision.
+const loadTodayView = () => import('./TodayView').then((m) => ({ default: m.TodayView }));
+const TodayView = lazy(loadTodayView);
 const HoursView = lazy(() => import('./HoursView').then((m) => ({ default: m.HoursView })));
 const DaysView = lazy(() => import('./DaysView').then((m) => ({ default: m.DaysView })));
 const MapView = lazy(() => import('./MapView').then((m) => ({ default: m.MapView })));
@@ -192,6 +194,13 @@ export function App() {
     startingPlace(window.location.search, readLastPlace(), readPreferences().favourites),
   );
   const [view, setView] = useState<ViewKey>(initialView);
+  // Le morceau de la vue du jour part des que le lieu est connu (ouverture sur le dernier lieu, choix d'un lieu),
+  // en parallele de la prevision : il est la avant elle. Un echec est sans suite ici, la vue le dira a son tour.
+  useEffect(() => {
+    if (place !== null && view === 'jour') {
+      loadTodayView().catch(() => undefined);
+    }
+  }, [place, view]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { updateAvailable, applyUpdate } = useServiceWorkerUpdate();
   const { available: installAvailable, promptInstall } = useInstallPrompt();

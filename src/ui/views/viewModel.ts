@@ -52,6 +52,13 @@ export const VIEW_KEYS: readonly ViewKey[] = [
   'fiabilite',
 ];
 
+/**
+ * Horizon des phenomenes a surveiller, en heures : App ne garde que les episodes qui tombent dans cette fenetre, et
+ * la vue « Aujourd'hui » l'annonce. Defini ici, et non dans la vue : App ne doit pas importer la vue (chargee a la
+ * demande, voir initialPath.test.ts) pour lire une constante.
+ */
+export const PHENOMENA_HORIZON_HOURS = 72;
+
 /** Tout ce dont les vues ont besoin, calculé une fois par l'application. */
 export interface ForecastViewModel {
   readonly place: Place;
