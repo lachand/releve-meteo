@@ -814,7 +814,14 @@ export function App() {
       )}
 
       {!settingsOpen && (
-        <main id="contenu" ref={contentRef} tabIndex={-1} className={styles.main}>
+        <main
+          id="contenu"
+          ref={contentRef}
+          tabIndex={-1}
+          className={styles.main}
+          // La vue montree : l'echelle agrandie de la lecture rapide ne vaut que pour l'accueil (tokens.css).
+          data-vue={place === null ? 'accueil' : view}
+        >
           {/* L'accueil seulement : l'accueil de recherche, ou l'onglet Aujourd'hui d'un lieu. */}
           {(place === null || view === 'jour') && (
             <WelcomeCards

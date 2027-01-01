@@ -79,6 +79,8 @@ Quatre rôles.
 
 Pas : `--pas-xs` 11 px, `--pas-s` 13 px, `--pas-m` 16 px, `--pas-l` 22 px, `--pas-xl` 40 px, `--pas-xxl` 64 px (température du moment).
 
+**Lecture rapide : l'échelle agrandie ne vaut que pour l'accueil.** Le réglage « Lecture rapide » fait passer `--pas-s`, `--pas-m` et `--pas-l` à 17, 20 et 28 px, **sur l'accueil seulement** : `<main data-vue>` (posé par `App.tsx`) vaut `jour` pour l'onglet Aujourd'hui et `accueil` quand aucun lieu n'est ouvert, et la règle de `tokens.css` ne cible que ces deux valeurs. L'en-tête, la barre d'onglets, les réglages et les autres vues gardent l'échelle de la lecture complète : deux lectures ne diffèrent que par ce que l'accueil montre et par sa taille de texte, jamais par la navigation. Posée sur `:root`, l'échelle agrandissait toute la page (mesures du 1er janvier : « Modèles » passait de 7 691 à 9 610 px de haut à 380 px, les libellés des onglets à 20 px débordaient de leur onglet sur tous les téléphones, et à 320 px le bouton de localisation sortait de l'écran de 32 px). Les graphiques dessinent leur texte eux-mêmes (canevas) et ne suivent pas cette échelle : une autre raison de ne pas l'étendre. Gardé par `src/ui/styles/reading.test.ts` (la portée de la règle) et par `tests/e2e/quick.spec.ts` (la taille mesurée sur chaque vue, l'en-tête et la barre d'onglets identiques dans les deux lectures, pas plus de débordement à 320 px).
+
 Chargement : `woff2` auto-hébergés dans `public/fonts/`, `font-display: swap`, sous-ensemble latin (qui couvre le français, « œ » compris), précachés par le service worker. Pas de CDN de polices : cela casserait le hors ligne.
 
 ## 4. Grille et espacement

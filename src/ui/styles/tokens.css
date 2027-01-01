@@ -152,12 +152,24 @@
 
 /*
  * Lecture rapide (réglage) : l'accueil ne garde que l'essentiel, et le corps
- * de texte grandit d'un cran pour se lire d'un coup d'oeil.
+ * de texte y grandit d'un cran pour se lire d'un coup d'oeil. L'échelle n'est
+ * posée que sur l'accueil (<main data-vue>, posé par App.tsx : l'accueil de
+ * recherche ou l'onglet Aujourd'hui) : l'en-tête, la barre d'onglets, les
+ * réglages et les autres vues gardent celle de la lecture complète.
+ *
+ * Posée sur :root, elle agrandissait toute la page (mesures du 1er janvier) :
+ * « Modèles » passait de 7 691 à 9 610 px de haut à 380 px, les libellés des
+ * onglets (20 px) débordaient de leur onglet à toutes les largeurs de
+ * téléphone, et à 320 px le bouton de localisation sortait de l'écran de 32 px.
+ * Le corps de texte est hérité : `font-size` est redit ici, car body l'a déjà
+ * résolu avec l'échelle de :root. src/ui/styles/reading.test.ts garde la portée.
  */
-:root[data-lecture='rapide'] {
+:root[data-lecture='rapide'] [data-vue='jour'],
+:root[data-lecture='rapide'] [data-vue='accueil'] {
   --pas-s: 1.0625rem; /* 17px */
   --pas-m: 1.25rem; /* 20px */
   --pas-l: 1.75rem; /* 28px */
+  font-size: var(--pas-m);
 }
 
 /*
