@@ -187,11 +187,14 @@ object WidgetFormat {
         }
     }
 
-    /** Le nom du lieu en capitales, coupe a `maxChars` lettres avec « … » quand il est plus long. */
-    fun fitName(name: String, maxChars: Int): String {
-        val upper = name.uppercase(Locale.FRANCE)
-        if (upper.length <= maxChars) return upper
-        return upper.take((maxChars - 1).coerceAtLeast(1)).trimEnd(' ', '-', '\'') + "…"
+    /**
+     * Le nom du lieu en capitales (tel quel avec `upper` faux : les styles doux et lisible n'en font pas), coupe a
+     * `maxChars` lettres avec « … » quand il est plus long.
+     */
+    fun fitName(name: String, maxChars: Int, upper: Boolean = true): String {
+        val text = if (upper) name.uppercase(Locale.FRANCE) else name
+        if (text.length <= maxChars) return text
+        return text.take((maxChars - 1).coerceAtLeast(1)).trimEnd(' ', '-', '\'') + "…"
     }
 
     /** Le modele sur une vignette : « AROME FR » plutot que « AROME France », qui ne tient pas. */

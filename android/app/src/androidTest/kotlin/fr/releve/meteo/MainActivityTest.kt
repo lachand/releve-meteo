@@ -129,6 +129,38 @@ class MainActivityTest {
         return seen
     }
 
+    /**
+     * Dit un look au pont, et le redit tant que le magasin ne l'a pas retenu : la page dit aussi le sien, une fois, quand
+     * l'application est montee (useAndroidLook), et sur un emulateur lent cet appel peut arriver apres celui de l'essai.
+     */
+    private fun tellLook(what: String, direction: String, theme: String, expected: AppLook, scenario: ActivityScenario<MainActivity>) {
+        val context = instrumentation.targetContext
+        val deadline = SystemClock.elapsedRealtime() + 10_000
+        script(scenario, "ReleveAndroid.setLook('$direction','$theme')")
+        while (WidgetLookStore.load(context) != expected) {
+            if (SystemClock.elapsedRealtime() > deadline) {
+                throw AssertionError("delai depasse : $what (lu=${WidgetLookStore.load(context)})")
+            }
+            Thread.sleep(250)
+            script(scenario, "ReleveAndroid.setLook('$direction','$theme')")
+        }
+    }
+
+    /** La page dit le style et le theme de l'application : le pont les retient pour les widgets. Un style inconnu devient le carnet. */
+    @Test
+    fun theLookThePageSaysIsKeptForTheWidgets() {
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                loaded(scenario)
+                tellLook("le style gazette en sombre est retenu", "gazette", "dark", AppLook(WidgetStyle.GAZETTE, AppTheme.DARK), scenario)
+                // Un style que cette version ne connait pas (plus recent) devient le carnet ; le theme, valide, est garde.
+                tellLook("un style inconnu devient le carnet", "inconnu", "light", AppLook(WidgetStyle.CARNET, AppTheme.LIGHT), scenario)
+            }
+        } finally {
+            WidgetLookStore.save(instrumentation.targetContext, WidgetStyle.CARNET.key, AppTheme.AUTO.key)
+        }
+    }
+
     /** La touche Retour comme `UiDevice.pressBack()` l'envoie : source clavier, clavier virtuel. */
     private fun pressBack() {
         val automation = instrumentation.uiAutomation

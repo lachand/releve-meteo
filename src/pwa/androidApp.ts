@@ -31,6 +31,13 @@ export interface AndroidAppBridge {
    */
   readonly setBarsColor?: (color: string) => void;
   /**
+   * Le style visuel (`carnet`, `console`, `gazette`, `ciel`, `lisible`) et le theme tel qu'il est regle
+   * (`auto`, `light`, `dark`), pour que les widgets en prennent les couleurs, les formes et les polices : ils
+   * sont dessines en Kotlin, hors de la page, qui seule sait ce que l'utilisateur a choisi. Le theme est dit
+   * tel quel, pas resolu : « auto » suit le telephone, et le telephone change de mode page fermee.
+   */
+  readonly setLook?: (direction: string, theme: string) => void;
+  /**
    * La version de l'application installee, en JSON :
    * `{"versionCode":12,"versionName":"0.1.12","channel":"direct"}`. Elle ne sert qu'a la comparer, sur
    * l'appareil, a la derniere APK publiee (domain/apkUpdate.ts), et seulement quand le canal est

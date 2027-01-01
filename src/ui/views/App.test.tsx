@@ -1775,6 +1775,19 @@ describe('App : mises à jour de l’application Android', { timeout: 30000 }, (
     }
   });
 
+  it('dit à l’application le style et le thème choisis, pour les widgets', async () => {
+    const setLook = vi.fn();
+    Object.defineProperty(window, 'ReleveAndroid', {
+      configurable: true,
+      value: { setLook },
+    });
+    server.use(...liveHandlers());
+    await openLyon();
+    await screen.findByText('Modèle retenu', {}, { timeout: 4000 });
+    // Réglages par défaut : le carnet, et le thème automatique (qui suit le téléphone).
+    expect(setLook).toHaveBeenCalledWith('carnet', 'auto');
+  });
+
   it('ne demande rien à GitHub dans un navigateur', async () => {
     let calls = 0;
     server.use(...liveHandlers());

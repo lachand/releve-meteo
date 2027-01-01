@@ -330,8 +330,9 @@ et l'âge de leur contenu. Le contenu est calculé par la même
 logique TypeScript que la page, dans une WebView sans interface lancée par
 WorkManager : rien n'est récrit en Kotlin. APK de test : artefact
 `releve-debug-apk` du workflow « Android », et pré-publication `apk-latest`
-(page des publications du dépôt). Détails, limites et suite dans
-[WIDGET_ANDROID.md](WIDGET_ANDROID.md).
+(page des publications du dépôt). Les widgets suivent le style et le clair ou sombre
+choisis dans l'application (Réglages, Style), avec les polices du téléphone. Détails,
+limites et suite dans [WIDGET_ANDROID.md](WIDGET_ANDROID.md).
 
 **Mises à jour de l'application.** Comme l'APK n'est dans aucun magasin, et que
 la page qu'elle embarque ne change qu'avec elle, l'application Android propose

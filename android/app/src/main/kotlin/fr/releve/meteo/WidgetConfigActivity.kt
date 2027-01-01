@@ -16,9 +16,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * Le reglage d'un widget : le lieu parmi ceux que Relevé calcule (vos favoris), et l'apparence
- * (automatique, clair ou sombre). Il s'ouvre a la pose du widget et a la demande (appui long,
- * puis reglages). Annuler a la pose ne pose pas le widget.
+ * Le reglage d'un widget : le lieu parmi ceux que Relevé calcule (vos favoris), et le clair ou sombre
+ * (comme l'application, toujours clair, toujours sombre). Le style suit toujours celui de l'application. Il s'ouvre
+ * a la pose du widget et a la demande (appui long, puis reglages). Annuler a la pose ne pose pas le widget.
  */
 class WidgetConfigActivity : Activity() {
     private val scope = CoroutineScope(Dispatchers.Main)
@@ -79,7 +79,12 @@ class WidgetConfigActivity : Activity() {
             column.addView(placeGroup)
         }
 
-        column.addView(heading("Apparence"))
+        column.addView(heading("Clair ou sombre"))
+        column.addView(
+            TextView(this).apply {
+                text = "Le style du widget (Carnet, Console, Gazette, Ciel, Lisible) est toujours celui de l’application : Réglages, Style."
+            },
+        )
         val themeGroup = RadioGroup(this)
         WidgetTheme.values().forEach { theme ->
             themeGroup.addView(

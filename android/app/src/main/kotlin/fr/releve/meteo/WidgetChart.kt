@@ -2,11 +2,13 @@ package fr.releve.meteo
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.Typeface
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -80,19 +82,45 @@ object WidgetChartMath {
     }
 }
 
-/** Couleurs du dessin (ARVB resolues), calculees pour le theme choisi et le mode jour ou nuit. */
-class ChartColors(val ink: Int, val faint: Int, val rain: Int, val line: Int, val bands: IntArray)
+/**
+ * Couleurs (ARVB resolues) et forme du dessin, calculees pour le style et le mode jour ou nuit : le trait de la
+ * courbe (`curve`, de la couleur que le style lui donne), les textes, la pluie, les reperes (`line`), la police
+ * systeme des chiffres (`family`, null : celle du telephone) et la forme de la courbe (`shape`).
+ */
+class ChartColors(
+    val ink: Int,
+    val faint: Int,
+    val rain: Int,
+    val line: Int,
+    val curve: Int,
+    val bands: IntArray,
+    val shape: ChartShape,
+    val family: String?,
+)
 
 object WidgetChartRenderer {
+    /**
+     * Les trois couleurs qui se relaient d'un modele a l'autre sur la bande du haut : le changement de modele se voit
+     * par le changement de couleur, pas par une couleur propre a chaque modele. Les memes pour tous les styles.
+     */
     private val BAND_COLORS = intArrayOf(0xFF7AA2C8.toInt(), 0xFFC9A46A.toInt(), 0xFF8FB98A.toInt())
 
-    fun colorsFor(theme: WidgetTheme, night: Boolean): ChartColors {
-        val dark = theme == WidgetTheme.DARK || (theme == WidgetTheme.AUTO && night)
-        return if (dark) {
-            ChartColors(0xFFE8E1D2.toInt(), 0xFFA39A8B.toInt(), 0xFF8DB4DB.toInt(), 0xFF2B3642.toInt(), BAND_COLORS)
-        } else {
-            ChartColors(0xFF1C2733.toInt(), 0xFF5B6570.toInt(), 0xFF2F5D8A.toInt(), 0xFFD3CAB5.toInt(), BAND_COLORS)
-        }
+    /** Rayon des points d'heure du style qui en met (le lisible), en dp. */
+    private const val MARKER_RADIUS_DP = 2f
+
+    fun colorsFor(style: WidgetStyle, dark: Boolean): ChartColors {
+        val colors = style.colors(dark)
+        fun of(role: WidgetRole): Int = colors[role.ordinal]
+        return ChartColors(
+            ink = of(WidgetRole.INK),
+            faint = of(WidgetRole.FAINT),
+            rain = of(WidgetRole.RAIN),
+            line = of(WidgetRole.LINE),
+            curve = of(style.chart.lineRole),
+            bands = BAND_COLORS,
+            shape = style.chart,
+            family = style.faces.family(Face.FIGURE),
+        )
     }
 
     fun render(m: ChartModel, widthPx: Int, heightPx: Int, density: Float, c: ChartColors): Bitmap {
@@ -119,6 +147,21 @@ object WidgetChartRenderer {
         val bottom = h - 14f * density
         val plot = bottom - top
         fun y(t: Double): Float = bottom - ((t - m.min) / (m.max - m.min)).toFloat() * plot
+
+        // Les reperes de la console : trois traits pointilles discrets derriere la courbe (en haut, au milieu, en bas).
+        if (c.shape.grid) {
+            val grid =
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = density
+                    color = c.line
+                    pathEffect = DashPathEffect(floatArrayOf(2f * density, 3f * density), 0f)
+                }
+            for (fraction in floatArrayOf(0f, 0.5f, 1f)) {
+                val gy = top + fraction * plot
+                canvas.drawLine(pad, gy, w - pad, gy, grid)
+            }
+        }
 
         // La pluie : des barres au pied de la courbe ; une heure sans valeur n'en dessine pas.
         val bars = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.rain }
@@ -167,18 +210,26 @@ object WidgetChartRenderer {
             fill.lineTo(firstX, bottom)
             fill.close()
         }
-        val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, top, 0f, bottom, (c.ink and 0x00FFFFFF) or 0x4D000000, c.ink and 0x00FFFFFF, Shader.TileMode.CLAMP)
+        // L'ombre sous la courbe, de la couleur de la courbe ; un style sans ombre (la gazette) n'en dessine pas.
+        if (c.shape.shadeAlpha > 0) {
+            val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(0f, top, 0f, bottom, (c.curve and 0x00FFFFFF) or (c.shape.shadeAlpha shl 24), c.curve and 0x00FFFFFF, Shader.TileMode.CLAMP)
+            }
+            canvas.drawPath(fill, shade)
         }
-        canvas.drawPath(fill, shade)
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 2f * density
+            strokeWidth = c.shape.strokeDp * density
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
-            color = c.ink
+            color = c.curve
         }
         canvas.drawPath(line, stroke)
+        // Un point a chaque heure connue (le lisible) : on compte les heures sur la courbe.
+        if (c.shape.markers) {
+            val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.curve }
+            m.temps.forEachIndexed { i, t -> if (t != null) canvas.drawCircle(x(i), y(t), MARKER_RADIUS_DP * density, dot) }
+        }
 
         // Les extremes, ecrits : le plus chaud au-dessus de son point, le plus froid juste au-dessus du sien.
         val known = m.temps.mapIndexedNotNull { i, t -> if (t == null) null else i to t }
@@ -188,21 +239,29 @@ object WidgetChartRenderer {
             textSize = 10f * density
             textAlign = Paint.Align.CENTER
         }
+        // La police systeme des chiffres du style (console : chasse fixe ; gazette : empattements) ; sans famille, celle
+        // du telephone, epaissie a la main pour le gras.
+        fun ink(color: Int, bold: Boolean) {
+            label.color = color
+            if (c.family != null) {
+                label.typeface = Typeface.create(c.family, if (bold) Typeface.BOLD else Typeface.NORMAL)
+                label.isFakeBoldText = false
+            } else {
+                label.isFakeBoldText = bold
+            }
+        }
         if (hottest != null) {
-            label.color = c.ink
-            label.isFakeBoldText = true
+            ink(c.ink, bold = true)
             canvas.drawText(WidgetFormat.degrees(hottest.second), x(hottest.first).coerceIn(14f * density, w - 14f * density), y(hottest.second) - 5f * density, label)
         }
         if (coldest != null && coldest.first != hottest?.first && coldest.second < (hottest?.second ?: coldest.second)) {
-            label.color = c.faint
-            label.isFakeBoldText = false
+            ink(c.faint, bold = false)
             canvas.drawText(WidgetFormat.degrees(coldest.second), x(coldest.first).coerceIn(14f * density, w - 14f * density), y(coldest.second) - 5f * density, label)
         }
 
         // Le point de depart (maintenant) et les heures, de six en six.
-        canvas.drawCircle(x(0), m.temps.firstOrNull()?.let { y(it) } ?: bottom, 3f * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.ink })
-        label.color = c.faint
-        label.isFakeBoldText = false
+        canvas.drawCircle(x(0), m.temps.firstOrNull()?.let { y(it) } ?: bottom, 3f * density, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.curve })
+        ink(c.faint, bold = false)
         for (i in 0 until n step 6) {
             canvas.drawText(m.hourLabels[i], x(i).coerceIn(10f * density, w - 10f * density), h - 2f * density, label)
         }
