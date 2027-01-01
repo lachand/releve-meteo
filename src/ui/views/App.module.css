@@ -7,7 +7,8 @@
 
 /*
  * Filet de marge rouge du registre, à gauche de la colonne sur grand écran.
- * Seul ornement ajouté à la grille de fond.
+ * Seul ornement ajouté à la grille de fond. C'est le jeton --filet-marge : les
+ * directions visuelles autres que le carnet le retirent (styles/directions.css).
  */
 @media (min-width: 1024px) {
   .page {
@@ -20,7 +21,7 @@
     top: 0;
     bottom: 0;
     left: var(--esp-6);
-    border-left: 1.5px solid color-mix(in srgb, var(--marge) 70%, transparent);
+    border-left: var(--filet-marge);
     pointer-events: none;
   }
 }
@@ -117,6 +118,25 @@
   }
 }
 
+/*
+ * Sous 360 px, la marque et les quatre boutons ne tiennent plus sur une ligne : le nom passait sous le premier
+ * bouton (8 px a 320 px, 26 px dans Ciel, aux boutons plus larges). Les boutons prennent alors leur propre
+ * ligne, a droite comme sur un ecran large, sous la marque.
+ */
+@media (max-width: 359px) {
+  .masthead {
+    grid-template-areas:
+      'brand brand'
+      'actions actions'
+      'search search'
+      'place place';
+  }
+
+  .buttons {
+    justify-content: flex-end;
+  }
+}
+
 .buttons {
   display: flex;
   gap: var(--esp-2);
@@ -163,7 +183,7 @@
 
 .dateline {
   margin-top: var(--esp-1);
-  font-family: var(--font-titre);
+  font-family: var(--font-note);
   font-style: italic;
   font-size: 1.05rem;
   color: var(--encre);
@@ -371,7 +391,7 @@
   .printOnly {
     display: block;
     margin: var(--esp-2) 0 0;
-    font-family: var(--font-titre);
+    font-family: var(--font-note);
     font-style: italic;
   }
 

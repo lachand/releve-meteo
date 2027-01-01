@@ -15,6 +15,7 @@ import {
   setAlertPause,
   setAlias,
   setApiKey,
+  setDirection,
   setPeakKwp,
   setQuickReading,
   setRefreshHours,
@@ -630,6 +631,39 @@ describe('lecture rapide', () => {
     expect(readPreferences().display.quick).toBe(false);
     localStorage.setItem('meteo-fr:prefs', JSON.stringify({ ...old, display: { quick: 'oui' } }));
     expect(readPreferences().display.quick).toBe(false);
+  });
+});
+
+describe('direction visuelle', () => {
+  it('est le carnet par defaut, et se regle sans toucher au reste', () => {
+    expect(defaultPreferences().direction).toBe('carnet');
+    const consoleDirection = setDirection(
+      setQuickReading(setTheme(defaultPreferences(), 'dark'), true),
+      'console',
+    );
+    expect(consoleDirection.direction).toBe('console');
+    expect(consoleDirection.theme).toBe('dark');
+    expect(consoleDirection.display.quick).toBe(true);
+    expect(setDirection(consoleDirection, 'carnet').direction).toBe('carnet');
+    // Les autres reglages ne touchent pas non plus a la direction.
+    expect(setTheme(consoleDirection, 'light').direction).toBe('console');
+    expect(setQuickReading(consoleDirection, false).direction).toBe('console');
+  });
+
+  it('se relit, et vaut le carnet pour un enregistrement ancien ou illisible', () => {
+    localStorage.setItem(
+      'meteo-fr:prefs',
+      JSON.stringify(setDirection(defaultPreferences(), 'lisible')),
+    );
+    expect(readPreferences().direction).toBe('lisible');
+    // Un enregistrement d'avant les directions n'a pas de `direction` : le carnet, l'aspect d'origine.
+    const { direction: _omitted, ...old } = defaultPreferences();
+    localStorage.setItem('meteo-fr:prefs', JSON.stringify(old));
+    expect(readPreferences().direction).toBe('carnet');
+    for (const unreadable of ['neon', 3, null, ['ciel'], { id: 'ciel' }]) {
+      localStorage.setItem('meteo-fr:prefs', JSON.stringify({ ...old, direction: unreadable }));
+      expect(readPreferences().direction).toBe('carnet');
+    }
   });
 });
 

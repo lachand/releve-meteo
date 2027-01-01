@@ -30,7 +30,7 @@
 .caveat {
   flex-basis: 100%;
   margin: 0;
-  font-family: var(--font-titre);
+  font-family: var(--font-note);
   font-style: italic;
   color: var(--encre-faible);
 }
@@ -64,7 +64,10 @@
 
 .panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-6);
+  /* Le nombre de colonnes des mesures suit la largeur du feuillet, pas celle de l'ecran (voir .readings). */
+  container: station / inline-size;
 }
 
 .source {
@@ -78,13 +81,37 @@
   border-top: var(--filet-encre);
 }
 
-@media (min-width: 520px) {
+/*
+ * Seuils en largeur du feuillet : 28,375 rem et 51,125 rem sont la largeur que le carnet donne a cette liste a
+ * 520 px et a 900 px d'ecran, donc rien ne change pour lui. Les autres styles ont des marges plus larges : a
+ * 900 px, six colonnes de 132 px ne tenaient pas « TEMPERATURE » en lettres espacees (Lisible), et le mot
+ * passait sous la colonne voisine.
+ */
+/*
+ * Tres etroit (un telephone de 320 px en donne 254 px) : une mesure par ligne, l'etiquette a gauche et le
+ * chiffre a droite. Deux colonnes de 115 px ne tiennent pas « TEMPERATURE » en lettres espacees dans les
+ * styles a grandes etiquettes (Lisible).
+ */
+@container station (max-width: 17rem) {
+  .readings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reading {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--esp-3);
+  }
+}
+
+@container station (min-width: 28.375rem) {
   .readings {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 900px) {
+@container station (min-width: 51.125rem) {
   .readings {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -125,7 +152,7 @@
 
 .caption {
   margin: 0 0 calc(-1 * var(--esp-3));
-  font-family: var(--font-titre);
+  font-family: var(--font-note);
   font-style: italic;
   color: var(--encre-faible);
 }

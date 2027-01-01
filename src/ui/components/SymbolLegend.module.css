@@ -20,8 +20,13 @@
   color: var(--encre);
 }
 
+/* Le pictogramme garde sa taille : c'est le libelle qui passe a la ligne (la fleche tombait a 22 px a 768 px). */
+.item > svg {
+  flex: none;
+}
+
 .note {
-  font-family: var(--font-titre);
+  font-family: var(--font-note);
   font-style: italic;
   color: var(--encre-faible);
 }

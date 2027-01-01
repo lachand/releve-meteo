@@ -1,0 +1,163 @@
+.group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--esp-2);
+  /* Les cartes s'adaptent a la place que le panneau leur laisse, pas a l'ecran (voir @container ci-dessous). */
+  container: picker / inline-size;
+}
+
+.note {
+  margin: 0;
+  font-size: var(--pas-s);
+  color: var(--encre-faible);
+}
+
+.options {
+  display: grid;
+  /* `min(100%, 15rem)` : sous 15 rem de large, une seule colonne qui suit le panneau au lieu de le depasser. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--esp-3);
+}
+
+/* La carte entière est le bouton radio : son nom, sa description et son aperçu se cliquent. */
+.card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  grid-template-areas:
+    'preview name'
+    'preview description';
+  column-gap: var(--esp-3);
+  row-gap: var(--esp-1);
+  align-content: start;
+  padding: var(--esp-3);
+  background: var(--papier-haut);
+  border: var(--filet);
+  border-radius: var(--rayon);
+  cursor: pointer;
+}
+
+/* Le choix en cours se voit par l'épaisseur du trait et le point plein du bouton radio, pas par la couleur seule. */
+.card:has(.radio:checked) {
+  border-color: var(--encre);
+  box-shadow: inset 0 0 0 1px var(--encre);
+}
+
+.card:focus-within {
+  outline: 2px solid var(--encre);
+  outline-offset: 2px;
+}
+
+.radio {
+  grid-area: name;
+  position: absolute;
+  top: var(--esp-3);
+  right: var(--esp-3);
+  margin: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--encre);
+}
+
+.name {
+  grid-area: name;
+  font-family: var(--font-display);
+  font-size: var(--pas-m);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding-right: 1.75rem;
+}
+
+.description {
+  grid-area: description;
+  font-size: var(--pas-s);
+  color: var(--encre-faible);
+}
+
+/*
+ * Tres etroit (un telephone de 320 px laisse 236 px a une carte) : l'apercu passe au-dessus du nom au lieu de
+ * lui prendre 6 rem de large, et la description garde sa largeur.
+ */
+@container picker (max-width: 15.5rem) {
+  .card {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'preview'
+      'name'
+      'description';
+  }
+
+  .preview {
+    max-width: 9rem;
+  }
+}
+
+/*
+ * Aperçu : il porte les jetons de sa direction (directions.css, tokens.css pour le carnet), donc chaque
+ * couleur, la police du titre, le rayon et l'ombre sont ceux que le choix donnera. Les bordures sont écrites
+ * avec les jetons de couleur, jamais avec --filet, qui est résolu sur <html> et serait celui de la page.
+ */
+.preview {
+  grid-area: preview;
+  display: block;
+  align-self: start;
+  padding: var(--esp-2);
+  background: var(--papier);
+  color: var(--encre);
+  border: 1px solid var(--grille);
+  border-radius: var(--rayon);
+}
+
+.sheet {
+  display: grid;
+  gap: 2px;
+  padding: var(--esp-2);
+  background: var(--papier-haut);
+  border: 1px solid var(--grille);
+  border-top: 2px solid var(--encre);
+  border-radius: var(--rayon);
+  box-shadow: var(--ombre-feuillet);
+}
+
+.place {
+  font-family: var(--font-titre);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.reading {
+  font-family: var(--font-donnee);
+  font-size: var(--pas-xs);
+}
+
+.traces {
+  display: grid;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.traces > span {
+  display: block;
+  height: 3px;
+  border-radius: 1px;
+}
+
+.traceA {
+  width: 100%;
+  background: var(--arome);
+}
+
+.traceB {
+  width: 78%;
+  background: var(--icon-d2);
+}
+
+.traceC {
+  width: 55%;
+  background: var(--arpege);
+}

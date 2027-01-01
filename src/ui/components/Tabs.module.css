@@ -149,6 +149,17 @@
   }
 }
 
+/*
+ * Six libelles courts dans un sixieme de l'ecran : « Modeles » (3,8 em de large) deborde de son onglet
+ * sous 378 px a 16 px, de 7 px a 320 px (la regle `[tabindex]` de base.css l'emporte sur le 0.625rem
+ * ci-dessus). Le corps suit la largeur de l'onglet ; des 380 px, rien ne change.
+ */
+@media (max-width: 379px) {
+  .list .tab {
+    font-size: min(1rem, calc(4.5vw - 1px));
+  }
+}
+
 @media print {
   .bar {
     display: none;

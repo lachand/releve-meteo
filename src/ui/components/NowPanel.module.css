@@ -89,15 +89,29 @@
   white-space: nowrap;
 }
 
+/*
+ * Fleche puis valeur. La fleche garde ses 28 px : quand la colonne ne tient plus les deux, la valeur passe sous
+ * la fleche (son « du S » passe a la ligne avant elle). Avant, la fleche se laissait ecraser pour tout faire
+ * tenir : 4 px sur un ecran de 520 px, 0 px a 768 px (elle disparaissait). Le releve peut s'etendre sur les
+ * 12 px de respiration de sa cellule, a droite, comme il l'a toujours fait : « 17 km/h du S » tient a cote de
+ * sa fleche des 580 px, au lieu de se replier.
+ */
 .wind {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--esp-1);
   margin-left: -6px;
+  margin-right: calc(var(--esp-3) * -1);
 }
 
-/* D'ou vient le vent, en toutes lettres : la fleche dit ou il va. */
+.wind > svg {
+  flex: none;
+}
+
+/* D'ou vient le vent, en toutes lettres : la fleche dit ou il va. Seule partie du relevé qui peut passer a la ligne. */
 .windFrom {
+  white-space: normal;
   font-size: var(--pas-s);
   color: var(--encre-faible);
 }
@@ -120,7 +134,7 @@
   padding-left: 1em;
   display: grid;
   gap: var(--esp-1);
-  font-family: var(--font-titre);
+  font-family: var(--font-note);
   font-style: italic;
   font-size: 1rem;
   line-height: 1.4;

@@ -27,13 +27,14 @@
 }
 
 .controls {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--esp-3);
 }
 
 .play {
+  flex: none;
   min-height: 44px;
   min-width: 6rem;
   padding: 0 var(--esp-4);
@@ -49,13 +50,19 @@
   cursor: pointer;
 }
 
+/*
+ * Le curseur prend la place qui reste sur la ligne (comme la colonne 1fr d'avant). Quand il n'aurait plus 3 rem
+ * (un ecran de 320 px, ou un corps de texte plus grand), l'etiquette passe a la ligne au lieu de l'ecraser.
+ */
 .slider {
-  width: 100%;
+  flex: 1 1 0;
+  min-width: 3rem;
   min-height: 44px;
   accent-color: var(--encre);
 }
 
 .frameLabel {
+  flex: none;
   margin: 0;
   white-space: nowrap;
   font-size: var(--pas-s);

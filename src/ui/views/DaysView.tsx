@@ -7,6 +7,7 @@ import { dailyTable } from '../tableExport';
 import { daysAreFrozen, daysPhase, weekCumulSentence } from '../weekPresentation';
 import { exportContext } from './exportContext';
 import { Section } from './Section';
+import { part } from '../parts';
 import styles from './Views.module.css';
 import type { ForecastViewModel } from './viewModel';
 
@@ -20,7 +21,7 @@ export function DaysView({
 }) {
   const week = weekCumulSentence(vm.days);
   return (
-    <div className={styles.stack}>
+    <div className={styles.stack} {...part('stack')}>
       {(drift.status === 'ready' || drift.status === 'collecting') && (
         <Section eyebrow="Depuis hier" title="La prévision a bougé">
           <DriftPanel state={drift} />
@@ -29,6 +30,7 @@ export function DaysView({
       <Section
         eyebrow="Jour par jour"
         title={`${vm.days.length} jours, modèle retenu chaque jour`}
+        sheet="wide"
         aside={
           vm.days.length === 0 ? undefined : (
             <TableExportButton

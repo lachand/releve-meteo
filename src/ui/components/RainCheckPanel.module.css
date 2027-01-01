@@ -41,6 +41,6 @@ li[data-provenance='forecast'] .pastille {
 }
 
 .caption {
-  font-family: var(--font-titre);
+  font-family: var(--font-note);
   font-style: italic;
 }

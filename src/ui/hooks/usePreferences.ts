@@ -17,6 +17,7 @@ import {
   setAlertPause as setAlertPauseInPrefs,
   setAlias as setAliasInPrefs,
   setApiKey as setApiKeyInPrefs,
+  setDirection as setDirectionInPrefs,
   setPeakKwp as setPeakKwpInPrefs,
   setQuickReading as setQuickReadingInPrefs,
   setRefreshHours as setRefreshHoursInPrefs,
@@ -41,6 +42,8 @@ export interface PreferencesApi {
   readonly setAlias: (placeId: string, alias: string | null) => void;
   readonly setWindUnit: (wind: 'kmh' | 'kt') => void;
   readonly setTheme: (theme: Preferences['theme']) => void;
+  /** Direction visuelle (DESIGN.md section 10), independante du theme clair ou sombre. */
+  readonly setDirection: (direction: Preferences['direction']) => void;
   readonly setQuickReading: (quick: boolean) => void;
   /** Rythme de l'actualisation automatique des previsions : 1, 2 heures, ou 0 (jamais). */
   readonly setRefreshHours: (hours: RefreshHours) => void;
@@ -148,6 +151,14 @@ export function usePreferences(): PreferencesApi {
     });
   }, []);
 
+  const setDirection = useCallback((direction: Preferences['direction']) => {
+    setPreferences((current) => {
+      const next = setDirectionInPrefs(current, direction);
+      writePreferences(next);
+      return next;
+    });
+  }, []);
+
   const setQuickReading = useCallback((quick: boolean) => {
     setPreferences((current) => {
       const next = setQuickReadingInPrefs(current, quick);
@@ -226,6 +237,7 @@ export function usePreferences(): PreferencesApi {
     setAlias,
     setWindUnit,
     setTheme,
+    setDirection,
     setQuickReading,
     setRefreshHours,
     setPeakKwp,

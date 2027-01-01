@@ -105,142 +105,146 @@ export function WindRose({ bundle, cascade, windUnit = 'kmh' }: WindRoseProps) {
       : `Vent dominant ${FROM_WORDS[rose.dominant.direction]} : ${hoursWord(rose.dominant.total)} sur ${rose.hours}, surtout ${CLASS_WORDS[mainClass(rose.dominant)]}.`;
 
   return (
-    <figure className={styles.rose}>
-      <svg
-        className={styles.chart}
-        viewBox={`0 0 ${SIZE} ${SIZE}`}
-        role="img"
-        aria-label={`Rose des vents sur ${WINDOW_HOURS} heures. ${summary}`}
-      >
-        {/* Cercles de repere, graduees en heures. */}
-        <g className={styles.guides}>
-          {guides.map((hours) => (
-            <circle key={hours} cx={C} cy={C} r={radius(hours)} />
-          ))}
-        </g>
-        <g className={styles.guideLabels}>
-          {guides.map((hours) => {
-            const [x, y] = point(radius(hours), 22.5).split(' ');
+    <div className={styles.frame}>
+      <figure className={styles.rose}>
+        <svg
+          className={styles.chart}
+          viewBox={`0 0 ${SIZE} ${SIZE}`}
+          role="img"
+          aria-label={`Rose des vents sur ${WINDOW_HOURS} heures. ${summary}`}
+        >
+          {/* Cercles de repere, graduees en heures. */}
+          <g className={styles.guides}>
+            {guides.map((hours) => (
+              <circle key={hours} cx={C} cy={C} r={radius(hours)} />
+            ))}
+          </g>
+          <g className={styles.guideLabels}>
+            {guides.map((hours) => {
+              const [x, y] = point(radius(hours), 22.5).split(' ');
+              return (
+                <text key={hours} x={x} y={y} dx={3} dy={-2}>
+                  {hours} h
+                </text>
+              );
+            })}
+          </g>
+
+          {/* Couronne de la boussole : graduations tous les 22,5 degres. */}
+          <circle className={styles.ring} cx={C} cy={C} r={R_RING} />
+          <g className={styles.ticks}>
+            {Array.from({ length: 16 }, (_, i) => i * 22.5).map((deg) => (
+              <path
+                key={deg}
+                d={`M${point(R_RING, deg)} L${point(R_RING + (deg % 90 === 0 ? 8 : deg % 45 === 0 ? 5 : 3), deg)}`}
+              />
+            ))}
+          </g>
+          {rose.sectors.map((sector, index) => {
+            const deg = index * 45;
+            const [x, y] = point(R_LABEL, deg).split(' ');
             return (
-              <text key={hours} x={x} y={y} dx={3} dy={-2}>
-                {hours} h
+              <text
+                key={sector.direction}
+                className={deg % 90 === 0 ? styles.cardinal : styles.intercardinal}
+                x={x}
+                y={y}
+                textAnchor="middle"
+                dominantBaseline="central"
+              >
+                {sector.direction}
               </text>
             );
           })}
-        </g>
 
-        {/* Couronne de la boussole : graduations tous les 22,5 degres. */}
-        <circle className={styles.ring} cx={C} cy={C} r={R_RING} />
-        <g className={styles.ticks}>
-          {Array.from({ length: 16 }, (_, i) => i * 22.5).map((deg) => (
-            <path
-              key={deg}
-              d={`M${point(R_RING, deg)} L${point(R_RING + (deg % 90 === 0 ? 8 : deg % 45 === 0 ? 5 : 3), deg)}`}
-            />
-          ))}
-        </g>
-        {rose.sectors.map((sector, index) => {
-          const deg = index * 45;
-          const [x, y] = point(R_LABEL, deg).split(' ');
-          return (
-            <text
-              key={sector.direction}
-              className={deg % 90 === 0 ? styles.cardinal : styles.intercardinal}
-              x={x}
-              y={y}
-              textAnchor="middle"
-              dominantBaseline="central"
-            >
-              {sector.direction}
-            </text>
-          );
-        })}
+          {/* Petales : chaque classe de force empilee depuis le centre. */}
+          <g className={styles.petals}>
+            {rose.sectors.map((sector, index) => {
+              let inner = 0;
+              return sector.byClass.map((count, level) => {
+                if (count === 0) {
+                  return null;
+                }
+                const from = inner;
+                inner += count;
+                return (
+                  <path
+                    key={`${sector.direction}-${level}`}
+                    d={segment(radius(from), radius(inner), index * 45)}
+                    data-class={ROSE_CLASSES[level]}
+                    className={styles.petal}
+                  />
+                );
+              });
+            })}
+          </g>
 
-        {/* Petales : chaque classe de force empilee depuis le centre. */}
-        <g className={styles.petals}>
-          {rose.sectors.map((sector, index) => {
-            let inner = 0;
-            return sector.byClass.map((count, level) => {
-              if (count === 0) {
-                return null;
-              }
-              const from = inner;
-              inner += count;
-              return (
-                <path
-                  key={`${sector.direction}-${level}`}
-                  d={segment(radius(from), radius(inner), index * 45)}
-                  data-class={ROSE_CLASSES[level]}
-                  className={styles.petal}
-                />
-              );
-            });
-          })}
-        </g>
+          {/* Calme au centre. */}
+          <circle className={styles.calm} cx={C} cy={C} r={R_CALM} />
+          <text
+            className={styles.calmCount}
+            x={C}
+            y={C}
+            textAnchor="middle"
+            dominantBaseline="central"
+          >
+            {rose.calm}
+          </text>
+        </svg>
 
-        {/* Calme au centre. */}
-        <circle className={styles.calm} cx={C} cy={C} r={R_CALM} />
-        <text
-          className={styles.calmCount}
-          x={C}
-          y={C}
-          textAnchor="middle"
-          dominantBaseline="central"
-        >
-          {rose.calm}
-        </text>
-      </svg>
-
-      <figcaption className={styles.caption}>
-        <p className={styles.summary}>{summary}</p>
-        <ul className={styles.legend} aria-label="Force du vent">
-          {ROSE_CLASSES.map((level, index) => (
-            <li key={level}>
-              <span className={styles.swatch} data-class={level} aria-hidden="true" />
-              {CLASS_WORDS[level]}, {classRange(index, windUnit)}
-            </li>
-          ))}
-        </ul>
-        <p className={styles.note}>
-          Chaque pétale pointe d’où vient le vent ; sa longueur compte les heures. Au centre, les
-          heures de calme ({hoursWord(rose.calm)}).
-          {rose.models.length > 0 &&
-            ` Heures du modèle retenu : ${rose.models.map((m) => MODEL_LABELS[m]).join(', puis ')}.`}
-        </p>
-      </figcaption>
-
-      <ChartValues label="Rose des vents">
-        <table>
-          <caption>Répartition de la direction du vent sur {WINDOW_HOURS} heures (prévue)</caption>
-          <thead>
-            <tr>
-              <th scope="col">Vent du</th>
-              {ROSE_CLASSES.map((level) => (
-                <th key={level} scope="col">
-                  {CLASS_WORDS[level]}
-                </th>
-              ))}
-              <th scope="col">Heures</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rose.sectors.map((sector) => (
-              <tr key={sector.direction}>
-                <th scope="row">{sector.direction}</th>
-                {sector.byClass.map((count, level) => (
-                  <td key={ROSE_CLASSES[level]}>{count}</td>
-                ))}
-                <td>{sector.total}</td>
-              </tr>
+        <figcaption className={styles.caption}>
+          <p className={styles.summary}>{summary}</p>
+          <ul className={styles.legend} aria-label="Force du vent">
+            {ROSE_CLASSES.map((level, index) => (
+              <li key={level}>
+                <span className={styles.swatch} data-class={level} aria-hidden="true" />
+                {CLASS_WORDS[level]}, {classRange(index, windUnit)}
+              </li>
             ))}
-            <tr>
-              <th scope="row">Calme</th>
-              <td colSpan={ROSE_CLASSES.length}>moins de 5 km/h</td>
-              <td>{rose.calm}</td>
-            </tr>
-          </tbody>
-        </table>
-      </ChartValues>
-    </figure>
+          </ul>
+          <p className={styles.note}>
+            Chaque pétale pointe d’où vient le vent ; sa longueur compte les heures. Au centre, les
+            heures de calme ({hoursWord(rose.calm)}).
+            {rose.models.length > 0 &&
+              ` Heures du modèle retenu : ${rose.models.map((m) => MODEL_LABELS[m]).join(', puis ')}.`}
+          </p>
+        </figcaption>
+
+        <ChartValues label="Rose des vents">
+          <table>
+            <caption>
+              Répartition de la direction du vent sur {WINDOW_HOURS} heures (prévue)
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Vent du</th>
+                {ROSE_CLASSES.map((level) => (
+                  <th key={level} scope="col">
+                    {CLASS_WORDS[level]}
+                  </th>
+                ))}
+                <th scope="col">Heures</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rose.sectors.map((sector) => (
+                <tr key={sector.direction}>
+                  <th scope="row">{sector.direction}</th>
+                  {sector.byClass.map((count, level) => (
+                    <td key={ROSE_CLASSES[level]}>{count}</td>
+                  ))}
+                  <td>{sector.total}</td>
+                </tr>
+              ))}
+              <tr>
+                <th scope="row">Calme</th>
+                <td colSpan={ROSE_CLASSES.length}>moins de 5 km/h</td>
+                <td>{rose.calm}</td>
+              </tr>
+            </tbody>
+          </table>
+        </ChartValues>
+      </figure>
+    </div>
   );
 }

@@ -1,0 +1,423 @@
+/*
+ * Lisible : la structure (DESIGN.md section 10). Les jetons (couleurs, polices, filets de 3 px, rayons) sont
+ * dans directions.css ; ce fichier met tout en grand et en clair : une colonne de texte etroite, des boutons
+ * hauts avec un mot et une icone, une navigation en grosses touches (a gauche sur grand ecran, en grille de
+ * trois par deux sur telephone, dans le flux, jamais en barre fixe), des cadres de 3 px.
+ *
+ * Il ne cible que les reperes `data-part` (ui/parts.ts), jamais une classe de composant, et ne vaut qu'a
+ * l'ecran : a l'impression, la page garde la mise en page du carnet avec les jetons clairs de la direction.
+ */
+@media screen {
+  :root[data-direction='lisible'] {
+    --colonne-nav: 17rem;
+    --colonne-texte: 52rem;
+    --touche: 60px;
+  }
+
+  :root[data-direction='lisible'] [data-part='page']::before {
+    display: none;
+  }
+
+  /* En-tete : une colonne, chaque bloc sur sa ligne. */
+  :root[data-direction='lisible'] [data-part='masthead'] {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--esp-4);
+    padding-bottom: 0;
+  }
+
+  :root[data-direction='lisible'] [data-part='brand'] {
+    gap: var(--esp-3);
+  }
+
+  :root[data-direction='lisible'] [data-part='brand'] > img {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.625rem;
+  }
+
+  :root[data-direction='lisible'] [data-part='brand'] > p {
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  :root[data-direction='lisible'] [data-part='brand'] > p > span {
+    display: none;
+  }
+
+  :root[data-direction='lisible'] [data-part='actions'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--esp-3);
+  }
+
+  /* Les zones nommees du carnet (« search », « actions ») n'existent pas ici : chaque bloc se place a la suite. */
+  :root[data-direction='lisible'] [data-part='search'] {
+    grid-area: auto;
+    width: auto;
+  }
+
+  /*
+   * L'invite est en gros caracteres : elle demande 11,4 em (son texte et la croix d'effacement du navigateur)
+   * plus les marges et les filets. Sous cette largeur, le bouton de position passe sous le champ, sur toute
+   * la ligne, au lieu de rogner l'invite.
+   */
+  :root[data-direction='lisible'] [data-part='search'] input {
+    flex: 100 1 calc(11.4em + 3.75rem);
+    min-width: 0;
+    min-height: 56px;
+    padding: 0 var(--esp-2) 0 2.75rem;
+    border: var(--filet-encre);
+    border-radius: var(--rayon-feuillet);
+    background-color: var(--papier-haut);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23767676' stroke-width='2.6' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6'/%3E%3Cpath d='M15 15l5.5 5.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: 0.75rem center;
+    font-size: var(--pas-m);
+  }
+
+  :root[data-direction='lisible'] [data-part='search'] input + button {
+    flex: 1 1 auto;
+    min-width: 56px;
+    min-height: 56px;
+    border: var(--filet-encre);
+    border-radius: var(--rayon-feuillet);
+    font-size: 1.5rem;
+  }
+
+  /* Les quatre actions : un mot et une icone, sur des touches hautes. */
+  :root[data-direction='lisible'] [data-part='buttons'] {
+    display: grid;
+    grid-area: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--esp-2);
+  }
+
+  :root[data-direction='lisible'] [data-part='action'] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.625rem;
+    min-width: 0;
+    min-height: var(--touche);
+    padding: 0 var(--esp-3);
+    border: var(--filet-encre);
+    border-radius: var(--rayon-feuillet);
+    background: var(--papier-haut);
+    color: var(--encre);
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  :root[data-direction='lisible'] [data-part='action'] svg {
+    flex: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0;
+  }
+
+  /* Favori pose : la touche s'inverse, ce qui se voit sans la couleur. */
+  :root[data-direction='lisible'] [data-part='action'][aria-pressed='true'] {
+    background: var(--encre);
+    color: var(--papier-haut);
+    border-color: var(--encre);
+  }
+
+  /* Le lieu : un grand titre, ses reperes en clair, la date en italique. */
+  :root[data-direction='lisible'] [data-part='place'] {
+    padding-top: var(--esp-4);
+    border-top: 0;
+  }
+
+  :root[data-direction='lisible'] [data-part='place-name'] {
+    font-size: clamp(2.5rem, 9vw, 3.5rem);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  :root[data-direction='lisible'] [data-part='place-meta'] {
+    margin-top: var(--esp-2);
+    font-size: 1.125rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--encre);
+  }
+
+  :root[data-direction='lisible'] [data-part='dateline'] {
+    margin-top: var(--esp-1);
+    font-size: 1.125rem;
+    color: var(--encre-faible);
+  }
+
+  /* Navigation : de grosses touches dans le flux (3 x 2 sur telephone), jamais en barre fixe. */
+  :root[data-direction='lisible'] [data-part='tabs'] {
+    position: static;
+    margin: var(--esp-4) 0 0;
+    padding: 0;
+    background: transparent;
+    backdrop-filter: none;
+    border: 0;
+  }
+
+  :root[data-direction='lisible'] [data-part='tablist'] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--esp-2);
+    overflow: visible;
+  }
+
+  :root[data-direction='lisible'] [data-part='tab'] {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 0.375rem;
+    min-height: 76px;
+    margin: 0;
+    padding: var(--esp-2);
+    border: var(--filet-encre);
+    border-radius: var(--rayon-feuillet);
+    background: var(--papier-haut);
+    color: var(--encre);
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    line-height: 1.2;
+    text-align: center;
+    text-transform: none;
+    transform: none;
+    box-shadow: none;
+  }
+
+  :root[data-direction='lisible'] [data-part='tab'][aria-selected='true'] {
+    background: var(--encre);
+    color: var(--papier-haut);
+    box-shadow: none;
+    transform: none;
+  }
+
+  :root[data-direction='lisible'] [data-part='tab-icon'] {
+    display: inline-flex;
+  }
+
+  :root[data-direction='lisible'] [data-part='tab-icon'] svg {
+    width: 1.625rem;
+    height: 1.625rem;
+  }
+
+  /* Le nom complet de l'onglet se voit toujours ; le nom court n'existe plus. */
+  :root[data-direction='lisible'] [data-part='tab-label'] {
+    display: none;
+  }
+
+  :root[data-direction='lisible'] [data-part='tab-name'] {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+
+  /* Feuillets : un cadre de 3 px, de l'air, des titres francs. */
+  :root[data-direction='lisible'] [data-part='sheet'] {
+    padding: var(--esp-6);
+    border: var(--filet-encre);
+    border-radius: var(--rayon-feuillet);
+    box-shadow: none;
+  }
+
+  :root[data-direction='lisible'] [data-part='sheet-head'] {
+    padding-bottom: var(--esp-2);
+    border-bottom: var(--filet);
+  }
+
+  :root[data-direction='lisible'] [data-part='sheet-title'] {
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+
+  :root[data-direction='lisible'] [data-sheet='now'] {
+    border-top: var(--filet-encre);
+  }
+
+  /* Une liste de jours a besoin de sa largeur : on lui rend les marges du cadre, pas sa lecture. */
+  :root[data-direction='lisible'] [data-sheet='wide'] {
+    padding-right: var(--esp-3);
+    padding-left: var(--esp-3);
+  }
+
+  /*
+   * Telephone : une marge de 20 px, un cadre de 3 px et 30 px de marge interieure ne laissent que 214 px
+   * de texte a 320 px (le carnet en garde 254). On garde le cadre, on resserre le reste.
+   */
+  @media (max-width: 479px) {
+    :root[data-direction='lisible'] [data-part='page'] {
+      padding-right: var(--esp-3);
+      padding-left: var(--esp-3);
+    }
+
+    :root[data-direction='lisible'] [data-part='sheet'] {
+      padding: var(--esp-4) calc(var(--u) * 3);
+    }
+
+    :root[data-direction='lisible'] [data-sheet='wide'] {
+      padding-right: var(--esp-2);
+      padding-left: var(--esp-2);
+    }
+  }
+
+  /* Un seul feuillet a la fois : les paires du carnet (« Deux prochaines heures », « Phenomenes ») s'empilent. */
+  :root[data-direction='lisible'] [data-part='stack'] > :not([data-part]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-direction='lisible'] [data-part='settings'] {
+    border: var(--filet-encre);
+    border-radius: var(--rayon-feuillet);
+  }
+
+  /* Une valeur par ligne : deux colonnes au plus, l'etiquette au-dessus du chiffre. */
+  :root[data-direction='lisible'] [data-part='now-readings'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: var(--filet-encre);
+  }
+
+  :root[data-direction='lisible'] [data-part='now-readings'] > div {
+    padding: var(--esp-3) var(--esp-3) var(--esp-3) 0;
+    border-bottom: var(--filet);
+  }
+
+  :root[data-direction='lisible'] [data-part='now-readings'] dt {
+    font-size: 1rem;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--encre);
+  }
+
+  :root[data-direction='lisible'] [data-part='now-readings'] dd {
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+
+  :root[data-direction='lisible'] [data-part='now-temperature'] {
+    font-weight: 700;
+    letter-spacing: -0.03em;
+  }
+
+  /* Le modele retenu : un cadre de 3 px a la couleur du modele, droit, sans ombre. */
+  :root[data-direction='lisible'] [data-part='stamp'] {
+    align-items: flex-start;
+    border: 3px solid var(--stamp);
+    border-radius: var(--rayon);
+    box-shadow: none;
+    text-align: left;
+    transform: none;
+  }
+
+  :root[data-direction='lisible'] [data-part='now-margin'] {
+    border-left: 0;
+    border-top: var(--filet);
+    padding: var(--esp-4) 0 0;
+  }
+
+  :root[data-direction='lisible'] [data-part='footer'] {
+    border-top: var(--filet-encre);
+    font-size: var(--pas-s);
+  }
+
+  @media (min-width: 720px) {
+    :root[data-direction='lisible'] [data-part='buttons'] {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  /* Tres petit ecran : deux touches par ligne pour la navigation, le nom complet y tient. */
+  @media (min-width: 360px) {
+    :root[data-direction='lisible'] [data-part='tablist'] {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  /* Grand ecran : la navigation passe a gauche et suit le defilement, le texte reste etroit. */
+  @media (min-width: 1200px) {
+    :root[data-direction='lisible'] [data-part='page'] {
+      display: grid;
+      grid-template-columns: var(--colonne-nav) minmax(0, var(--colonne-texte));
+      column-gap: var(--esp-12);
+      justify-content: center;
+      align-content: start;
+      max-width: none;
+      padding-right: var(--esp-6);
+      padding-left: var(--esp-6);
+    }
+
+    :root[data-direction='lisible'] [data-part='page'] > * {
+      grid-column: 1 / -1;
+    }
+
+    :root[data-direction='lisible'] [data-part='masthead'] {
+      display: grid;
+      grid-template-columns: var(--colonne-nav) minmax(0, var(--colonne-texte));
+      column-gap: var(--esp-12);
+      row-gap: var(--esp-2);
+      align-items: start;
+      justify-content: center;
+    }
+
+    :root[data-direction='lisible'] [data-part='brand'] {
+      grid-column: 1;
+      grid-row: 1;
+      align-self: center;
+    }
+
+    :root[data-direction='lisible'] [data-part='actions'] {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    :root[data-direction='lisible'] [data-part='place'] {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+
+    :root[data-direction='lisible'] [data-part='tabs'] {
+      grid-column: 1;
+      position: sticky;
+      top: var(--esp-4);
+      align-self: start;
+      margin-top: var(--esp-6);
+    }
+
+    :root[data-direction='lisible'] [data-part='tablist'] {
+      display: flex;
+      flex-direction: column;
+      gap: 0.625rem;
+    }
+
+    :root[data-direction='lisible'] [data-part='tab'] {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 0.875rem;
+      min-height: var(--touche);
+      padding: 0 var(--esp-4);
+      font-size: 1.125rem;
+      text-align: left;
+    }
+
+    :root[data-direction='lisible'] [data-part='main'],
+    :root[data-direction='lisible'] [data-part='settings'] {
+      grid-column: 2;
+    }
+
+    :root[data-direction='lisible'] [data-part='footer'] {
+      grid-column: 1 / -1;
+    }
+  }
+}

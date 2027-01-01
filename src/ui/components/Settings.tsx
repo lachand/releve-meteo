@@ -6,10 +6,12 @@ import type { BackgroundWatch } from '../hooks/useBackgroundWatch';
 import { ApkUpdatePanel } from './ApkUpdatePanel';
 import { BackupPanel } from './BackupPanel';
 import { DiagnosticPanel } from './DiagnosticPanel';
+import { DirectionPicker } from './DirectionPicker';
 import { failureText } from '../lazyFailure';
 import { LazyBoundary } from './LazyBoundary';
 import { OfflineMapsPanel } from './OfflineMapsPanel';
 import { RefreshSettings } from './RefreshSettings';
+import { part } from '../parts';
 import styles from './Settings.module.css';
 import { WatchSettings } from './WatchSettings';
 
@@ -26,6 +28,8 @@ interface SettingsProps {
   readonly preferences: Preferences;
   readonly onSetWindUnit: (wind: Preferences['units']['wind']) => void;
   readonly onSetTheme: (theme: Preferences['theme']) => void;
+  /** Direction visuelle (DESIGN.md section 10) ; absente, le choix du style n'est pas montre. */
+  readonly onSetDirection?: (direction: Preferences['direction']) => void;
   /** Lecture rapide ; absente, la case n'est pas montree. */
   readonly onSetQuickReading?: (quick: boolean) => void;
   /** Rythme de l'actualisation automatique des previsions ; absente, la section n'est pas montree. */
@@ -53,6 +57,7 @@ export function Settings({
   preferences,
   onSetWindUnit,
   onSetTheme,
+  onSetDirection,
   onSetQuickReading,
   onSetRefreshHours,
   onSetPeakKwp,
@@ -79,7 +84,7 @@ export function Settings({
   }
 
   return (
-    <div className={styles.overlay}>
+    <div className={styles.overlay} {...part('settings')}>
       <div className={styles.header}>
         <h2>Réglages</h2>
         <button type="button" className={styles.closeButton} onClick={onClose} aria-label="Fermer">
@@ -114,6 +119,9 @@ export function Settings({
             <option value="dark">Sombre</option>
           </select>
         </label>
+        {onSetDirection !== undefined && (
+          <DirectionPicker value={preferences.direction} onChange={onSetDirection} />
+        )}
       </section>
 
       {onSetQuickReading !== undefined && (

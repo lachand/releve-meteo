@@ -1,11 +1,24 @@
-/* Rose des vents : trait d'encre, lavis sepia par force du vent. */
+/*
+ * Rose des vents : trait d'encre, lavis sepia par force du vent.
+ * La legende se range a cote de la rose quand la place mesure au moins 494 px (30,875 rem : la rose, 300 px,
+ * plus 16 px d'espace et une legende d'au moins 178 px) ; sinon elle passe dessous. Le seuil suit la largeur
+ * du feuillet, pas celle de l'ecran : deux colonnes de feuillets (900 px), une marge de carte ou un cadre
+ * epais de lecture ne laissent parfois que 60 px a une legende rangee a cote, et son texte sortait du cadre.
+ * 494 px est la place dont dispose Carnet sur un ecran de 560 px, le seuil qu'il avait jusqu'ici : sur un
+ * ecran d'une colonne de feuillets ou d'au moins 1 200 px, sa mise en page ne change pas.
+ */
+.frame {
+  container: rose / inline-size;
+}
+
 .rose {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-4);
   margin: 0;
 }
 
-@media (min-width: 560px) {
+@container rose (min-width: 30.875rem) {
   .rose {
     grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
     align-items: center;
@@ -109,7 +122,9 @@
 
 .caption {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-3);
+  min-width: 0;
 }
 
 .summary {

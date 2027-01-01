@@ -3,6 +3,8 @@
   margin: 0;
   padding: 0;
   border-top: var(--filet-encre);
+  /* La disposition suit la largeur de la liste, pas celle de l'ecran : chaque style a ses propres marges. */
+  container: days / inline-size;
 }
 
 .row {
@@ -35,7 +37,8 @@
   min-width: 0;
 }
 
-@media (min-width: 820px) {
+/* Une ligne sur six colonnes demande 47 rem ; en dessous, pluie et vent passent sous la fourchette. */
+@container days (min-width: 47.5rem) {
   .row {
     grid-template-columns: 8rem 2.75rem minmax(10rem, 1fr) 9rem 7rem 7rem;
     grid-template-areas: 'date symbol temps rain wind model';
@@ -43,6 +46,17 @@
 
   .meta {
     display: contents;
+  }
+}
+
+/* Colonne etroite (telephone de 320 px, cadre epais d'un style) : la date et le symbole, puis la fourchette, puis le detail, chacun sur toute la largeur. */
+@container days (max-width: 19rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) 2.25rem;
+    grid-template-areas:
+      'date symbol'
+      'temps temps'
+      'meta meta';
   }
 }
 

@@ -1,0 +1,405 @@
+/*
+ * Ciel : la structure (DESIGN.md section 10). Les jetons (couleurs, polices, rayons, ombres) sont dans
+ * directions.css ; ce fichier compose un tableau de bord d'application : un fond en degrade, des cartes tres
+ * arrondies a l'ombre douce, une grande carte bleue pour « Maintenant », des boutons ronds, une recherche en
+ * pilule, et une barre d'onglets flottante en bas, dont l'onglet ouvert porte son nom.
+ *
+ * Il ne cible que les reperes `data-part` (ui/parts.ts), jamais une classe de composant (sauf `.eyebrow`,
+ * classe globale de tokens.css), et ne vaut qu'a l'ecran : a l'impression, la page garde la mise en page du
+ * carnet avec les jetons clairs de la direction.
+ */
+@media screen {
+  /* Le fond : un ciel qui s'eclaircit vers le bas. La regle de directions.css retire la grille du carnet. */
+  :root[data-direction='ciel']:not([data-direction='carnet']) body {
+    background-image: linear-gradient(180deg, var(--ciel-haut) 0, var(--papier) 34rem);
+    background-repeat: no-repeat;
+  }
+
+  :root[data-direction='ciel'] [data-part='page'] {
+    padding: var(--esp-4) var(--esp-4) calc(var(--esp-12) * 2);
+  }
+
+  :root[data-direction='ciel'] [data-part='page']::before {
+    display: none;
+  }
+
+  /* En-tete : le logo, une recherche en pilule, des boutons ronds. */
+  :root[data-direction='ciel'] [data-part='brand'] > img {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 0.7rem;
+  }
+
+  :root[data-direction='ciel'] [data-part='brand'] > p {
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: 0;
+  }
+
+  :root[data-direction='ciel'] [data-part='brand'] > p > span {
+    display: none;
+  }
+
+  :root[data-direction='ciel'] [data-part='search'] input {
+    min-height: 46px;
+    /* Marges serrees : l'invite et la croix d'effacement du navigateur tiennent des 320 px d'ecran. */
+    padding: 0 var(--esp-2) 0 2.5rem;
+    border: 0;
+    border-radius: 999px;
+    background-color: var(--papier-haut);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%237a8aa8' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6'/%3E%3Cpath d='M15 15l5.5 5.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: 0.875rem center;
+    box-shadow: var(--ombre-feuillet);
+  }
+
+  :root[data-direction='ciel'] [data-part='search'] input:focus-visible {
+    outline-offset: 2px;
+  }
+
+  /* Le bouton de position de la recherche, rond comme les autres. */
+  :root[data-direction='ciel'] [data-part='search'] input + button {
+    min-width: 46px;
+    min-height: 46px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--papier-haut);
+    box-shadow: var(--ombre-feuillet);
+  }
+
+  :root[data-direction='ciel'] [data-part='action'] {
+    width: 46px;
+    height: 46px;
+    min-width: 46px;
+    min-height: 46px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--papier-haut);
+    box-shadow: var(--ombre-feuillet);
+  }
+
+  :root[data-direction='ciel'] [data-part='action']:hover {
+    color: var(--marge);
+  }
+
+  :root[data-direction='ciel'] [data-part='action'][aria-pressed='true'] {
+    background: var(--marge);
+    color: var(--papier-haut);
+  }
+
+  /* Le lieu : un titre rond et gras, ses reperes en clair. */
+  :root[data-direction='ciel'] [data-part='place'] {
+    padding-top: var(--esp-2);
+    border-top: 0;
+  }
+
+  :root[data-direction='ciel'] [data-part='place-name'] {
+    font-size: clamp(2.25rem, 7vw, 3rem);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+
+  :root[data-direction='ciel'] [data-part='place-meta'] {
+    margin-top: 0;
+    font-size: var(--pas-s);
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  :root[data-direction='ciel'] [data-part='dateline'] {
+    margin-top: var(--esp-1);
+    font-size: var(--pas-s);
+    color: var(--encre-faible);
+  }
+
+  /* Des reperes en mots simples, sans capitales espacees. */
+  :root[data-direction='ciel'] .eyebrow {
+    font-size: 0.8125rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    text-transform: none;
+    color: var(--marge);
+  }
+
+  /* Cartes : blanches, sans trait, tres arrondies, une ombre douce. */
+  :root[data-direction='ciel'] [data-part='stack'] {
+    gap: 0;
+  }
+
+  :root[data-direction='ciel'] [data-part='stack'] > * {
+    margin-bottom: var(--esp-4);
+  }
+
+  :root[data-direction='ciel'] [data-part='sheet'] {
+    padding: calc(var(--u) * 5) calc(var(--u) * 5.5);
+    border: 0;
+    border-radius: var(--rayon-feuillet);
+    box-shadow: var(--ombre-feuillet);
+    scroll-margin-top: var(--esp-4);
+  }
+
+  :root[data-direction='ciel'] [data-part='sheet-head'] {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  :root[data-direction='ciel'] [data-part='sheet-title'] {
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: 0;
+  }
+
+  :root[data-direction='ciel'] [data-part='settings'] {
+    border: 0;
+    border-radius: var(--rayon-feuillet);
+    box-shadow: var(--ombre-feuillet);
+  }
+
+  /* « Maintenant » : pas de carte autour, une carte bleue pour le chiffre et une blanche pour le modele. */
+  :root[data-direction='ciel'] [data-sheet='now'] {
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  :root[data-direction='ciel'] [data-part='now-main'] {
+    --encre: #ffffff;
+    --encre-faible: #d6e4ff;
+    --observe: #ffffff;
+    --estime: #d6e4ff;
+    --marge: #c4d8ff;
+    --grille: rgb(255 255 255 / 38%);
+    --grille-faible: rgb(255 255 255 / 22%);
+    padding: var(--esp-6);
+    border-radius: var(--rayon-feuillet);
+    background: linear-gradient(
+      160deg,
+      var(--hero-debut) 0%,
+      var(--hero-milieu) 55%,
+      var(--hero-fin) 100%
+    );
+    color: #ffffff;
+    box-shadow: var(--ombre-feuillet);
+  }
+
+  :root[data-direction='ciel'] [data-part='now-temperature'] {
+    font-weight: 200;
+    letter-spacing: -0.05em;
+  }
+
+  /* Les mesures du moment : des pastilles translucides sur la carte bleue. */
+  :root[data-direction='ciel'] [data-part='now-readings'] {
+    gap: var(--esp-2);
+    border-top: 0;
+  }
+
+  :root[data-direction='ciel'] [data-part='now-readings'] > div {
+    padding: var(--esp-2) var(--esp-3);
+    border-bottom: 0;
+    border-radius: var(--rayon);
+    background: rgb(255 255 255 / 14%);
+  }
+
+  :root[data-direction='ciel'] [data-part='now-readings'] dt {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  :root[data-direction='ciel'] [data-part='now-margin'] {
+    padding: calc(var(--u) * 5);
+    border-left: 0;
+    border-radius: var(--rayon-feuillet);
+    background: var(--papier-haut);
+    box-shadow: var(--ombre-feuillet);
+  }
+
+  /* Le modele retenu : un cadre arrondi, sans l'inclinaison du tampon. */
+  :root[data-direction='ciel'] [data-part='stamp'] {
+    align-items: flex-start;
+    border: 2px solid var(--stamp);
+    border-radius: var(--rayon);
+    box-shadow: none;
+    text-align: left;
+    transform: none;
+  }
+
+  :root[data-direction='ciel'] [data-part='footer'] {
+    margin-top: var(--esp-6);
+    border-top: 0;
+  }
+
+  /* Barre d'onglets : une pilule flottante, au centre en bas ; l'onglet ouvert porte son nom. */
+  :root[data-direction='ciel'] [data-part='tabs'] {
+    position: fixed;
+    z-index: 30;
+    top: auto;
+    right: auto;
+    bottom: calc(var(--esp-4) + env(safe-area-inset-bottom));
+    left: 50%;
+    width: max-content;
+    max-width: calc(100vw - var(--esp-4));
+    margin: 0;
+    padding: 6px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--papier-haut);
+    backdrop-filter: none;
+    box-shadow:
+      0 12px 32px rgb(15 31 58 / 22%),
+      0 2px 6px rgb(15 31 58 / 12%);
+    transform: translateX(-50%);
+  }
+
+  :root[data-direction='ciel'] [data-part='tablist'] {
+    display: flex;
+    gap: 2px;
+    overflow: visible;
+  }
+
+  :root[data-direction='ciel'] [data-part='tab'] {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--esp-2);
+    min-width: 46px;
+    min-height: 46px;
+    margin: 0;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--encre-faible);
+    font-size: 0.875rem;
+    font-weight: 800;
+    letter-spacing: 0;
+    text-transform: none;
+    transform: none;
+  }
+
+  :root[data-direction='ciel'] [data-part='tab']:hover {
+    color: var(--encre);
+  }
+
+  :root[data-direction='ciel'] [data-part='tab'][aria-selected='true'] {
+    padding: 0 var(--esp-4) 0 14px;
+    background: var(--marge);
+    color: var(--papier-haut);
+    box-shadow: none;
+    transform: none;
+  }
+
+  :root[data-direction='ciel'] [data-part='tab-icon'] {
+    display: inline-flex;
+  }
+
+  /* Le nom complet (qui reste le nom accessible de l'onglet) ne se voit que sur l'onglet ouvert. */
+  :root[data-direction='ciel'] [data-part='tab-label'] {
+    display: none;
+  }
+
+  :root[data-direction='ciel'] [data-part='tab-name'] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Telephone : la carte et la page se resserrent pour laisser au texte la largeur du carnet (254 px a 320 px). */
+  @media (max-width: 479px) {
+    :root[data-direction='ciel'] [data-part='page'] {
+      padding-right: var(--esp-3);
+      padding-left: var(--esp-3);
+    }
+
+    :root[data-direction='ciel'] [data-part='sheet'],
+    :root[data-direction='ciel'] [data-part='now-margin'] {
+      padding: calc(var(--u) * 4) calc(var(--u) * 3.5);
+    }
+
+    :root[data-direction='ciel'] [data-part='now-main'] {
+      padding: calc(var(--u) * 4);
+    }
+  }
+
+  @media (min-width: 640px) {
+    :root[data-direction='ciel'] [data-part='page'] {
+      padding-right: var(--esp-6);
+      padding-left: var(--esp-6);
+    }
+
+    :root[data-direction='ciel'] [data-part='masthead'] {
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-areas:
+        'brand actions'
+        'place place';
+      column-gap: var(--esp-6);
+    }
+
+    :root[data-direction='ciel'] [data-part='actions'] {
+      justify-content: space-between;
+      gap: var(--esp-4);
+    }
+
+    :root[data-direction='ciel'] [data-part='search'] {
+      flex: 0 1 30rem;
+      width: auto;
+    }
+
+    :root[data-direction='ciel'] [data-part='tab'][aria-selected='true'] [data-part='tab-name'] {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+      white-space: nowrap;
+    }
+  }
+
+  /* Petit ecran : le nom court sur l'onglet ouvert ; a 320 px, l'icone seule. */
+  @media (max-width: 639px) {
+    :root[data-direction='ciel'] [data-part='tab'][aria-selected='true'] [data-part='tab-label'] {
+      display: inline;
+    }
+  }
+
+  @media (max-width: 359px) {
+    :root[data-direction='ciel'] [data-part='tab'] {
+      min-width: 40px;
+      padding: 0 var(--esp-2);
+    }
+
+    :root[data-direction='ciel'] [data-part='tab'][aria-selected='true'] {
+      padding: 0 var(--esp-3);
+    }
+
+    :root[data-direction='ciel'] [data-part='tab'][aria-selected='true'] [data-part='tab-label'] {
+      display: none;
+    }
+  }
+
+  @media (min-width: 1200px) {
+    /* Deux colonnes de cartes ; « Maintenant », les paires et les feuillets larges prennent toute la largeur. */
+    :root[data-direction='ciel'] [data-part='stack'] {
+      display: block;
+      columns: 2;
+      column-gap: var(--esp-4);
+    }
+
+    :root[data-direction='ciel'] [data-part='stack'] > * {
+      break-inside: avoid;
+    }
+
+    :root[data-direction='ciel'] [data-part='stack'] > :not([data-part='sheet']),
+    :root[data-direction='ciel'] [data-part='stack'] > [data-sheet] {
+      column-span: all;
+    }
+  }
+}

@@ -50,7 +50,7 @@
 
 /* La phrase du bulletin, citee : la serif en italique, comme les annotations du meteorologue. */
 .quote {
-  font-family: var(--font-titre);
+  font-family: var(--font-note);
   font-style: italic;
   line-height: 1.45;
 }

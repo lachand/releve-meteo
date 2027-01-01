@@ -5,6 +5,33 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#F2EDE2" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#131920" media="(prefers-color-scheme: dark)" />
+    <script>
+      // Pre-peinture : pose le theme et la direction visuelle enregistres dans les reglages avant la premiere
+      // image, pour que la page ne s'ouvre pas dans l'aspect par defaut puis change au montage. L'application
+      // les reapplique ensuite et ecarte toute valeur inconnue. Essayee par src/ui/prePaint.test.ts.
+      (function () {
+        try {
+          var stored = JSON.parse(localStorage.getItem('meteo-fr:prefs'));
+          if (typeof stored !== 'object' || stored === null) {
+            return;
+          }
+          var root = document.documentElement;
+          if (stored.theme === 'light' || stored.theme === 'dark') {
+            root.dataset.theme = stored.theme;
+          }
+          var direction = stored.direction;
+          if (
+            typeof direction === 'string' &&
+            direction !== 'carnet' &&
+            /^[a-z]{1,20}$/.test(direction)
+          ) {
+            root.dataset.direction = direction;
+          }
+        } catch (error) {
+          // Stockage interdit ou enregistrement illisible : l'aspect par defaut.
+        }
+      })();
+    </script>
     <meta
       name="description"
       content="Prévisions météo pour la France métropolitaine : le meilleur modèle choisi pour le lieu, justifié et vérifié contre les mesures."
@@ -12,6 +39,7 @@
     <link rel="icon" type="image/svg+xml" href="/icons/mark.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <link rel="preload" href="/icons/mark.svg" as="image" type="image/svg+xml" />
     <link rel="preload" href="/fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/plex-sans-600.woff2" as="font" type="font/woff2" crossorigin />
     <link

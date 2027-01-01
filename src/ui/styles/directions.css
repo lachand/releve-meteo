@@ -1,0 +1,782 @@
+/*
+ * Directions visuelles (DESIGN.md section 10), hors la direction d'origine, « carnet », qui est dans
+ * tokens.css. Une direction n'est pas une palette : elle change la mise en page, la navigation, la densite,
+ * la typographie, les icones et les formes. Ce fichier porte ses JETONS (couleurs en clair et en sombre,
+ * polices, echelle, rayons, filets) ; sa STRUCTURE est dans structure/<nom>.css, posee sur les reperes
+ * `data-part` de ui/parts.ts. Aucun composant ne connait les directions, a l'exception des icones et des
+ * noms d'actions de l'en-tete (ui/directionContext.ts).
+ *
+ * Regles que directions.test.ts fait tenir :
+ *  - chaque bloc definit TOUS les jetons de couleur du carnet (un oubli heriterait du carnet ou d'une autre
+ *    direction) ; les blocs sombres (auto et force) sont identiques ;
+ *  - texte a 4,5:1 sur les trois papiers (7:1 pour « lisible »), traces de modele a 3:1 (4,5:1) ;
+ *  - `--observe` est l'encre pleine et `--estime` l'encre affaiblie : l'observe et l'estime se distinguent
+ *    par l'intensite et la pastille, pas par une teinte propre a la direction ;
+ *  - les couleurs officielles de la vigilance (`--vigilance-*`) ne sont redefinies nulle part ;
+ *  - seules les polices auto-hebergees servent (tokens.css et ce fichier).
+ *
+ * Les polices de ce fichier ne se telechargent que si la direction choisie les emploie (un @font-face ne
+ * charge rien tant qu'aucun texte n'en a besoin) ; le service worker les garde au premier usage
+ * (SERVICE_WORKER.md : /fonts/, cache d'abord).
+ *
+ * Le selecteur [data-preview-direction] sert aux apercus des reglages : il porte les memes jetons sur un
+ * petit element, sans changer la page. Ce fichier se charge APRES tokens.css : a specificite egale, il
+ * l'emporte sur les jetons sombres du carnet.
+ */
+
+@font-face {
+  font-family: 'Playfair Display';
+  src: url('/fonts/playfair-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Playfair Display';
+  src: url('/fonts/playfair-900-normal.woff2') format('woff2');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Source Serif 4';
+  src: url('/fonts/source-serif-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Source Serif 4';
+  src: url('/fonts/source-serif-400-italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Source Serif 4';
+  src: url('/fonts/source-serif-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Nunito';
+  src: url('/fonts/nunito-200-normal.woff2') format('woff2');
+  font-weight: 200;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Nunito';
+  src: url('/fonts/nunito-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Nunito';
+  src: url('/fonts/nunito-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Nunito';
+  src: url('/fonts/nunito-800-normal.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  src: url('/fonts/atkinson-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  src: url('/fonts/atkinson-400-italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Atkinson Hyperlegible';
+  src: url('/fonts/atkinson-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Seule la direction d'origine garde le papier quadrille : les autres ont un fond uni. */
+:root[data-direction]:not([data-direction='carnet']) body {
+  background-image: none;
+}
+
+/* Console : poste de pilotage dense. Tuiles sur une grille, rail d'icones a gauche, traits fins de 1 px, chiffres en chasse fixe, un ambre pour l'accent. Sombre d'abord (le relevé se lit comme un instrument), clair en variante. */
+:root[data-direction='console'],
+[data-preview-direction='console'] {
+  color-scheme: light;
+  /* Surfaces */
+  --papier: #eceff3;
+  --papier-haut: #ffffff;
+  --papier-creux: #e2e7ee;
+  --grille: #c3ccd8;
+  --grille-faible: #dce2ea;
+  /* Encre et accent */
+  --encre: #0f141b;
+  --encre-faible: #465468;
+  --marge: #8f4d00;
+  /* Traces de modele */
+  --arome: #005b8f;
+  --arome-france: #2f7fb5;
+  --icon-d2: #3b7d4f;
+  --arpege: #b35300;
+  --icon-eu: #00664b;
+  --ecmwf: #7d6300;
+  --gfs: #9b4e7e;
+  /* Signaux */
+  --alerte: #b3261e;
+  --observe: #0f141b;
+  --estime: #465468;
+  /* Niveaux de risque */
+  --risque-faible: #465468;
+  --risque-modere: #8f4d00;
+  --risque-fort: #b3261e;
+  /* Pictogrammes */
+  --picto-soleil: #f0a500;
+  --picto-lune: #d3d9e2;
+  --picto-nuage: #ffffff;
+  --picto-nuage-sombre: #b7c1cf;
+  --picto-pluie: #2b78b8;
+  --picto-neige: #5a94c8;
+  --picto-eclair: #eebf2b;
+  /* Rose des vents */
+  --rose-1: #e1e7f0;
+  --rose-2: #b0bfd4;
+  --rose-3: #6a84a8;
+  --rose-4: #2a4568;
+  --font-titre: 'IBM Plex Sans Condensed', system-ui, sans-serif;
+  --font-corps: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-display: 'IBM Plex Sans Condensed', system-ui, sans-serif;
+  --font-donnee: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-note: 'IBM Plex Sans', system-ui, sans-serif;
+  --pas-xs: 0.6875rem;
+  --pas-s: 0.8125rem;
+  --pas-m: 0.875rem;
+  --pas-l: 1.25rem;
+  --pas-xl: 2.25rem;
+  --pas-xxl: 6.5rem;
+  --u: 3.5px;
+  --rayon: 0;
+  --rayon-feuillet: 0;
+  --filet: 1px solid var(--grille);
+  --filet-encre: 1px solid var(--grille);
+  --filet-marge: none;
+  --largeur-max: 1480px;
+  --ombre-feuillet: none;
+  --carte-filtre: grayscale(1) contrast(0.95) brightness(1.02);
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root[data-direction='console']:not([data-theme='light']),
+  :root:not([data-theme='light']) [data-preview-direction='console'] {
+    color-scheme: dark;
+    /* Surfaces */
+    --papier: #0d1117;
+    --papier-haut: #131922;
+    --papier-creux: #0a0d12;
+    --grille: #2a3442;
+    --grille-faible: #1b2330;
+    /* Encre et accent */
+    --encre: #dde4ee;
+    --encre-faible: #95a1b3;
+    --marge: #ffb02e;
+    /* Traces de modele */
+    --arome: #4db3ff;
+    --arome-france: #8fd0ff;
+    --icon-d2: #5ee08a;
+    --arpege: #ff9955;
+    --icon-eu: #39d2b0;
+    --ecmwf: #e6c34a;
+    --gfs: #d98ac8;
+    /* Signaux */
+    --alerte: #ff7066;
+    --observe: #dde4ee;
+    --estime: #95a1b3;
+    /* Niveaux de risque */
+    --risque-faible: #95a1b3;
+    --risque-modere: #ffb02e;
+    --risque-fort: #ff7066;
+    /* Pictogrammes */
+    --picto-soleil: #ffc94d;
+    --picto-lune: #dde4ee;
+    --picto-nuage: #1a222d;
+    --picto-nuage-sombre: #3a4658;
+    --picto-pluie: #5fb0f0;
+    --picto-neige: #b6d6f2;
+    --picto-eclair: #ffd24d;
+    /* Rose des vents */
+    --rose-1: #222b37;
+    --rose-2: #3a4a5e;
+    --rose-3: #6f86a3;
+    --rose-4: #c5d2e2;
+    --ombre-feuillet: none;
+    --carte-filtre: grayscale(1) invert(0.92) contrast(0.9) brightness(0.82);
+  }
+}
+
+@media screen {
+  :root[data-direction='console'][data-theme='dark'],
+  :root[data-theme='dark'] [data-preview-direction='console'] {
+    color-scheme: dark;
+    /* Surfaces */
+    --papier: #0d1117;
+    --papier-haut: #131922;
+    --papier-creux: #0a0d12;
+    --grille: #2a3442;
+    --grille-faible: #1b2330;
+    /* Encre et accent */
+    --encre: #dde4ee;
+    --encre-faible: #95a1b3;
+    --marge: #ffb02e;
+    /* Traces de modele */
+    --arome: #4db3ff;
+    --arome-france: #8fd0ff;
+    --icon-d2: #5ee08a;
+    --arpege: #ff9955;
+    --icon-eu: #39d2b0;
+    --ecmwf: #e6c34a;
+    --gfs: #d98ac8;
+    /* Signaux */
+    --alerte: #ff7066;
+    --observe: #dde4ee;
+    --estime: #95a1b3;
+    /* Niveaux de risque */
+    --risque-faible: #95a1b3;
+    --risque-modere: #ffb02e;
+    --risque-fort: #ff7066;
+    /* Pictogrammes */
+    --picto-soleil: #ffc94d;
+    --picto-lune: #dde4ee;
+    --picto-nuage: #1a222d;
+    --picto-nuage-sombre: #3a4658;
+    --picto-pluie: #5fb0f0;
+    --picto-neige: #b6d6f2;
+    --picto-eclair: #ffd24d;
+    /* Rose des vents */
+    --rose-1: #222b37;
+    --rose-2: #3a4a5e;
+    --rose-3: #6f86a3;
+    --rose-4: #c5d2e2;
+    --ombre-feuillet: none;
+    --carte-filtre: grayscale(1) invert(0.92) contrast(0.9) brightness(0.82);
+  }
+}
+
+/* Gazette : le bulletin de presse. Noir, blanc et un seul rouge ; titres Playfair Display, texte Source Serif 4, rubriques en capitales condensees ; des filets simples et doubles, aucune icone, aucune ombre. Clair d'abord, edition de nuit en variante. */
+:root[data-direction='gazette'],
+[data-preview-direction='gazette'] {
+  color-scheme: light;
+  /* Surfaces */
+  --papier: #ffffff;
+  --papier-haut: #ffffff;
+  --papier-creux: #f1efe9;
+  --grille: #c9c9c9;
+  --grille-faible: #e3e3e3;
+  /* Encre et accent */
+  --encre: #121212;
+  --encre-faible: #525252;
+  --marge: #c8102e;
+  /* Traces de modele */
+  --arome: #005b8f;
+  --arome-france: #2f7fb5;
+  --icon-d2: #3b7d4f;
+  --arpege: #b35300;
+  --icon-eu: #00664b;
+  --ecmwf: #7d6300;
+  --gfs: #9b4e7e;
+  /* Signaux */
+  --alerte: #b00c26;
+  --observe: #121212;
+  --estime: #525252;
+  /* Niveaux de risque */
+  --risque-faible: #525252;
+  --risque-modere: #8f4a00;
+  --risque-fort: #b00c26;
+  /* Pictogrammes */
+  --picto-soleil: #121212;
+  --picto-lune: #d6d6d6;
+  --picto-nuage: #ffffff;
+  --picto-nuage-sombre: #9a9a9a;
+  --picto-pluie: #121212;
+  --picto-neige: #525252;
+  --picto-eclair: #121212;
+  /* Rose des vents */
+  --rose-1: #e6e6e6;
+  --rose-2: #b3b3b3;
+  --rose-3: #6e6e6e;
+  --rose-4: #1a1a1a;
+  --font-titre: 'Playfair Display', Georgia, serif;
+  --font-corps: 'Source Serif 4', Georgia, serif;
+  --font-display: 'IBM Plex Sans Condensed', system-ui, sans-serif;
+  --font-donnee: 'Source Serif 4', Georgia, serif;
+  --font-note: 'Source Serif 4', Georgia, serif;
+  --pas-xs: 0.75rem;
+  --pas-s: 0.9375rem;
+  --pas-m: 1.0625rem;
+  --pas-l: 1.5rem;
+  --pas-xl: 2.75rem;
+  --pas-xxl: 9.375rem;
+  --u: 4px;
+  --rayon: 0;
+  --rayon-feuillet: 0;
+  --filet: 1px solid var(--grille);
+  --filet-encre: 1px solid var(--encre);
+  --filet-marge: none;
+  --largeur-max: 1216px;
+  --ombre-feuillet: none;
+  --carte-filtre: grayscale(1) contrast(0.95) brightness(1.04);
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root[data-direction='gazette']:not([data-theme='light']),
+  :root:not([data-theme='light']) [data-preview-direction='gazette'] {
+    color-scheme: dark;
+    /* Surfaces */
+    --papier: #141414;
+    --papier-haut: #141414;
+    --papier-creux: #0c0c0c;
+    --grille: #4c4c4c;
+    --grille-faible: #2b2b2b;
+    /* Encre et accent */
+    --encre: #f4f2ed;
+    --encre-faible: #b9b6ae;
+    --marge: #ff6a7d;
+    /* Traces de modele */
+    --arome: #5ab0e8;
+    --arome-france: #8fc6ea;
+    --icon-d2: #7fc78f;
+    --arpege: #ee9150;
+    --icon-eu: #3fbf98;
+    --ecmwf: #d9b640;
+    --gfs: #d08fb8;
+    /* Signaux */
+    --alerte: #ff7b8a;
+    --observe: #f4f2ed;
+    --estime: #b9b6ae;
+    /* Niveaux de risque */
+    --risque-faible: #b9b6ae;
+    --risque-modere: #e59a5e;
+    --risque-fort: #ff7b8a;
+    /* Pictogrammes */
+    --picto-soleil: #f4f2ed;
+    --picto-lune: #d9d6cf;
+    --picto-nuage: #141414;
+    --picto-nuage-sombre: #5e5c57;
+    --picto-pluie: #f4f2ed;
+    --picto-neige: #b9b6ae;
+    --picto-eclair: #f4f2ed;
+    /* Rose des vents */
+    --rose-1: #2b2b2b;
+    --rose-2: #555555;
+    --rose-3: #8f8f8f;
+    --rose-4: #eeeeee;
+    --ombre-feuillet: none;
+    --carte-filtre: grayscale(1) invert(0.9) contrast(0.85) brightness(0.85);
+  }
+}
+
+@media screen {
+  :root[data-direction='gazette'][data-theme='dark'],
+  :root[data-theme='dark'] [data-preview-direction='gazette'] {
+    color-scheme: dark;
+    /* Surfaces */
+    --papier: #141414;
+    --papier-haut: #141414;
+    --papier-creux: #0c0c0c;
+    --grille: #4c4c4c;
+    --grille-faible: #2b2b2b;
+    /* Encre et accent */
+    --encre: #f4f2ed;
+    --encre-faible: #b9b6ae;
+    --marge: #ff6a7d;
+    /* Traces de modele */
+    --arome: #5ab0e8;
+    --arome-france: #8fc6ea;
+    --icon-d2: #7fc78f;
+    --arpege: #ee9150;
+    --icon-eu: #3fbf98;
+    --ecmwf: #d9b640;
+    --gfs: #d08fb8;
+    /* Signaux */
+    --alerte: #ff7b8a;
+    --observe: #f4f2ed;
+    --estime: #b9b6ae;
+    /* Niveaux de risque */
+    --risque-faible: #b9b6ae;
+    --risque-modere: #e59a5e;
+    --risque-fort: #ff7b8a;
+    /* Pictogrammes */
+    --picto-soleil: #f4f2ed;
+    --picto-lune: #d9d6cf;
+    --picto-nuage: #141414;
+    --picto-nuage-sombre: #5e5c57;
+    --picto-pluie: #f4f2ed;
+    --picto-neige: #b9b6ae;
+    --picto-eclair: #f4f2ed;
+    /* Rose des vents */
+    --rose-1: #2b2b2b;
+    --rose-2: #555555;
+    --rose-3: #8f8f8f;
+    --rose-4: #eeeeee;
+    --ombre-feuillet: none;
+    --carte-filtre: grayscale(1) invert(0.9) contrast(0.85) brightness(0.85);
+  }
+}
+
+/* Ciel : douce et arrondie, aux couleurs du ciel. Cartes tres arrondies posees sur un degrade, barre d'icones flottante, chiffre geant en graisse fine, Nunito partout. Clair le jour, bleu de nuit le soir. */
+:root[data-direction='ciel'],
+[data-preview-direction='ciel'] {
+  color-scheme: light;
+  /* Surfaces */
+  --papier: #e7eefa;
+  --papier-haut: #ffffff;
+  --papier-creux: #edf2fb;
+  --grille: #c5d2ea;
+  --grille-faible: #dfe7f4;
+  /* Encre et accent */
+  --encre: #0f1f3a;
+  --encre-faible: #4a5c7a;
+  --marge: #1f5fe0;
+  /* Traces de modele */
+  --arome: #005b8f;
+  --arome-france: #2f7fb5;
+  --icon-d2: #3b7d4f;
+  --arpege: #b35300;
+  --icon-eu: #00664b;
+  --ecmwf: #7d6300;
+  --gfs: #9b4e7e;
+  /* Signaux */
+  --alerte: #b3261e;
+  --observe: #0f1f3a;
+  --estime: #4a5c7a;
+  /* Niveaux de risque */
+  --risque-faible: #4a5c7a;
+  --risque-modere: #9a4b21;
+  --risque-fort: #b3261e;
+  /* Pictogrammes */
+  --picto-soleil: #ffc23d;
+  --picto-lune: #dbe6f8;
+  --picto-nuage: #ffffff;
+  --picto-nuage-sombre: #c5d4ec;
+  --picto-pluie: #2f7ec2;
+  --picto-neige: #6ea6e0;
+  --picto-eclair: #ffc23d;
+  /* Rose des vents */
+  --rose-1: #e3edfb;
+  --rose-2: #abc5ef;
+  --rose-3: #5b8ad6;
+  --rose-4: #1d4380;
+  --font-titre: 'Nunito', system-ui, sans-serif;
+  --font-corps: 'Nunito', system-ui, sans-serif;
+  --font-display: 'Nunito', system-ui, sans-serif;
+  --font-donnee: 'Nunito', system-ui, sans-serif;
+  --font-note: 'Nunito', system-ui, sans-serif;
+  --pas-xs: 0.75rem;
+  --pas-s: 0.875rem;
+  --pas-m: 1rem;
+  --pas-l: 1.5rem;
+  --pas-xl: 2.5rem;
+  --pas-xxl: 8rem;
+  --u: 4.5px;
+  --rayon: 14px;
+  --rayon-feuillet: 28px;
+  --filet: 1px solid var(--grille);
+  --filet-encre: 1px solid var(--grille);
+  --filet-marge: none;
+  --largeur-max: 1328px;
+  --ciel-haut: color-mix(in srgb, var(--marge) 16%, var(--papier));
+  --hero-debut: rgb(24 56 112);
+  --hero-milieu: rgb(41 78 140);
+  --hero-fin: rgb(58 99 165);
+  --ombre-feuillet: 0 1px 2px rgb(15 31 58 / 6%), 0 10px 28px rgb(15 31 58 / 8%);
+  --carte-filtre: grayscale(0.7) sepia(0.1) hue-rotate(180deg) contrast(0.95) brightness(1.04);
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root[data-direction='ciel']:not([data-theme='light']),
+  :root:not([data-theme='light']) [data-preview-direction='ciel'] {
+    color-scheme: dark;
+    /* Surfaces */
+    --papier: #0b1630;
+    --papier-haut: #15264a;
+    --papier-creux: #0a1328;
+    --grille: #2d4374;
+    --grille-faible: #1f3159;
+    /* Encre et accent */
+    --encre: #eaf1fc;
+    --encre-faible: #a9b9d6;
+    --marge: #8fb3ff;
+    /* Traces de modele */
+    --arome: #5ab0e8;
+    --arome-france: #8fc6ea;
+    --icon-d2: #7fc78f;
+    --arpege: #ee9150;
+    --icon-eu: #3fbf98;
+    --ecmwf: #d9b640;
+    --gfs: #d08fb8;
+    /* Signaux */
+    --alerte: #ff8478;
+    --observe: #eaf1fc;
+    --estime: #a9b9d6;
+    /* Niveaux de risque */
+    --risque-faible: #a9b9d6;
+    --risque-modere: #f0a36a;
+    --risque-fort: #ff8478;
+    /* Pictogrammes */
+    --picto-soleil: #ffc94d;
+    --picto-lune: #e6eefc;
+    --picto-nuage: #2a4270;
+    --picto-nuage-sombre: #4a6296;
+    --picto-pluie: #6db2ec;
+    --picto-neige: #b9d8f2;
+    --picto-eclair: #ffd55a;
+    /* Rose des vents */
+    --rose-1: #1e3159;
+    --rose-2: #34508c;
+    --rose-3: #6f97dc;
+    --rose-4: #d2e2fb;
+    --ombre-feuillet: 0 1px 2px rgb(0 0 0 / 30%), 0 10px 28px rgb(0 0 0 / 40%);
+    --carte-filtre: grayscale(0.8) invert(0.9) hue-rotate(190deg) contrast(0.88) brightness(0.85);
+    --ciel-haut: color-mix(in srgb, var(--marge) 10%, var(--papier));
+    --hero-debut: rgb(20 47 96);
+    --hero-milieu: rgb(33 66 124);
+    --hero-fin: rgb(52 92 158);
+  }
+}
+
+@media screen {
+  :root[data-direction='ciel'][data-theme='dark'],
+  :root[data-theme='dark'] [data-preview-direction='ciel'] {
+    color-scheme: dark;
+    /* Surfaces */
+    --papier: #0b1630;
+    --papier-haut: #15264a;
+    --papier-creux: #0a1328;
+    --grille: #2d4374;
+    --grille-faible: #1f3159;
+    /* Encre et accent */
+    --encre: #eaf1fc;
+    --encre-faible: #a9b9d6;
+    --marge: #8fb3ff;
+    /* Traces de modele */
+    --arome: #5ab0e8;
+    --arome-france: #8fc6ea;
+    --icon-d2: #7fc78f;
+    --arpege: #ee9150;
+    --icon-eu: #3fbf98;
+    --ecmwf: #d9b640;
+    --gfs: #d08fb8;
+    /* Signaux */
+    --alerte: #ff8478;
+    --observe: #eaf1fc;
+    --estime: #a9b9d6;
+    /* Niveaux de risque */
+    --risque-faible: #a9b9d6;
+    --risque-modere: #f0a36a;
+    --risque-fort: #ff8478;
+    /* Pictogrammes */
+    --picto-soleil: #ffc94d;
+    --picto-lune: #e6eefc;
+    --picto-nuage: #2a4270;
+    --picto-nuage-sombre: #4a6296;
+    --picto-pluie: #6db2ec;
+    --picto-neige: #b9d8f2;
+    --picto-eclair: #ffd55a;
+    /* Rose des vents */
+    --rose-1: #1e3159;
+    --rose-2: #34508c;
+    --rose-3: #6f97dc;
+    --rose-4: #d2e2fb;
+    --ombre-feuillet: 0 1px 2px rgb(0 0 0 / 30%), 0 10px 28px rgb(0 0 0 / 40%);
+    --carte-filtre: grayscale(0.8) invert(0.9) hue-rotate(190deg) contrast(0.88) brightness(0.85);
+    --ciel-haut: color-mix(in srgb, var(--marge) 10%, var(--papier));
+    --hero-debut: rgb(20 47 96);
+    --hero-milieu: rgb(33 66 124);
+    --hero-fin: rgb(52 92 158);
+  }
+}
+
+/* Lisible : grand format, contraste maximal (AAA, 7:1 pour tout texte). Atkinson Hyperlegible en 20 px, traits de 3 px, cibles de 60 px, un mot sur chaque bouton, une valeur par ligne. */
+:root[data-direction='lisible'],
+[data-preview-direction='lisible'] {
+  color-scheme: light;
+  /* Surfaces */
+  --papier: #ffffff;
+  --papier-haut: #ffffff;
+  --papier-creux: #f0f0f0;
+  --grille: #000000;
+  --grille-faible: #767676;
+  /* Encre et accent */
+  --encre: #000000;
+  --encre-faible: #3a3a3a;
+  --marge: #0a3fa8;
+  /* Traces de modele */
+  --arome: #005b8f;
+  --arome-france: #2a71a1;
+  --icon-d2: #39784c;
+  --arpege: #ae5100;
+  --icon-eu: #00664b;
+  --ecmwf: #7d6300;
+  --gfs: #9b4e7e;
+  /* Signaux */
+  --alerte: #a30000;
+  --observe: #000000;
+  --estime: #3a3a3a;
+  /* Niveaux de risque */
+  --risque-faible: #3a3a3a;
+  --risque-modere: #7f3e1b;
+  --risque-fort: #a30000;
+  /* Pictogrammes */
+  --picto-soleil: #ffc400;
+  --picto-lune: #e0e0e0;
+  --picto-nuage: #ffffff;
+  --picto-nuage-sombre: #b0b0b0;
+  --picto-pluie: #0059a8;
+  --picto-neige: #3d82c4;
+  --picto-eclair: #ffc400;
+  /* Rose des vents */
+  --rose-1: #dcdcdc;
+  --rose-2: #a3a3a3;
+  --rose-3: #626262;
+  --rose-4: #1c1c1c;
+  --font-titre: 'Atkinson Hyperlegible', Verdana, sans-serif;
+  --font-corps: 'Atkinson Hyperlegible', Verdana, sans-serif;
+  --font-display: 'Atkinson Hyperlegible', Verdana, sans-serif;
+  --font-donnee: 'Atkinson Hyperlegible', Verdana, sans-serif;
+  --font-note: 'Atkinson Hyperlegible', Verdana, sans-serif;
+  --pas-xs: 1rem;
+  --pas-s: 1.125rem;
+  --pas-m: 1.25rem;
+  --pas-l: 1.75rem;
+  --pas-xl: 3rem;
+  --pas-xxl: 7rem;
+  --u: 5px;
+  --rayon: 8px;
+  --rayon-feuillet: 10px;
+  --filet: 3px solid var(--grille);
+  --filet-encre: 3px solid var(--encre);
+  --filet-marge: none;
+  --largeur-max: 860px;
+  --ombre-feuillet: none;
+  --carte-filtre: grayscale(1) contrast(1.15) brightness(1.05);
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root[data-direction='lisible']:not([data-theme='light']),
+  :root:not([data-theme='light']) [data-preview-direction='lisible'] {
+    color-scheme: dark;
+    /* Surfaces */
+    --papier: #000000;
+    --papier-haut: #0a0a0a;
+    --papier-creux: #1a1a1a;
+    --grille: #ffffff;
+    --grille-faible: #8c8c8c;
+    /* Encre et accent */
+    --encre: #ffffff;
+    --encre-faible: #d4d4d4;
+    --marge: #8fb6ff;
+    /* Traces de modele */
+    --arome: #5ab0e8;
+    --arome-france: #8fc6ea;
+    --icon-d2: #7fc78f;
+    --arpege: #ee9150;
+    --icon-eu: #3fbf98;
+    --ecmwf: #d9b640;
+    --gfs: #d08fb8;
+    /* Signaux */
+    --alerte: #ff8a80;
+    --observe: #ffffff;
+    --estime: #d4d4d4;
+    /* Niveaux de risque */
+    --risque-faible: #d4d4d4;
+    --risque-modere: #e59a5e;
+    --risque-fort: #ff8a80;
+    /* Pictogrammes */
+    --picto-soleil: #ffd633;
+    --picto-lune: #ececec;
+    --picto-nuage: #1f1f1f;
+    --picto-nuage-sombre: #5a5a5a;
+    --picto-pluie: #66b8ff;
+    --picto-neige: #cde6ff;
+    --picto-eclair: #ffd633;
+    /* Rose des vents */
+    --rose-1: #4a4a4a;
+    --rose-2: #7d7d7d;
+    --rose-3: #b8b8b8;
+    --rose-4: #f2f2f2;
+    --ombre-feuillet: none;
+    --carte-filtre: grayscale(1) invert(0.92) contrast(1.1) brightness(0.9);
+  }
+}
+
+@media screen {
+  :root[data-direction='lisible'][data-theme='dark'],
+  :root[data-theme='dark'] [data-preview-direction='lisible'] {
+    color-scheme: dark;
+    /* Surfaces */
+    --papier: #000000;
+    --papier-haut: #0a0a0a;
+    --papier-creux: #1a1a1a;
+    --grille: #ffffff;
+    --grille-faible: #8c8c8c;
+    /* Encre et accent */
+    --encre: #ffffff;
+    --encre-faible: #d4d4d4;
+    --marge: #8fb6ff;
+    /* Traces de modele */
+    --arome: #5ab0e8;
+    --arome-france: #8fc6ea;
+    --icon-d2: #7fc78f;
+    --arpege: #ee9150;
+    --icon-eu: #3fbf98;
+    --ecmwf: #d9b640;
+    --gfs: #d08fb8;
+    /* Signaux */
+    --alerte: #ff8a80;
+    --observe: #ffffff;
+    --estime: #d4d4d4;
+    /* Niveaux de risque */
+    --risque-faible: #d4d4d4;
+    --risque-modere: #e59a5e;
+    --risque-fort: #ff8a80;
+    /* Pictogrammes */
+    --picto-soleil: #ffd633;
+    --picto-lune: #ececec;
+    --picto-nuage: #1f1f1f;
+    --picto-nuage-sombre: #5a5a5a;
+    --picto-pluie: #66b8ff;
+    --picto-neige: #cde6ff;
+    --picto-eclair: #ffd633;
+    /* Rose des vents */
+    --rose-1: #4a4a4a;
+    --rose-2: #7d7d7d;
+    --rose-3: #b8b8b8;
+    --rose-4: #f2f2f2;
+    --ombre-feuillet: none;
+    --carte-filtre: grayscale(1) invert(0.92) contrast(1.1) brightness(0.9);
+  }
+}

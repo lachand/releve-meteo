@@ -40,7 +40,7 @@
 
 .panel caption {
   padding-bottom: var(--esp-2);
-  font-family: var(--font-titre);
+  font-family: var(--font-note);
   font-style: italic;
   color: var(--encre-faible);
   text-align: left;

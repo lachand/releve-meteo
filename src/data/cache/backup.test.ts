@@ -76,6 +76,7 @@ function fullBackupText(): string {
       preferences: {
         ...preferences,
         theme: 'dark',
+        direction: 'gazette',
         display: { quick: true },
         refresh: { hours: 2 },
         slots: SLOTS_WRITTEN,
@@ -118,6 +119,8 @@ describe('parseBackup', () => {
     expect(backup.preferences.favourites).toEqual([LYON]);
     expect(backup.preferences.alerts).toEqual([FROST]);
     expect(backup.preferences.theme).toBe('dark');
+    // La direction visuelle voyage avec la sauvegarde, comme le theme.
+    expect(backup.preferences.direction).toBe('gazette');
     expect(backup.preferences.display.quick).toBe(true);
     expect(backup.preferences.refresh.hours).toBe(2);
     // Les seuils de « Quand ? » voyagent avec la sauvegarde.
@@ -171,6 +174,7 @@ describe('parseBackup', () => {
         alerts: [FROST, { id: 'x', variable: 'neige' }],
         units: { wind: 'kt' },
         theme: 'inconnu',
+        direction: 'neon',
         display: { quick: 'oui' },
         refresh: { hours: 'souvent' },
         slots: { rainMaxMm: 'trop', tempMinC: 30, tempMaxC: 10, hours: { fromHour: 8, toHour: 9 } },
@@ -188,6 +192,8 @@ describe('parseBackup', () => {
     expect(preferences.alerts).toEqual([FROST]);
     expect(preferences.units.wind).toBe('kt');
     expect(preferences.theme).toBe('auto');
+    // Une direction inconnue vaut l'aspect d'origine, jamais une page sans style.
+    expect(preferences.direction).toBe('carnet');
     expect(preferences.display.quick).toBe(false);
     // Un rythme illisible vaut toutes les heures : jamais « jamais » par erreur.
     expect(preferences.refresh.hours).toBe(1);
@@ -247,6 +253,9 @@ describe('parseBackup', () => {
       }),
     );
     expect(lenient.ok && lenient.backup.preferences.theme).toBe('light');
+    // Un fichier d'avant les directions visuelles n'en a pas : le carnet, l'aspect d'origine.
+    expect(parsed.ok && parsed.backup.preferences.direction).toBe('carnet');
+    expect(lenient.ok && lenient.backup.preferences.direction).toBe('carnet');
   });
 });
 

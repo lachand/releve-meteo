@@ -8,6 +8,7 @@ import {
   sectionAnchor,
   takePendingSection,
 } from '../sectionNav';
+import { part } from '../parts';
 import styles from './Section.module.css';
 
 interface CollapsibleProps {
@@ -122,12 +123,25 @@ export function Collapsible({
   }
 
   return (
-    <section id={sectionAnchor(id)} ref={sectionRef} className={styles.sheet}>
+    <section
+      id={sectionAnchor(id)}
+      ref={sectionRef}
+      className={styles.sheet}
+      {...part('sheet')}
+      data-sheet="fold"
+    >
       <details className={styles.collapsible} open={open || printing}>
-        <summary ref={summaryRef} className={styles.summary} onClick={onSummaryClick}>
+        <summary
+          ref={summaryRef}
+          className={styles.summary}
+          onClick={onSummaryClick}
+          {...part('sheet-head')}
+        >
           <span className={styles.summaryText}>
             <span className="eyebrow">{eyebrow}</span>
-            <h2 className={styles.title}>{title}</h2>
+            <h2 className={styles.title} {...part('sheet-title')}>
+              {title}
+            </h2>
           </span>
           <span className={styles.chevron} aria-hidden="true" />
         </summary>

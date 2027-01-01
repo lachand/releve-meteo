@@ -39,3 +39,21 @@ export default class AxeBuilder extends AxeBuilderBase {
     return super.analyze();
   }
 }
+
+/**
+ * Les infractions axe (WCAG 2.0 et 2.1, A et AA) de la page telle qu'elle est, une ligne chacune : la regle, sa
+ * gravite et les premiers elements touches. Une regle enfreinte fait echouer l'essai : elle se corrige, elle ne
+ * se desactive pas.
+ */
+export async function axeViolations(page: Page): Promise<string[]> {
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  return results.violations.map(
+    (v) =>
+      `${v.id} (${v.impact ?? 'n/a'}) : ${v.nodes
+        .slice(0, 4)
+        .map((n) => n.target.join(' '))
+        .join(' ; ')}`,
+  );
+}

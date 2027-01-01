@@ -14,6 +14,7 @@ import { wetNoun } from '../precipitationPresentation';
 import { hourlyTable } from '../tableExport';
 import { exportContext } from './exportContext';
 import { Section } from './Section';
+import { part } from '../parts';
 import styles from './Views.module.css';
 import type { ForecastViewModel } from './viewModel';
 
@@ -37,7 +38,7 @@ export function HoursView({ vm }: { readonly vm: ForecastViewModel }) {
       />
     );
   return (
-    <div className={styles.stack}>
+    <div className={styles.stack} {...part('stack')}>
       <Section eyebrow="48 heures" title="Température et écart entre modèles">
         <Timeline48h bundle={vm.bundle} cascade={vm.cascade} confidence={vm.confidence} />
       </Section>

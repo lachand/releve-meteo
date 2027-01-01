@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
+import { part } from '../parts';
 import styles from './Tabs.module.css';
 
 export interface TabItem<K extends string> {
@@ -58,8 +59,8 @@ export function Tabs<K extends string>({ items, active, onChange, label, idPrefi
   };
 
   return (
-    <nav className={styles.bar} aria-label={label}>
-      <div className={styles.list} role="tablist" aria-label={label}>
+    <nav className={styles.bar} aria-label={label} {...part('tabs')}>
+      <div className={styles.list} role="tablist" aria-label={label} {...part('tablist')}>
         {items.map((item, index) => {
           const selected = item.key === active;
           return (
@@ -79,16 +80,20 @@ export function Tabs<K extends string>({ items, active, onChange, label, idPrefi
               aria-controls={`${idPrefix}-panel-${item.key}`}
               tabIndex={selected ? 0 : -1}
               className={styles.tab}
+              {...part('tab')}
+              data-tab={item.key}
               onClick={() => onChange(item.key)}
               onKeyDown={(event) => onKeyDown(event, index)}
             >
               {item.icon !== undefined && (
-                <span className={styles.icon} aria-hidden="true">
+                <span className={styles.icon} aria-hidden="true" {...part('tab-icon')}>
                   {item.icon}
                 </span>
               )}
-              <span className={styles.full}>{item.label}</span>
-              <span className={styles.short} aria-hidden="true">
+              <span className={styles.full} {...part('tab-name')}>
+                {item.label}
+              </span>
+              <span className={styles.short} aria-hidden="true" {...part('tab-label')}>
                 {item.short ?? item.label}
               </span>
             </button>

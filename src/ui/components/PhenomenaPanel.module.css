@@ -85,7 +85,7 @@
 }
 
 .calm {
-  font-family: var(--font-titre);
+  font-family: var(--font-note);
   font-style: italic;
   font-size: 1.1rem;
   color: var(--encre-faible);

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import type { ReactNode } from 'react';
 import { COMPUTED, moonRiseSet, moonState, nextPrincipalPhase, twilight } from '../../domain/astro';
 import type { TwilightKind, TwilightTimes } from '../../domain/astro';
 import type { AlertPoint } from '../../domain/alerts';
@@ -26,6 +27,22 @@ interface AstroPanelProps {
 }
 
 const TWILIGHT_KINDS: readonly TwilightKind[] = ['civil', 'nautical', 'astronomical'];
+
+const MOON_TABLE_LABEL = 'La lune aujourd’hui (calculé, heure de Paris)';
+const TWILIGHT_TABLE_LABEL = 'Les crépuscules aujourd’hui (calculé, heure de Paris)';
+
+/**
+ * Un tableau qui peut defiler de cote (grands caracteres, ecran etroit) : sa zone prend le focus au clavier et
+ * dit ce qu'elle contient, comme les autres tableaux larges du releve.
+ */
+function Scroller({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+    <div className={styles.scroller} role="region" aria-label={label} tabIndex={0}>
+      {children}
+    </div>
+  );
+}
 
 /**
  * La lune, les crepuscules et la nebulosite de la nuit. La lune et les crepuscules sont CALCULES par
@@ -65,11 +82,9 @@ export function AstroPanel({ latitude, longitude, now, points }: AstroPanelProps
         {moonSentence(sky.state)}
       </p>
 
-      <div className={styles.scroller}>
+      <Scroller label={MOON_TABLE_LABEL}>
         <table className={styles.table}>
-          <caption className={styles.tableTitle}>
-            La lune aujourd’hui (calculé, heure de Paris)
-          </caption>
+          <caption className={styles.tableTitle}>{MOON_TABLE_LABEL}</caption>
           <tbody>
             <tr>
               <th scope="row">Lever</th>
@@ -97,13 +112,11 @@ export function AstroPanel({ latitude, longitude, now, points }: AstroPanelProps
             </tr>
           </tbody>
         </table>
-      </div>
+      </Scroller>
 
-      <div className={styles.scroller}>
+      <Scroller label={TWILIGHT_TABLE_LABEL}>
         <table className={styles.table}>
-          <caption className={styles.tableTitle}>
-            Les crépuscules aujourd’hui (calculé, heure de Paris)
-          </caption>
+          <caption className={styles.tableTitle}>{TWILIGHT_TABLE_LABEL}</caption>
           <thead>
             <tr>
               <th scope="col">Crépuscule</th>
@@ -128,7 +141,7 @@ export function AstroPanel({ latitude, longitude, now, points }: AstroPanelProps
             ))}
           </tbody>
         </table>
-      </div>
+      </Scroller>
       {note === null ? null : <p className={styles.note}>{note}</p>}
 
       <div className={styles.night}>

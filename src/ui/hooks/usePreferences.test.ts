@@ -111,6 +111,20 @@ describe('usePreferences', () => {
     expect(result.current.preferences.theme).toBe('dark');
   });
 
+  it('regle la direction visuelle, la persiste, et la purge revient au carnet', async () => {
+    const { result } = renderHook(() => usePreferences());
+    expect(result.current.preferences.direction).toBe('carnet');
+    act(() => result.current.setDirection('gazette'));
+    expect(result.current.preferences.direction).toBe('gazette');
+    // Elle est relue telle quelle a la reouverture de l'application.
+    const reopened = renderHook(() => usePreferences());
+    expect(reopened.result.current.preferences.direction).toBe('gazette');
+    await act(async () => {
+      await result.current.purgeLocalData();
+    });
+    expect(result.current.preferences.direction).toBe('carnet');
+  });
+
   it('regle les seuils de « Quand ? », les persiste, et la purge les efface', async () => {
     const { result } = renderHook(() => usePreferences());
     const slots = {

@@ -1,28 +1,35 @@
-/* Fond de carte en gris sepia : les couches de donnees ressortent. */
+/*
+ * Fond de carte teinté : les couches de données ressortent. La teinte est un jeton (--carte-filtre), donc
+ * elle change avec la direction visuelle et avec le thème clair ou sombre, au même endroit que les couleurs
+ * (styles/tokens.css, styles/directions.css).
+ */
 .fond {
-  filter: grayscale(1) sepia(0.28) contrast(0.92) brightness(1.03);
-}
-
-@media (prefers-color-scheme: dark) {
-  :global(:root:not([data-theme='light'])) .fond {
-    filter: grayscale(1) invert(0.9) sepia(0.2) contrast(0.85) brightness(0.85);
-  }
-}
-
-:global(:root[data-theme='dark']) .fond {
-  filter: grayscale(1) invert(0.9) sepia(0.2) contrast(0.85) brightness(0.85);
+  filter: var(--carte-filtre);
 }
 
 /*
- * Impression : pas de commandes de zoom, fond clair quel que soit le theme ;
- * l'attribution (OpenStreetMap, RainViewer) reste, c'est la provenance.
+ * Attribution des fonds et des couches : c'est la provenance, elle doit se lire quoi qu'il y ait dessous.
+ * Leaflet la pose sur un blanc a 80 % avec des liens bleus (#0078a8) : sur un fond de carte sombre, ou pas
+ * encore charge, le contraste d'un lien tombait sous 4,5:1. Un fond opaque aux couleurs du theme le garantit
+ * dans chacun ; le lien se distingue du texte par son soulignement, pas par la seule couleur.
+ */
+:global(.leaflet-container .leaflet-control-attribution.leaflet-control) {
+  background: var(--papier-haut);
+  color: var(--encre);
+}
+
+:global(.leaflet-container .leaflet-control-attribution a) {
+  color: var(--encre);
+  text-decoration: underline;
+}
+
+/*
+ * Impression : pas de commandes de zoom ; l'attribution (OpenStreetMap, RainViewer) reste, c'est la
+ * provenance. Le fond est clair quel que soit le thème : les jetons sombres ne valent qu'à l'écran
+ * (tokens.css), donc --carte-filtre est alors celui du papier clair.
  */
 @media print {
   :global(.leaflet-control-zoom) {
     display: none;
-  }
-
-  .fond {
-    filter: grayscale(1) sepia(0.28) contrast(0.92) brightness(1.03) !important;
   }
 }

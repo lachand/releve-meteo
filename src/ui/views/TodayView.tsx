@@ -34,7 +34,9 @@ import { VigilanceBanner, VigilanceLine } from '../components/Vigilance';
 import { WhenPanel } from '../components/WhenPanel';
 import { Collapsible } from './Collapsible';
 import { Section } from './Section';
+import { part } from '../parts';
 import styles from './Views.module.css';
+import { PHENOMENA_HORIZON_HOURS } from './viewModel';
 import type { ForecastViewModel } from './viewModel';
 
 // Le graphique embarque Chart.js : charge a la demande, seulement avec une puissance saisie.
@@ -80,8 +82,6 @@ const RiverSheet = lazy(() =>
 const RecordsPanel = lazy(() =>
   import('../components/RecordsPanel').then((m) => ({ default: m.RecordsPanel })),
 );
-
-export const PHENOMENA_HORIZON_HOURS = 72;
 
 /** Heures du nowcast (« Deux prochaines heures ») : celles dont la prevision horaire dit ce qui tombe. */
 const NOWCAST_HOURS = 2;
@@ -170,7 +170,7 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
     );
 
   return (
-    <div className={styles.stack}>
+    <div className={styles.stack} {...part('stack')}>
       <VigilanceBanner state={vm.vigilance} summary={vm.vigilanceSummary} now={vm.now} />
       <AlertBanner
         hits={vm.alertHits}
@@ -179,7 +179,7 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
         airHits={vm.airHits}
         windUnit={vm.windUnit}
       />
-      <Section eyebrow="Maintenant" className={styles.nowSheet}>
+      <Section eyebrow="Maintenant" className={styles.nowSheet} sheet="now">
         {briefing !== null && <p className={styles.briefing}>{briefingSentence(briefing)}</p>}
         <NowPanel
           point={nowPoint}
@@ -280,6 +280,7 @@ export function TodayView({ vm }: { readonly vm: ForecastViewModel }) {
           <Section
             eyebrow="Jours suivants"
             title="Tendance"
+            sheet="wide"
             aside={
               <button type="button" className={styles.link} onClick={() => vm.navigate('jours')}>
                 Voir 15 jours

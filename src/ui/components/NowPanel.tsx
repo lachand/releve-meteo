@@ -12,6 +12,7 @@ import {
   precipitationReadingLabel,
 } from '../precipitationPresentation';
 import type { SelectionExplanation } from '../selectionExplanation';
+import { part } from '../parts';
 import { WeatherSymbol } from '../symbols/WeatherSymbol';
 import { WindArrow } from '../symbols/WindArrow';
 import { convertWindSpeed, windUnitLabel } from '../windUnit';
@@ -74,7 +75,7 @@ export function NowPanel({
 
   return (
     <div className={styles.panel}>
-      <div className={styles.main}>
+      <div className={styles.main} {...part('now-main')}>
         <div className={styles.headline}>
           <WeatherSymbol
             code={point.weatherCode}
@@ -86,7 +87,7 @@ export function NowPanel({
             decorative
           />
           <div>
-            <p className={styles.temperature} data-donnee>
+            <p className={styles.temperature} data-donnee {...part('now-temperature')}>
               {formatOneDecimal(point.temperature.value)}
               <span className={styles.degree}>°C</span>
             </p>
@@ -104,7 +105,7 @@ export function NowPanel({
           </div>
         </div>
 
-        <dl className={styles.readings}>
+        <dl className={styles.readings} {...part('now-readings')}>
           <div className={styles.reading}>
             <dt>Vent</dt>
             <dd data-donnee className={styles.wind}>
@@ -144,7 +145,11 @@ export function NowPanel({
         {children}
       </div>
 
-      <aside className={styles.margin} aria-label="Modèle retenu et justification">
+      <aside
+        className={styles.margin}
+        aria-label="Modèle retenu et justification"
+        {...part('now-margin')}
+      >
         <ModelStamp model={point.model} manual={manual} />
         <p className={`note ${styles.justification}`}>{explanation.headline}</p>
         <ul className={styles.reasons}>

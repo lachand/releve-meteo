@@ -1,5 +1,6 @@
 .panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-8);
 }
 
@@ -36,13 +37,14 @@ li[data-provenance='estimated'] .pastille {
 }
 
 .caveat {
-  font-family: var(--font-titre);
+  font-family: var(--font-note);
   font-style: italic;
   color: var(--encre-faible);
 }
 
 .section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-3);
 }
 
@@ -143,7 +145,7 @@ li[data-provenance='estimated'] .pastille {
 }
 
 .privacy {
-  font-family: var(--font-titre);
+  font-family: var(--font-note);
   font-style: italic;
   color: var(--encre-faible);
   border-top: var(--filet);
@@ -152,6 +154,7 @@ li[data-provenance='estimated'] .pastille {
 
 .loading {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-3);
 }
 
@@ -171,6 +174,7 @@ li[data-provenance='estimated'] .pastille {
 
 .periods {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--esp-3);
   margin-top: var(--esp-4);
 }
@@ -193,7 +197,7 @@ li[data-provenance='estimated'] .pastille {
 
 .caption {
   margin: 0;
-  font-family: var(--font-titre);
+  font-family: var(--font-note);
   font-style: italic;
   color: var(--encre-faible);
 }

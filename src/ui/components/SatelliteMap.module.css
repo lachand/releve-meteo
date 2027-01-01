@@ -1,13 +1,16 @@
 /* Choix du produit : deux onglets de registre, comme la bascule de la carte de prevision. */
 .products {
   display: inline-flex;
+  flex-wrap: wrap;
   align-self: flex-start;
+  max-width: 100%;
   border: var(--filet-encre);
   border-radius: var(--rayon);
   overflow: hidden;
 }
 
 .products button {
+  flex: 1 1 auto;
   min-height: 44px;
   padding: 0 var(--esp-4);
   border: none;

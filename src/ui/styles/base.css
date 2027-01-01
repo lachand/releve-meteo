@@ -86,7 +86,7 @@ p {
 
 /* Annotation du météorologue : italique de la serif, jamais une cursive. */
 .note {
-  font-family: var(--font-titre);
+  font-family: var(--font-note);
   font-style: italic;
   font-size: 1.0625rem;
   line-height: 1.45;
