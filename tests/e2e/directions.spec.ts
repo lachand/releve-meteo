@@ -144,24 +144,37 @@ test('le style choisi est porte avant que l application ne demarre : aucun eclai
   await seedAppearance(page, { theme: 'dark', direction: 'ciel' });
   await stubApis(page);
 
-  // Premier chargement SANS l'application : son code est remplace par un fichier vide. Tout ce que porte alors
-  // la page vient du script en ligne de index.html (la feuille de style, elle, est chargee).
-  await page.route('**/assets/*.js', (route) =>
-    route.fulfill({ status: 200, contentType: 'text/javascript', body: '' }),
-  );
-  await page.goto('/');
-  await expect(page.locator('html')).toHaveAttribute('data-direction', 'ciel');
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  const beforeMount = await pagePaper(page);
+  // Le code de l'application est retenu tant que l'essai n'a pas regarde la page : tout ce qu'elle porte alors
+  // vient du script en ligne de index.html et de la feuille de style, qui, elle, est chargee. Un seul
+  // chargement : vider ces fichiers puis recharger la page n'est pas fiable sous WebKit, qui garde les modules
+  // vides (l'application ne se monte plus au rechargement).
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/assets/*.js', async (route) => {
+    await held;
+    await route.continue();
+  });
 
-  // Second chargement, avec l'application : une fois montee, le papier ne change pas.
-  await page.unroute('**/assets/*.js');
-  await page.reload();
-  await expect(page.getByLabel('Chercher une commune')).toBeVisible();
-  await expect(page.locator('html')).toHaveAttribute('data-direction', 'ciel');
-  expect(await pagePaper(page)).toBe(beforeMount);
-  // Et ce papier n'est pas celui du carnet clair, que la page aurait eu sans le script.
-  expect(beforeMount).not.toBe('rgb(242, 237, 226)');
+  try {
+    await page.goto('/', { waitUntil: 'commit' });
+    await expect(page.locator('html')).toHaveAttribute('data-direction', 'ciel');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    // La feuille de style est arrivee quand le corps de la page a un papier (sinon : transparent).
+    await expect.poll(() => pagePaper(page)).not.toBe('rgba(0, 0, 0, 0)');
+    const beforeMount = await pagePaper(page);
+    // Ce papier n'est pas celui du carnet clair, que la page aurait eu sans le script.
+    expect(beforeMount).not.toBe('rgb(242, 237, 226)');
+
+    // L'application se monte : le papier ne change pas.
+    release();
+    await expect(page.getByLabel('Chercher une commune')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-direction', 'ciel');
+    expect(await pagePaper(page)).toBe(beforeMount);
+  } finally {
+    release();
+  }
 });
 
 // Les couleurs sont calculees de la meme facon par les trois moteurs : les controles d'accessibilite et
