@@ -18,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -26,10 +27,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * Les widgets tels qu'Android les dessine : le contenu est fixe (Virieu, un jour couvert), la taille
- * et le theme varient, et chaque rendu est enregistre en image (Pictures/releve-widgets) que la CI
- * recupere. Le reglage du rendu (paliers de hauteur, largeur de la courbe) se juge donc sur ces
- * images, sans telephone. Le test echoue seulement si un widget ne se compose pas ou reste vide.
+ * Les widgets tels qu'Android les dessine : le contenu est fixe (Virieu, un jour couvert), la taille,
+ * le theme et le style varient, et chaque rendu est enregistre en image (Pictures/releve-widgets) que la CI
+ * recupere. Le reglage du rendu (paliers de hauteur, largeur de la courbe, habillage de chaque style) se juge donc
+ * sur ces images, sans telephone. Le test echoue si un widget ne se compose pas, reste vide, n'a pas le papier de
+ * son style et de son mode, ou coupe la ligne du bas de la vignette.
  */
 @OptIn(ExperimentalGlanceApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -43,6 +45,12 @@ class WidgetScreenshotTest {
     private companion object {
         /** Une ligne du bas entiere fait au moins 5 dp (capitales de 8 sp) ; une ligne coupee par le bas, moins de 4. */
         const val MIN_BOTTOM_LINE_DP = 4
+
+        /**
+         * Les deux tailles des grands widgets rendues aussi avec la variante d'alerte (nom tres long, temperature negative,
+         * vigilance) : « −12° » est plus large que « 14° », et c'est la que la temperature et l'icone manquent de place.
+         */
+        val ALERT_BIG_CASES = setOf("petit-110x230", "grand-300x215")
     }
 
     private class Case(val name: String, val widget: () -> GlanceAppWidget, val widthDp: Int, val heightDp: Int, val fontScale: Float = 1f)
@@ -61,15 +69,28 @@ class WidgetScreenshotTest {
             Case("mini-${w}x$h-police${(scale * 100).toInt()}", { MiniWidget() }, w, h, scale)
         }
 
+    // Les autres styles : quelques tailles seulement (les paliers de hauteur sont les memes), dans les deux modes.
+    private val styledSizes =
+        listOf(110 to 230, 160 to 380).map { (w, h) -> Case("petit-${w}x$h", { SmallWidget() }, w, h) } +
+            listOf(300 to 215, 300 to 400).map { (w, h) -> Case("grand-${w}x$h", { MediumWidget() }, w, h) } +
+            listOf(57 to 57, 72 to 72, 90 to 90).map { (w, h) -> Case("mini-${w}x$h", { MiniWidget() }, w, h) }
+
     @Test
     fun theWidgetsComposeAtSeveralSizesInBothThemes() {
+        // Le carnet, l'aspect d'origine : celui que prennent les widgets tant que la page n'a rien dit.
+        WidgetLookStore.save(target, WidgetStyle.CARNET.key, AppTheme.AUTO.key)
         var rendered = 0
         var expected = 0
         for (variant in WidgetScreenshotFixture.Variant.values()) {
             assertTrue("contenu illisible", WidgetStore.save(target, WidgetScreenshotFixture.json(variant)))
             // Les deux grands widgets avec le contenu normal ; la vignette avec les trois (alerte, nom long
             // et temperature negative ; contenu ancien), car c'est elle qui manque de place.
-            val cases = if (variant == WidgetScreenshotFixture.Variant.NORMAL) classic + mini + miniLargeFont else mini
+            val cases =
+                when (variant) {
+                    WidgetScreenshotFixture.Variant.NORMAL -> classic + mini + miniLargeFont
+                    WidgetScreenshotFixture.Variant.ALERT -> mini + classic.filter { it.name in ALERT_BIG_CASES }
+                    else -> mini
+                }
             for (case in cases) {
                 for (night in listOf(true, false)) {
                     expected += 1
@@ -78,18 +99,137 @@ class WidgetScreenshotTest {
                     // L'image d'abord : un rendu qui echoue reste visible dans l'artefact.
                     save(bitmap, "${case.name}$suffix-${if (night) "sombre" else "clair"}.png")
                     assertTrue("rendu vide : ${case.name} (${variant.key})", hasContent(bitmap))
-                    if (case.name.startsWith("mini-")) {
-                        // La ligne du bas de la vignette dit d'ou vient la temperature : coupee, elle ne dirait plus rien.
-                        val density = target.resources.displayMetrics.density
-                        val band = lastInkRun(bitmap, ((MiniLayout.BAR_DP + 1) * density).toInt())
-                        val needed = (MIN_BOTTOM_LINE_DP * density).toInt()
-                        assertTrue("ligne du bas coupee : ${case.name}$suffix (${band} px dessines, ${needed} attendus)", band >= needed)
-                    }
+                    assertPaperAndEdges(bitmap, WidgetStyle.CARNET, night, case)
+                    if (case.name.startsWith("mini-")) assertBottomLine(bitmap, WidgetStyle.CARNET, night, "${case.name}$suffix")
                     rendered += 1
                 }
             }
         }
         assertTrue(rendered == expected)
+    }
+
+    /**
+     * Les quatre autres styles, dans les deux modes : chacun a le papier, le bord et les filets de sa direction (lus dans les
+     * memes jetons que la page), et la ligne du bas de la vignette reste entiere malgre le cadre ou la marge en plus.
+     */
+    @Test
+    fun theWidgetsWearEveryStyleInBothModes() {
+        try {
+            for (style in WidgetStyle.values().filter { it != WidgetStyle.CARNET }) {
+                WidgetLookStore.save(target, style.key, AppTheme.AUTO.key)
+                assertEquals(style, WidgetLookStore.load(target).style)
+                for (variant in listOf(WidgetScreenshotFixture.Variant.NORMAL, WidgetScreenshotFixture.Variant.ALERT)) {
+                    assertTrue("contenu illisible", WidgetStore.save(target, WidgetScreenshotFixture.json(variant)))
+                    val suffix = if (variant == WidgetScreenshotFixture.Variant.NORMAL) "" else "-${variant.key}"
+                    val cases =
+                        if (variant == WidgetScreenshotFixture.Variant.NORMAL) styledSizes
+                        else styledSizes.filter { it.name.startsWith("mini-") || it.name in ALERT_BIG_CASES }
+                    for (case in cases) {
+                        for (night in listOf(true, false)) {
+                            val bitmap = render(case, night)
+                            val name = "${style.key}-${case.name}$suffix-${if (night) "sombre" else "clair"}"
+                            save(bitmap, "$name.png")
+                            assertTrue("rendu vide : $name", hasContent(bitmap))
+                            assertPaperAndEdges(bitmap, style, night, case)
+                            if (case.name.startsWith("mini-")) assertBottomLine(bitmap, style, night, name)
+                        }
+                    }
+                }
+            }
+        } finally {
+            WidgetLookStore.save(target, WidgetStyle.CARNET.key, AppTheme.AUTO.key)
+        }
+    }
+
+    /**
+     * Le theme de l'application, dit par la page, est suivi : un theme sombre donne le papier sombre meme si le telephone
+     * est clair, et inversement. Le choix propre a un widget (toujours clair, toujours sombre) se joue dans
+     * `WidgetStyleTest` : un rendu sans widget pose n'a pas de reglage a lire.
+     */
+    @Test
+    fun theAppThemeDecidesTheMode() {
+        try {
+            assertTrue("contenu illisible", WidgetStore.save(target, WidgetScreenshotFixture.json(WidgetScreenshotFixture.Variant.NORMAL)))
+            val case = Case("petit-160x230", { SmallWidget() }, 160, 230)
+            for (style in listOf(WidgetStyle.CARNET, WidgetStyle.GAZETTE)) {
+                // Theme sombre dans l'application : papier sombre, le telephone fut-il clair.
+                WidgetLookStore.save(target, style.key, AppTheme.DARK.key)
+                assertPaper(render(case, night = false), style, dark = true, case = case)
+                // Theme clair dans l'application : papier clair, le telephone fut-il sombre.
+                WidgetLookStore.save(target, style.key, AppTheme.LIGHT.key)
+                assertPaper(render(case, night = true), style, dark = false, case = case)
+            }
+        } finally {
+            WidgetLookStore.save(target, WidgetStyle.CARNET.key, AppTheme.AUTO.key)
+        }
+    }
+
+    /** Le papier (au bas du contenu, dans la marge interieure) est celui du style et du mode. */
+    private fun assertPaper(bitmap: Bitmap, style: WidgetStyle, dark: Boolean, case: Case) {
+        val density = target.resources.displayMetrics.density
+        val f = style.frame
+        // Dans la marge interieure, pres du coin bas droit : ni le cadre, ni le texte.
+        val x = bitmap.width - ((f.borderDp + f.paddingExtraDp + 2) * density).toInt()
+        val y = bitmap.height - ((f.borderDp + f.paddingExtraDp + 2) * density).toInt()
+        val expected = style.colors(dark)[WidgetRole.PAPER.ordinal]
+        assertColour("papier ${style.key} ${if (dark) "sombre" else "clair"} ${case.name}", expected, bitmap.getPixel(x, y))
+    }
+
+    /** Le papier, puis ce que le style dessine au bord : la marge du carnet, le cadre, les filets du haut. */
+    private fun assertPaperAndEdges(bitmap: Bitmap, style: WidgetStyle, night: Boolean, case: Case) {
+        assertPaper(bitmap, style, night, case)
+        val density = target.resources.displayMetrics.density
+        val f = style.frame
+        val colours = style.colors(night)
+        fun dp(value: Float): Int = (value * density).toInt()
+        fun at(x: Int, y: Int, role: WidgetRole, what: String) =
+            assertColour("$what ${style.key} ${if (night) "sombre" else "clair"} ${case.name}", colours[role.ordinal], bitmap.getPixel(x, y))
+        val compact = case.name.startsWith("mini-")
+        val bar = if (compact) f.miniBarDp else f.barDp
+        val middleX = bitmap.width / 2
+        val middleY = bitmap.height / 2
+        if (bar > 0) at(dp(bar / 2f), middleY, f.barRole, "marge")
+        if (f.borderDp > 0) {
+            at(dp(f.borderDp / 2f), middleY, f.borderRole, "cadre a gauche")
+            at(bitmap.width - 1 - dp(f.borderDp / 2f), middleY, f.borderRole, "cadre a droite")
+            at(middleX, bitmap.height - 1 - dp(f.borderDp / 2f), f.borderRole, "cadre en bas")
+        }
+        if (f.topRuleDp > 0) {
+            val first = dp(f.borderDp + f.topRuleDp / 2f)
+            at(middleX, first, f.topRuleRole, "filet du haut")
+            if (f.doubleTopRule) {
+                at(middleX, dp(f.topRuleDp + FrameShape.DOUBLE_GAP_DP / 2f), WidgetRole.PAPER, "intervalle du double filet")
+                at(middleX, dp(f.topRuleDp + FrameShape.DOUBLE_GAP_DP + FrameShape.DOUBLE_THIN_DP / 2f), f.topRuleRole, "filet fin")
+            }
+        }
+    }
+
+    /** Deux couleurs a quelques unites pres par canal (le lissage d'un bord d'un pixel). */
+    private fun assertColour(what: String, expected: Int, actual: Int) {
+        val close =
+            Math.abs(Color.red(expected) - Color.red(actual)) <= 3 &&
+                Math.abs(Color.green(expected) - Color.green(actual)) <= 3 &&
+                Math.abs(Color.blue(expected) - Color.blue(actual)) <= 3
+        assertTrue("$what : %06x attendu, %06x lu".format(expected and 0xFFFFFF, actual and 0xFFFFFF), close)
+    }
+
+    /** La ligne du bas de la vignette dit d'ou vient la temperature : coupee, elle ne dirait plus rien. */
+    private fun assertBottomLine(bitmap: Bitmap, style: WidgetStyle, night: Boolean, name: String) {
+        val density = target.resources.displayMetrics.density
+        val f = style.frame
+        val paper = style.colors(night)[WidgetRole.PAPER.ordinal]
+        val left = if (f.miniBarDp > 0) f.miniBarDp else f.borderDp
+        val band =
+            lastInkRun(
+                bitmap,
+                paper,
+                leftPx = ((left + 1) * density).toInt(),
+                rightPx = ((f.borderDp + 1) * density).toInt(),
+                // Un dp de plus que le cadre : son epaisseur en pixels est arrondie par Android, pas tronquee comme ici.
+                bottomPx = ((f.borderDp + 1) * density).toInt(),
+            )
+        val needed = (MIN_BOTTOM_LINE_DP * density).toInt()
+        assertTrue("ligne du bas coupee : $name ($band px dessines, $needed attendus)", band >= needed)
     }
 
     private fun contextFor(night: Boolean, fontScale: Float): Context {
@@ -128,16 +268,16 @@ class WidgetScreenshotTest {
     }
 
     /**
-     * Hauteur, en pixels, de la derniere bande de lignes qui portent de l'encre (le bas du texte le plus bas),
-     * hors de la barre de marge. Un texte coupe par le bas laisse une bande de quelques pixels seulement.
+     * Hauteur, en pixels, de la derniere bande de lignes qui portent de l'encre (le bas du texte le plus bas), sur le
+     * papier `background`, hors de la marge ou du cadre (`leftPx`, `rightPx`, `bottomPx`). Un texte coupe par le bas laisse
+     * une bande de quelques pixels seulement.
      */
-    private fun lastInkRun(bitmap: Bitmap, leftPx: Int): Int {
-        val background = bitmap.getPixel(bitmap.width - 2, bitmap.height / 2)
+    private fun lastInkRun(bitmap: Bitmap, background: Int, leftPx: Int, rightPx: Int, bottomPx: Int): Int {
         var run = 0
         var last = 0
-        for (y in 0 until bitmap.height) {
+        for (y in 0 until bitmap.height - bottomPx) {
             var ink = false
-            for (x in leftPx until bitmap.width - 1) {
+            for (x in leftPx until bitmap.width - rightPx) {
                 if (differs(bitmap.getPixel(x, y), background)) {
                     ink = true
                     break

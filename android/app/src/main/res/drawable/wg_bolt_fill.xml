@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Meme geometrie que src/ui/symbols/WeatherSymbol.tsx (grille 32) : une couche monochrome, teintee a
+     l'execution (Glance ColorFilter.tint) selon le role de couleur du style. Voir WidgetGlyphs.kt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+    <path
+            android:pathData="M17.4 16.5 L12.6 23.6 H16 L14.2 30 L20.6 21.6 H17 L19.2 16.5 Z"
+            android:fillColor="#FF000000" />
+</vector>

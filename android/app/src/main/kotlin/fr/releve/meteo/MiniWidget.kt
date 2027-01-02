@@ -52,11 +52,12 @@ class MiniWidget : GlanceAppWidget() {
 private fun MiniContent(view: WidgetView, widthDp: Float, heightDp: Float) {
     val shown = view.shown
     val p = view.p
+    val style = p.style
     val nowMs = view.nowMs
     WidgetFrame(
         link = shown?.place?.link.orEmpty(),
         p = p,
-        barWidth = MiniLayout.BAR_DP.dp,
+        compact = true,
         horizontal = MiniLayout.PADDING_H_DP.dp,
         vertical = MiniLayout.PADDING_V_DP.dp,
         description = if (shown == null) EMPTY_TEXT else WidgetFormat.miniDescription(shown.place, nowMs, shown.generatedAtMs),
@@ -75,29 +76,31 @@ private fun MiniContent(view: WidgetView, widthDp: Float, heightDp: Float) {
                     widthDp,
                     heightDp,
                     temperature,
-                    hasIcon = WidgetIcons.drawable(now?.icon) != null,
+                    hasIcon = WidgetGlyphs.has(now?.icon),
                     alert = alert,
                     fontScale = fontScale,
+                    style = style,
                 )
 
             if (plan.showName) {
                 Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Label(
-                        WidgetFormat.fitName(place.name, plan.nameChars),
+                        WidgetFormat.fitName(place.name, plan.nameChars, upper = style.upperCaps),
                         MiniLayout.NAME_SP.sp,
                         p.faint,
                         bold = true,
                         modifier = GlanceModifier.defaultWeight(),
+                        face = Face.CAPS,
                     )
-                    if (alert) Label("●", MiniLayout.NAME_SP.sp, p.margin)
+                    if (alert) Label("●", MiniLayout.NAME_SP.sp, p.alert)
                 }
             }
             Spacer(GlanceModifier.defaultWeight())
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Label(temperature, plan.temperatureSp.sp, if (stale || now == null) p.faint else p.ink)
+                Label(temperature, plan.temperatureSp.sp, if (stale || now == null) p.faint else p.ink, face = Face.FIGURE)
                 if (plan.showIcon && now != null) {
                     Spacer(GlanceModifier.width(MiniLayout.ICON_GAP_DP.dp))
-                    WeatherIcon(now.icon, now.label, plan.iconDp.dp)
+                    WeatherIcon(now.icon, now.label, plan.iconDp.dp, p)
                 }
             }
             // Un contenu ancien se recalcule en touchant la ligne du bas et le vide au-dessus d'elle (la ligne seule
@@ -115,19 +118,19 @@ private fun MiniContent(view: WidgetView, widthDp: Float, heightDp: Float) {
                     // Pas de prevision pour cette heure : rien n'est devine.
                     now == null ->
                         Label("pas de prévision", MiniLayout.MODEL_SP.sp, p.faint, italic = true, maxLines = 2, modifier = GlanceModifier.defaultWeight())
-                    // Contenu ancien : son age, en rouge de marge, a la place du modele.
+                    // Contenu ancien : son age, en couleur d'alerte, a la place du modele.
                     stale ->
                         Label(
                             "↻ ${WidgetFormat.ageShort(shown.generatedAtMs, nowMs)}",
                             MiniLayout.MODEL_SP.sp,
-                            p.margin,
+                            p.alert,
                             bold = true,
                             modifier = GlanceModifier.defaultWeight(),
                         )
                     // Le modele, en italique : c'est une prevision, pas une mesure.
                     else ->
                         Label(
-                            MiniLayout.modelText(now.model, widthDp, dotOnLine = alert && !plan.showName, fontScale = fontScale),
+                            MiniLayout.modelText(now.model, widthDp, dotOnLine = alert && !plan.showName, fontScale = fontScale, style = style),
                             MiniLayout.MODEL_SP.sp,
                             p.faint,
                             italic = true,
@@ -135,7 +138,7 @@ private fun MiniContent(view: WidgetView, widthDp: Float, heightDp: Float) {
                         )
                 }
                 // Sans ligne du lieu (case minuscule), le point d'alerte passe sur la ligne du modele.
-                if (alert && !plan.showName) Label("●", MiniLayout.NAME_SP.sp, p.margin)
+                if (alert && !plan.showName) Label("●", MiniLayout.NAME_SP.sp, p.alert)
             }
         }
     }

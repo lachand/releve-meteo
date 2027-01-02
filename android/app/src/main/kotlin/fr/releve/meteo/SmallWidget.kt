@@ -29,9 +29,13 @@ class SmallWidget : GlanceAppWidget() {
             val shown = view.shown
             val nowMs = view.nowMs
             val p = view.p
-            val height = LocalSize.current.height.value
+            // Les paliers de taille sont regles sur le carnet : un style qui prend plus de place (cadre, filet, marges)
+            // en perd d'autant, et le bloc suivant n'arrive qu'une fois la place venue.
+            val frame = p.style.frame
+            val size = LocalSize.current
+            val height = size.height.value - frame.lossY()
             // Un 2 sur 2 etroit : temperature et icone plus petites, sans pluie par heure, pied court.
-            val narrow = LocalSize.current.width.value < NARROW_DP
+            val narrow = size.width.value - frame.lossX() < NARROW_DP
             WidgetFrame(shown?.place?.link.orEmpty(), p) {
                 if (shown == null) {
                     SmallText(EMPTY_TEXT, p)
@@ -41,6 +45,7 @@ class SmallWidget : GlanceAppWidget() {
                         shown,
                         nowMs,
                         p,
+                        widthDp = size.width.value - frame.insetX(compact = false) - 2 * FRAME_PADDING_H_DP,
                         temperatureSize = if (narrow) 36.sp else 44.sp,
                         iconSize = if (narrow) 22.dp else 28.dp,
                         withLead = height >= LEAD_MIN_DP,

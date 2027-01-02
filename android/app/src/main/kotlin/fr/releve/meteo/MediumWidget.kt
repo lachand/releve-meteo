@@ -37,17 +37,19 @@ class MediumWidget : GlanceAppWidget() {
             val nowMs = view.nowMs
             val p = view.p
             val size = LocalSize.current
+            // Les paliers de taille sont regles sur le carnet : un style qui prend plus de place en perd d'autant.
+            val frame = p.style.frame
             WidgetFrame(shown?.place?.link.orEmpty(), p) {
                 if (shown == null) {
                     SmallText(EMPTY_TEXT, p)
                 } else {
-                    val tier = Tiers.medium(size.height.value)
+                    val tier = Tiers.medium(size.height.value - frame.lossY())
                     val days = shown.place.days
                     // La colonne de droite : la largeur moins la marge, les gouttieres et la colonne de gauche.
-                    val rightWidth = size.width.value - 150f
+                    val rightWidth = size.width.value - 150f - frame.lossX()
                     Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-                        Column(modifier = GlanceModifier.width(118.dp)) {
-                            PlaceBlock(shown, nowMs, p, temperatureSize = 48.sp, iconSize = 28.dp)
+                        Column(modifier = GlanceModifier.width(LEFT_COLUMN_DP.dp)) {
+                            PlaceBlock(shown, nowMs, p, widthDp = LEFT_COLUMN_DP.toFloat(), temperatureSize = 48.sp, iconSize = 28.dp)
                             if (tier >= 2) {
                                 SpreadLine(shown, p)
                                 StatsList(shown.place.now, shown.place.sun, rows = if (tier >= 3) 4 else 2, p = p)
@@ -90,15 +92,18 @@ private fun HoursRow(hours: List<WidgetHour>, p: Palette) {
     Row(modifier = GlanceModifier.fillMaxWidth()) {
         shown.forEach { hour ->
             Column(modifier = GlanceModifier.defaultWeight()) {
-                Label(WidgetFormat.hourLabel(hour.time), 10.sp, p.faint)
-                Label(WidgetFormat.degrees(hour.temperature), 14.sp, p.ink, bold = true)
+                Label(WidgetFormat.hourLabel(hour.time), 10.sp, p.faint, face = Face.FIGURE)
+                Label(WidgetFormat.degrees(hour.temperature), 14.sp, p.ink, bold = true, face = Face.FIGURE)
                 val rain = WidgetFormat.rain(hour.precipitation)
                 val wet = rain != null && rain != "0"
-                Label(rain?.let { "$it mm" } ?: "–", 9.sp, if (wet) p.rain else p.faint, bold = wet)
+                Label(rain?.let { "$it mm" } ?: "–", 9.sp, if (wet) p.rain else p.faint, bold = wet, face = Face.FIGURE)
             }
         }
     }
 }
+
+/** La largeur de la colonne de gauche (le bulletin), en dp : la temperature et l'icone s'y ajustent (`TemperatureFit`). */
+private const val LEFT_COLUMN_DP = 118
 
 class MediumWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = MediumWidget()

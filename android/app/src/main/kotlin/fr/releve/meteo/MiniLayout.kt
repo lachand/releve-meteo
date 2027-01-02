@@ -27,8 +27,10 @@ data class MiniPlan(
 )
 
 object MiniLayout {
-    /** Filet rouge de la marge et marges de la feuille, plus serres que sur les autres widgets (dp). */
-    const val BAR_DP = 3
+    /**
+     * Marges de la feuille, plus serrees que sur les autres widgets (dp). Le filet de marge, le cadre et le filet du haut
+     * sont ceux du style (`FrameShape`) : le carnet prend 3 dp a gauche, la console et le lisible leur cadre, etc.
+     */
     const val PADDING_H_DP = 5
     const val PADDING_V_DP = 3
 
@@ -48,40 +50,42 @@ object MiniLayout {
     /**
      * Hauteur d'une ligne, en multiple du corps : 1,33 mesure avec Roboto, 1,4 retenu parce que d'autres
      * polices de telephone sont plus hautes et qu'une ligne du bas coupee est le pire defaut (la provenance
-     * disparaitrait). Largeur moyenne d'une capitale grasse, en em.
+     * disparaitrait). Les largeurs moyennes des signes (capitale grasse du nom, capitale italique du modele
+     * « AROME » : 0,68 em par lettre sur les captures, chiffre, degre) sont celles de la police du style
+     * (`FitMetrics`) : une police a chasse fixe ou a empattements est plus large que Roboto.
      */
     private const val LINE = 1.4f
-    private const val NAME_EM = 0.66f
 
-    /** Largeur moyenne d'une capitale italique du nom du modele, en em (« AROME » mesure 0,68 em par lettre sur les captures). */
-    private const val MODEL_EM = 0.68f
+    /** Le trait d'union du clavier, 0,36 em quand le chiffre en fait 0,56 (Roboto) : sa part du chiffre. */
+    private const val HYPHEN_SHARE = 0.36f / 0.56f
 
     /**
      * Le nom du modele qui tient sur la ligne du bas : « AROME FR » si la place le permet, sinon « AROME » (le
      * premier mot). Un nom sans espace est rendu tel quel : mieux vaut le voir coupe par « … » que change de nom.
-     * `dotOnLine` : le point d'alerte partage la ligne (la ligne du lieu est abandonnee).
+     * `dotOnLine` : le point d'alerte partage la ligne (la ligne du lieu est abandonnee). `style` : la police et les
+     * bords du style (le carnet par defaut).
      */
-    fun modelText(modelId: String, widthDp: Float, dotOnLine: Boolean, fontScale: Float = 1f): String {
+    fun modelText(modelId: String, widthDp: Float, dotOnLine: Boolean, fontScale: Float = 1f, style: WidgetStyle = WidgetStyle.CARNET): String {
         val full = WidgetFormat.modelShort(modelId)
         val scale = fontScale.coerceIn(1f, MAX_FONT_SCALE)
-        val available = widthDp - BAR_DP - 2 * PADDING_H_DP - if (dotOnLine) DOT_DP * scale else 0f
-        return if (full.length * MODEL_EM * MODEL_SP * scale <= available) full else full.substringBefore(' ')
+        val available = widthDp - style.frame.insetX(compact = true) - 2 * PADDING_H_DP - if (dotOnLine) DOT_DP * scale else 0f
+        return if (full.length * style.metrics.modelEm * MODEL_SP * scale <= available) full else full.substringBefore(' ')
     }
 
     /**
      * Largeur d'une temperature telle que `WidgetFormat.degrees` l'ecrit (« 14° », « 12° » avec son signe moins,
-     * ou le tiret d'une valeur absente), en em : le chiffre 0,56, le degre 0,40. Le vrai signe moins (U+2212) est
-     * aussi large qu'un chiffre dans Roboto : il compte 0,56 comme lui. Seul le trait d'union du clavier, que le
-     * texte du widget n'ecrit plus, reste compte 0,36.
+     * ou le tiret d'une valeur absente), en em : avec Roboto (le carnet) le chiffre 0,56, le degre 0,40. Le vrai
+     * signe moins (U+2212) est aussi large qu'un chiffre dans Roboto : il compte comme lui. Seul le trait d'union du
+     * clavier, que le texte du widget n'ecrit plus, reste plus etroit (0,36).
      */
-    fun emWidth(text: String): Float {
+    fun emWidth(text: String, metrics: FitMetrics = WidgetStyle.CARNET.metrics): Float {
         var total = 0f
         for (ch in text) {
             total +=
                 when (ch) {
-                    '°' -> 0.40f
-                    '-' -> 0.36f
-                    else -> 0.56f
+                    '°' -> metrics.degreeEm
+                    '-' -> metrics.digitEm * HYPHEN_SHARE
+                    else -> metrics.digitEm
                 }
         }
         return total
@@ -97,14 +101,25 @@ object MiniLayout {
      * Ordre d'abandon : l'icone part quand elle retient la temperature sous 22 sp et que sans elle la
      * temperature grandit (une case basse, ou l'icone ne coute rien, la garde) ; puis la ligne du lieu,
      * sous 17 sp, si sans elle la temperature grandit, et l'icone est alors rejugee. Jamais la ligne du bas.
+     *
+     * `style` : la place prise par les bords du style (cadre, filet du haut, marge en plus) et la largeur des signes de
+     * sa police sont retranchees ; avec le carnet, rien ne change.
      */
-    fun plan(widthDp: Float, heightDp: Float, text: String, hasIcon: Boolean, alert: Boolean, fontScale: Float = 1f): MiniPlan {
+    fun plan(
+        widthDp: Float,
+        heightDp: Float,
+        text: String,
+        hasIcon: Boolean,
+        alert: Boolean,
+        fontScale: Float = 1f,
+        style: WidgetStyle = WidgetStyle.CARNET,
+    ): MiniPlan {
         val scale = fontScale.coerceIn(1f, MAX_FONT_SCALE)
-        val w = widthDp - BAR_DP - 2 * PADDING_H_DP
-        val h = heightDp - 2 * PADDING_V_DP
+        val w = widthDp - style.frame.insetX(compact = true) - 2 * PADDING_H_DP
+        val h = heightDp - style.frame.insetY() - 2 * PADDING_V_DP
         val nameHeight = NAME_SP * LINE * scale
         val modelHeight = MODEL_SP * LINE * scale
-        val em = max(emWidth(text), 0.1f)
+        val em = max(emWidth(text, style.metrics), 0.1f)
         val iconWidth = (ICON_DP + ICON_GAP_DP).toFloat()
 
         // Le corps (sp) le plus grand dont le texte, grossi par la police du telephone, tient en largeur et en hauteur.
@@ -133,7 +148,7 @@ object MiniLayout {
         }
         // Le plancher se juge a l'ecran : 16 sp a l'echelle 1 est la meme hauteur que 8 sp a l'echelle 2.
         val sp = max(floor(size), floor(FLOOR_TEMPERATURE_SP / scale)).toInt()
-        val chars = max(floor((w - if (alert && name) DOT_DP * scale else 0f) / (NAME_SP * NAME_EM * scale)).toInt(), 3)
+        val chars = max(floor((w - if (alert && name) DOT_DP * scale else 0f) / (NAME_SP * style.metrics.nameEm * scale)).toInt(), 3)
         return MiniPlan(sp, icon, ICON_DP, name, chars)
     }
 }

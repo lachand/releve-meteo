@@ -2,11 +2,15 @@ package fr.releve.meteo
 
 import android.content.Context
 
-/** Apparence choisie pour un widget : suit le telephone, ou clair, ou sombre. */
+/**
+ * Le clair ou sombre choisi pour un widget : comme l'application (son theme, et le telephone quand l'application
+ * est en automatique), ou toujours clair, ou toujours sombre. Le style (carnet, console...) suit toujours celui de
+ * l'application. La cle `auto` est celle de l'ancien « Automatique » : un widget deja regle n'a rien a refaire.
+ */
 enum class WidgetTheme(val key: String, val label: String) {
-    AUTO("auto", "Automatique (suit le téléphone)"),
-    LIGHT("light", "Clair"),
-    DARK("dark", "Sombre");
+    AUTO("auto", "Comme l’application"),
+    LIGHT("light", "Toujours clair"),
+    DARK("dark", "Toujours sombre");
 
     companion object {
         fun of(key: String?): WidgetTheme = values().firstOrNull { it.key == key } ?: AUTO

@@ -123,4 +123,63 @@ class WidgetChartTest {
     }
 
     private val nbsp = "\u00a0"
+
+    @Test
+    fun theNotebookChartKeepsItsOriginalColours() {
+        val light = WidgetChartRenderer.colorsFor(WidgetStyle.CARNET, dark = false)
+        assertEquals(0xFF1C2733.toInt(), light.ink)
+        assertEquals(0xFF5B6570.toInt(), light.faint)
+        assertEquals(0xFF2F5D8A.toInt(), light.rain)
+        assertEquals(0xFFD3CAB5.toInt(), light.line)
+        assertEquals(light.ink, light.curve)
+        val dark = WidgetChartRenderer.colorsFor(WidgetStyle.CARNET, dark = true)
+        assertEquals(0xFFE8E1D2.toInt(), dark.ink)
+        assertEquals(0xFFA39A8B.toInt(), dark.faint)
+        assertEquals(0xFF8DB4DB.toInt(), dark.rain)
+        assertEquals(0xFF2B3642.toInt(), dark.line)
+        assertEquals(dark.ink, dark.curve)
+        assertNull(light.family)
+    }
+
+    @Test
+    fun eachStyleDrawsItsOwnCurve() {
+        val console = WidgetChartRenderer.colorsFor(WidgetStyle.CONSOLE, dark = true)
+        assertEquals(WidgetStyle.CONSOLE.colors(true)[WidgetRole.MARGIN.ordinal], console.curve)
+        assertTrue(console.shape.grid)
+        assertEquals("monospace", console.family)
+        val gazette = WidgetChartRenderer.colorsFor(WidgetStyle.GAZETTE, dark = false)
+        assertEquals(0, gazette.shape.shadeAlpha)
+        assertEquals(gazette.ink, gazette.curve)
+        assertEquals("serif", gazette.family)
+        val lisible = WidgetChartRenderer.colorsFor(WidgetStyle.LISIBLE, dark = false)
+        assertTrue(lisible.shape.markers)
+        assertEquals(3f, lisible.shape.strokeDp, 0f)
+        val ciel = WidgetChartRenderer.colorsFor(WidgetStyle.CIEL, dark = false)
+        assertEquals(WidgetStyle.CIEL.colors(false)[WidgetRole.MARGIN.ordinal], ciel.curve)
+    }
+
+    @Test
+    fun theModelBandsKeepTheirThreeColoursWhateverTheStyle() {
+        val reference = WidgetChartRenderer.colorsFor(WidgetStyle.CARNET, dark = false).bands.toList()
+        assertEquals(3, reference.size)
+        WidgetStyle.values().forEach { style ->
+            listOf(false, true).forEach { dark ->
+                assertEquals("${style.key} $dark", reference, WidgetChartRenderer.colorsFor(style, dark).bands.toList())
+            }
+        }
+    }
+
+    @Test
+    fun theTextsOfTheChartAreReadableOnThePaperOfEveryStyle() {
+        // Le texte de la courbe (extremes, heures) est de l'encre et de l'encre faible du style : les memes jetons que les textes.
+        WidgetStyle.values().forEach { style ->
+            listOf(false, true).forEach { dark ->
+                val colors = style.colors(dark)
+                val chart = WidgetChartRenderer.colorsFor(style, dark)
+                assertEquals(colors[WidgetRole.INK.ordinal], chart.ink)
+                assertEquals(colors[WidgetRole.FAINT.ordinal], chart.faint)
+                assertEquals(colors[WidgetRole.RAIN.ordinal], chart.rain)
+            }
+        }
+    }
 }

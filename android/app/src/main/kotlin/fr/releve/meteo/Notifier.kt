@@ -89,7 +89,7 @@ object Notifier {
                 )
             val notification =
                 NotificationCompat.Builder(context, CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_w_cloudy)
+                    .setSmallIcon(R.drawable.ic_stat_cloud)
                     .setContentTitle(alert.placeName)
                     .setContentText(alert.text)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(alert.text))

@@ -244,4 +244,79 @@ class MiniWidgetTest {
         assertTrue(text, text.contains("il y a 5${nbsp}h"))
         assertEquals("Virieu : pas de prévision pour cette heure.", WidgetFormat.miniDescription(place(), 0L, 0L))
     }
+
+    private val everyStyle = WidgetStyle.values().toList()
+
+    private fun styled(style: WidgetStyle, width: Float, height: Float, text: String = "14°", icon: Boolean = true, alert: Boolean = false, fontScale: Float = 1f) =
+        MiniLayout.plan(width, height, text, hasIcon = icon, alert = alert, fontScale = fontScale, style = style)
+
+    @Test
+    fun theNotebookIsTheDefaultLookAndNothingChangesForIt() {
+        for (width in 57..130 step 7) {
+            for (height in 57..130 step 7) {
+                for (text in listOf("14°", "-12°", "\u221212°", "–")) {
+                    assertEquals("$width x $height $text", plan(width.toFloat(), height.toFloat(), text), styled(WidgetStyle.CARNET, width.toFloat(), height.toFloat(), text))
+                }
+            }
+        }
+        assertEquals("AROME FR", MiniLayout.modelText("arome_france", 57f, dotOnLine = false, style = WidgetStyle.CARNET))
+    }
+
+    @Test
+    fun everyStyleFitsTheTemperatureInTheWidthOfTheCell() {
+        for (style in everyStyle) {
+            val insetX = style.frame.insetX(compact = true)
+            for (width in 57..130 step 3) {
+                for (height in 57..130 step 3) {
+                    for (text in listOf("14°", "-12°", "\u221212°", "23°")) {
+                        val p = styled(style, width.toFloat(), height.toFloat(), text)
+                        val room = width - insetX - 2f * MiniLayout.PADDING_H_DP - if (p.showIcon) MiniLayout.ICON_DP + MiniLayout.ICON_GAP_DP else 0
+                        val used = MiniLayout.emWidth(text, style.metrics) * p.temperatureSp
+                        assertTrue("${style.key} ${width}x$height $text : $used dp pour $room dp", used <= room + 0.01f)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun everyStyleFitsTheThreeLinesInTheHeightOfTheCell() {
+        for (style in everyStyle) {
+            for (width in 57..130 step 3) {
+                for (height in 57..130 step 3) {
+                    val p = styled(style, width.toFloat(), height.toFloat())
+                    val lines = MiniLayout.MODEL_SP + p.temperatureSp + if (p.showName) MiniLayout.NAME_SP else 0
+                    val room = height - style.frame.insetY() - 2f * MiniLayout.PADDING_V_DP
+                    assertTrue("${style.key} ${width}x$height : ${lines * 1.33f} dp pour $room dp", lines * 1.33f <= room)
+                    assertTrue("${style.key} ${width}x$height : la ligne du bas est toujours la", p.showSource)
+                    assertTrue("${style.key} ${width}x$height : de quoi lire la temperature", p.temperatureSp >= 16)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aWiderFaceNeverGetsALargerTemperatureThanTheRoomItsOwnSignsLeave() {
+        // La console (chasse fixe) et la gazette (empattements) ont des chiffres plus larges que Roboto : dans la meme case,
+        // avec les memes bords, leur temperature n'est jamais plus grande que celle du carnet.
+        val wide = FitMetrics(digitEm = 0.62f, degreeEm = 0.62f, nameEm = 0.66f, modelEm = 0.68f)
+        assertTrue(MiniLayout.emWidth("14°", wide) > MiniLayout.emWidth("14°"))
+        assertTrue(MiniLayout.emWidth("-12°", wide) > MiniLayout.emWidth("-12°"))
+        // Le trait d'union du clavier garde sa part du chiffre dans toutes les polices.
+        assertEquals(0.62f * 0.36f / 0.56f, MiniLayout.emWidth("-", wide), 0.001f)
+    }
+
+    @Test
+    fun aStyleWithMoreEdgeLeavesLessRoomForTheModelName() {
+        // Ciel : 8 dp de marge en plus ; « AROME FR » ne tient plus dans la plus petite case, « AROME » oui.
+        assertEquals("AROME FR", MiniLayout.modelText("arome_france", 57f, dotOnLine = false, style = WidgetStyle.CARNET))
+        assertEquals("AROME", MiniLayout.modelText("arome_france", 57f, dotOnLine = false, style = WidgetStyle.CIEL))
+    }
+
+    @Test
+    fun theNameOfAPlaceKeepsItsCaseWhenTheStyleWritesNoCapitals() {
+        assertEquals("Virieu", WidgetFormat.fitName("Virieu", 9, upper = false))
+        assertEquals("Saint-Éti…", WidgetFormat.fitName("Saint-Étienne-de-Saint-Geoirs", 10, upper = false))
+        assertEquals("VIRIEU", WidgetFormat.fitName("Virieu", 9, upper = true))
+    }
 }

@@ -68,6 +68,7 @@ import { DirectionContext } from '../directionContext';
 import { part } from '../parts';
 import { useAppliedReading } from '../hooks/useAppliedReading';
 import { useAndroidBars } from '../hooks/useAndroidBars';
+import { useAndroidLook } from '../hooks/useAndroidLook';
 import { useAppliedDirection } from '../hooks/useAppliedDirection';
 import { useAppliedTheme } from '../hooks/useAppliedTheme';
 import { useCascadeView } from '../hooks/useCascadeView';
@@ -377,6 +378,7 @@ export function App() {
   useAppliedTheme(preferences.preferences.theme);
   useAppliedDirection(preferences.preferences.direction);
   useAndroidBars(preferences.preferences.theme, preferences.preferences.direction);
+  useAndroidLook(preferences.preferences.theme, preferences.preferences.direction);
   useThemeColorMeta(preferences.preferences.theme, preferences.preferences.direction);
   useAppliedReading(preferences.preferences.display.quick);
 

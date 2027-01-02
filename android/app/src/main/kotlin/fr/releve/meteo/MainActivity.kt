@@ -19,6 +19,9 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.webkit.WebViewClientCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * Relevé dans une WebView : le build web de l'application, embarque, servi sous
@@ -209,6 +212,21 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun refreshWidgets() {
             WidgetScheduler.refreshNow(applicationContext)
+        }
+
+        /**
+         * Le style visuel et le theme choisis dans l'application (« carnet », « console », « gazette », « ciel »,
+         * « lisible » ; « auto », « light », « dark »), tels que Reglages les donne : les widgets s'y habillent. La page
+         * le dit a chaque ouverture et a chaque changement ; les widgets ne sont redessines que si le look a change.
+         * Un texte inconnu devient le carnet (ou l'automatique) plutot qu'une erreur.
+         */
+        @JavascriptInterface
+        fun setLook(direction: String?, theme: String?) {
+            if (!WidgetLookStore.save(applicationContext, direction, theme)) return
+            WidgetRevision.bump()
+            // Lance depuis le fil du pont, sans rien pour attraper une erreur : un widget qui se dessine mal ne doit pas
+            // faire tomber l'application, et le prochain calcul le redessinera.
+            CoroutineScope(Dispatchers.Default).launch { runCatching { WidgetStore.refreshWidgets(applicationContext) } }
         }
 
         /**

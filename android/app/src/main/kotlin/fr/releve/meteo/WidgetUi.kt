@@ -3,18 +3,22 @@ package fr.releve.meteo
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
 import android.content.Context
 import android.content.res.Configuration
 import androidx.glance.GlanceId
@@ -43,6 +47,7 @@ import androidx.glance.layout.size
 import androidx.glance.layout.width
 import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
+import androidx.glance.text.FontFamily
 import androidx.glance.text.FontStyle
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -52,68 +57,50 @@ import java.util.Locale
 /* Le type d'une couleur claire et sombre ; `androidx.glance.color.ColorProvider` en est la fabrique. */
 typealias Ink = androidx.glance.unit.ColorProvider
 
-/** Les couleurs du carnet (DESIGN.md) : papier et encre. */
-class Palette(
-    val paper: Ink,
-    val ink: Ink,
-    val faint: Ink,
-    val margin: Ink,
-    val rain: Ink,
+/**
+ * Les couleurs d'un widget pour un style et un mode : une encre par role (voir `WidgetRole`), lue dans les jetons
+ * de la page (WidgetLookData.kt, genere). Le carnet clair garde les couleurs d'origine des widgets.
+ */
+class Palette(val style: WidgetStyle, private val inks: Array<Ink>) {
+    fun of(role: WidgetRole): Ink = inks[role.ordinal]
+
+    val paper: Ink = of(WidgetRole.PAPER)
+    val ink: Ink = of(WidgetRole.INK)
+    val faint: Ink = of(WidgetRole.FAINT)
+
+    /** Le rouge de la marge du carnet, l'ambre de la console : la couleur d'accent du style. */
+    val margin: Ink = of(WidgetRole.MARGIN)
+
+    /** Une alerte en cours, ou un contenu ancien : lisible sur le papier, jamais l'accent decoratif. */
+    val alert: Ink = of(WidgetRole.ALERT)
+    val rain: Ink = of(WidgetRole.RAIN)
+
     /** Un fond un peu different du papier : la colonne d'aujourd'hui. */
-    val panel: Ink,
+    val panel: Ink = of(WidgetRole.PANEL)
+
     /** Les filets entre sections. */
-    val line: Ink,
-)
+    val line: Ink = of(WidgetRole.LINE)
+}
 
-private val LIGHT_PAPER = Color(0xFFF2EDE2)
-private val LIGHT_INK = Color(0xFF1C2733)
-private val LIGHT_FAINT = Color(0xFF5B6570)
-private val LIGHT_MARGIN = Color(0xFFAC4336)
-private val LIGHT_RAIN = Color(0xFF2F5D8A)
-private val LIGHT_PANEL = Color(0xFFE8E0CE)
-private val LIGHT_LINE = Color(0xFFD3CAB5)
-private val DARK_PANEL = Color(0xFF1D2630)
-private val DARK_LINE = Color(0xFF2B3642)
-private val DARK_PAPER = Color(0xFF131920)
-private val DARK_INK = Color(0xFFE8E1D2)
-private val DARK_FAINT = Color(0xFFA39A8B)
-private val DARK_MARGIN = Color(0xFFE0715F)
-private val DARK_RAIN = Color(0xFF8DB4DB)
+/**
+ * Les couleurs du style dans le mode : `FOLLOW_PHONE` donne clair le jour et sombre la nuit, comme le telephone
+ * (Glance change de couleur tout seul a Android 12 et plus), `LIGHT` et `DARK` donnent toujours la meme.
+ */
+fun paletteOf(style: WidgetStyle, mode: WidgetMode): Palette {
+    val light = style.colors(dark = false)
+    val dark = style.colors(dark = true)
+    val inks =
+        Array<Ink>(WidgetRole.values().size) { index ->
+            ColorProvider(
+                day = Color(if (mode == WidgetMode.DARK) dark[index] else light[index]),
+                night = Color(if (mode == WidgetMode.LIGHT) light[index] else dark[index]),
+            )
+        }
+    return Palette(style, inks)
+}
 
-/** Automatique : clair le jour, sombre la nuit, comme le telephone ; clair ou sombre : toujours le meme. */
-fun paletteOf(theme: WidgetTheme): Palette =
-    when (theme) {
-        WidgetTheme.AUTO ->
-            Palette(
-                ColorProvider(day = LIGHT_PAPER, night = DARK_PAPER),
-                ColorProvider(day = LIGHT_INK, night = DARK_INK),
-                ColorProvider(day = LIGHT_FAINT, night = DARK_FAINT),
-                ColorProvider(day = LIGHT_MARGIN, night = DARK_MARGIN),
-                ColorProvider(day = LIGHT_RAIN, night = DARK_RAIN),
-                ColorProvider(day = LIGHT_PANEL, night = DARK_PANEL),
-                ColorProvider(day = LIGHT_LINE, night = DARK_LINE),
-            )
-        WidgetTheme.LIGHT ->
-            Palette(
-                ColorProvider(day = LIGHT_PAPER, night = LIGHT_PAPER),
-                ColorProvider(day = LIGHT_INK, night = LIGHT_INK),
-                ColorProvider(day = LIGHT_FAINT, night = LIGHT_FAINT),
-                ColorProvider(day = LIGHT_MARGIN, night = LIGHT_MARGIN),
-                ColorProvider(day = LIGHT_RAIN, night = LIGHT_RAIN),
-                ColorProvider(day = LIGHT_PANEL, night = LIGHT_PANEL),
-                ColorProvider(day = LIGHT_LINE, night = LIGHT_LINE),
-            )
-        WidgetTheme.DARK ->
-            Palette(
-                ColorProvider(day = DARK_PAPER, night = DARK_PAPER),
-                ColorProvider(day = DARK_INK, night = DARK_INK),
-                ColorProvider(day = DARK_FAINT, night = DARK_FAINT),
-                ColorProvider(day = DARK_MARGIN, night = DARK_MARGIN),
-                ColorProvider(day = DARK_RAIN, night = DARK_RAIN),
-                ColorProvider(day = DARK_PANEL, night = DARK_PANEL),
-                ColorProvider(day = DARK_LINE, night = DARK_LINE),
-            )
-    }
+/** Le style du widget en cours de dessin : les textes y lisent leur famille de police sans qu'on la leur passe. */
+val LocalWidgetStyle = staticCompositionLocalOf { WidgetStyle.CARNET }
 
 /** Le texte de l'etat vide : rien n'est devine, on dit quoi faire. */
 const val EMPTY_TEXT = "Ouvrez Relevé et ajoutez un lieu en favori."
@@ -127,16 +114,24 @@ const val CHILD_LIMIT = 10
 
 val COLUMN_GAP: Dp = 8.dp
 
+/** La marge a gauche et a droite du contenu des petit et grand widgets (dp) ; la vignette a la sienne (`MiniLayout`). */
+const val FRAME_PADDING_H_DP = 10
+
 /**
- * La feuille du carnet : papier, filet rouge de la marge a gauche, coins arrondis. Un clic
- * ouvre l'application sur le lieu du widget (`link`), ou sans lieu quand il n'y en a pas.
+ * La feuille du widget, habillee du style de l'application : papier, coins, et selon le style le filet rouge de la
+ * marge (carnet), un cadre (console, lisible) ou un filet en haut (console, gazette). Un clic ouvre l'application
+ * sur le lieu du widget (`link`), ou sans lieu quand il n'y en a pas. `compact` : la vignette, aux bords plus serres.
+ *
+ * Tout passe par le fond et les marges de deux colonnes emboitees, sans plus de niveaux que l'ancienne feuille
+ * (RemoteViews limite la profondeur) : la colonne du dehors porte la couleur du bord (la marge, le cadre ou le papier)
+ * et laisse voir cette couleur par sa marge ; celle du dedans porte le papier et le contenu.
  */
 @Composable
 fun WidgetFrame(
     link: String,
     p: Palette,
-    barWidth: Dp = 4.dp,
-    horizontal: Dp = 10.dp,
+    compact: Boolean = false,
+    horizontal: Dp = FRAME_PADDING_H_DP.dp,
     vertical: Dp = 6.dp,
     /** Ce que le lecteur d'ecran dit de la feuille entiere ; sans valeur, il lit les textes un a un. */
     description: String? = null,
@@ -147,20 +142,62 @@ fun WidgetFrame(
         Intent(context, MainActivity::class.java).apply {
             if (link.isNotEmpty()) data = Uri.parse(WebAssets.APP_URL + link)
         }
-    val sheet =
-        GlanceModifier
-            .fillMaxSize()
-            .background(p.paper)
-            .cornerRadius(16.dp)
-            .clickable(actionStartActivity(intent))
-    Row(modifier = if (description == null) sheet else sheet.semantics { contentDescription = description }) {
-        Box(modifier = GlanceModifier.width(barWidth).fillMaxHeight().background(p.margin)) {}
-        Column(modifier = GlanceModifier.fillMaxSize().padding(horizontal = horizontal, vertical = vertical)) {
-            content()
+    val style = p.style
+    val frame = style.frame
+    val size = LocalSize.current
+    val corner = frame.cornerFor(size.width.value, size.height.value)
+    val bar = if (compact) frame.miniBarDp else frame.barDp
+    val border = frame.borderDp
+    // La couleur qu'on voit autour du papier : la marge (carnet), le cadre, ou le papier lui-meme.
+    val edge = if (border > 0) p.of(frame.borderRole) else if (bar > 0) p.of(frame.barRole) else p.paper
+    var sheet = GlanceModifier.fillMaxSize().background(edge)
+    if (corner > 0) sheet = sheet.cornerRadius(corner.dp)
+    sheet = sheet.clickable(actionStartActivity(intent))
+    if (description != null) sheet = sheet.semantics { contentDescription = description }
+    sheet =
+        when {
+            border > 0 -> sheet.padding(border.dp)
+            bar > 0 -> sheet.padding(start = bar.dp)
+            else -> sheet
+        }
+    val extra = frame.paddingExtraDp.dp
+    var inner = GlanceModifier.fillMaxSize().padding(horizontal = horizontal + extra, vertical = vertical + extra)
+    if (border > 0 || bar > 0) inner = inner.background(p.paper)
+    // Le papier d'un cadre suit le coin du cadre, moins son epaisseur (un anneau d'epaisseur egale) ; sous un filet en
+    // haut il reste droit, pour que le filet le touche. Le coin de 4 dp de la console ne se voit pas a 1 dp pres.
+    val innerCorner = corner - border
+    if (border > 0 && innerCorner > 0 && frame.topRuleDp == 0) inner = inner.cornerRadius(innerCorner.dp)
+    CompositionLocalProvider(LocalWidgetStyle provides style) {
+        Column(modifier = sheet) {
+            TopRule(p)
+            Column(modifier = inner) {
+                content()
+            }
         }
     }
 }
 
+/** Le filet plein du haut (console : ambre ; gazette : double filet noir), ou rien. Un seul enfant pour la feuille. */
+@Composable
+private fun TopRule(p: Palette) {
+    val frame = p.style.frame
+    if (frame.topRuleDp == 0) return
+    val color = p.of(frame.topRuleRole)
+    if (frame.doubleTopRule) {
+        Column(modifier = GlanceModifier.fillMaxWidth()) {
+            Box(modifier = GlanceModifier.fillMaxWidth().height(frame.topRuleDp.dp).background(color)) {}
+            Spacer(GlanceModifier.height(FrameShape.DOUBLE_GAP_DP.dp))
+            Box(modifier = GlanceModifier.fillMaxWidth().height(FrameShape.DOUBLE_THIN_DP.dp).background(color)) {}
+        }
+    } else {
+        Box(modifier = GlanceModifier.fillMaxWidth().height(frame.topRuleDp.dp).background(color)) {}
+    }
+}
+
+/**
+ * Un texte. Sa famille de police vient du style (`face` : le corps des phrases, les chiffres, les titres) ; les
+ * styles sans police propre gardent celle du telephone. Glance n'accepte que les familles du systeme (voir `Faces`).
+ */
 @Composable
 fun Label(
     text: String,
@@ -170,7 +207,9 @@ fun Label(
     italic: Boolean = false,
     maxLines: Int = 1,
     modifier: GlanceModifier = GlanceModifier,
+    face: Face = Face.BODY,
 ) {
+    val family = LocalWidgetStyle.current.faces.family(face)
     Text(
         text = text,
         modifier = modifier,
@@ -180,6 +219,7 @@ fun Label(
                 fontSize = size,
                 fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
                 fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
+                fontFamily = family?.let { FontFamily(it) },
             ),
         maxLines = maxLines,
     )
@@ -190,15 +230,24 @@ fun SmallText(text: String, p: Palette, faint: Boolean = true, italic: Boolean =
     Label(text, 11.sp, if (faint) p.faint else p.ink, italic = italic, maxLines = 3)
 }
 
-/** Le pictogramme du temps, s'il y en a un ; son nom est dit a l'oreille (lecteur d'ecran). */
+/**
+ * Le pictogramme du temps, s'il y en a un : les memes dessins que la page, en couches teintees des couleurs du style
+ * (voir `WidgetGlyphs`). Son nom est dit a l'oreille (lecteur d'ecran), les couches n'ont pas de nom.
+ */
 @Composable
-fun WeatherIcon(icon: String?, label: String?, size: Dp) {
-    val res = WidgetIcons.drawable(icon) ?: return
-    Image(
-        provider = ImageProvider(res),
-        contentDescription = label,
-        modifier = GlanceModifier.size(size),
-    )
+fun WeatherIcon(icon: String?, label: String?, size: Dp, p: Palette) {
+    val layers = WidgetGlyphs.layers(icon) ?: return
+    val box = GlanceModifier.size(size)
+    Box(modifier = if (label == null) box else box.semantics { contentDescription = label }) {
+        layers.forEach { layer ->
+            Image(
+                provider = ImageProvider(layer.drawable),
+                contentDescription = null,
+                modifier = GlanceModifier.fillMaxSize(),
+                colorFilter = ColorFilter.tint(p.of(layer.role)),
+            )
+        }
+    }
 }
 
 /**
@@ -211,28 +260,55 @@ fun PlaceBlock(
     shown: ShownPlace,
     nowMs: Long,
     p: Palette,
+    /** La largeur dont dispose la rangee « temperature, icone » (dp) : le corps de la temperature s'y ajuste (`TemperatureFit`). */
+    widthDp: Float,
     temperatureSize: TextUnit = 52.sp,
     iconSize: Dp = 30.dp,
     withLead: Boolean = true,
 ) {
     val stale = WidgetFormat.isStale(shown.generatedAtMs, nowMs)
     val now = shown.place.now
+    val fontScale = LocalContext.current.resources.configuration.fontScale
     Column {
-        Label(shown.place.name.uppercase(Locale.FRANCE), 10.sp, p.faint, bold = true)
+        Label(caps(shown.place.name, p), 10.sp, p.faint, bold = true, face = Face.CAPS)
         if (now == null) {
             SmallText("Pas de prévision pour cette heure.", p)
         } else {
+            val temperature = WidgetFormat.degrees(now.temperature)
+            val row =
+                TemperatureFit.row(temperature, temperatureSize.value, widthDp, iconSize.value, WidgetGlyphs.has(now.icon), p.style.metrics, fontScale)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Label(WidgetFormat.degrees(now.temperature), temperatureSize, if (stale) p.faint else p.ink)
-                Spacer(GlanceModifier.width(6.dp))
-                WeatherIcon(now.icon, now.label, iconSize)
+                Label(temperature, row.sizeSp.sp, if (stale) p.faint else p.ink, face = Face.FIGURE)
+                if (row.showIcon) {
+                    Spacer(GlanceModifier.width(TemperatureFit.GAP_DP.dp))
+                    WeatherIcon(now.icon, now.label, iconSize, p)
+                }
             }
             now.label?.let { Label(it, 12.sp, p.ink) }
             if (withLead) {
-                Label(WidgetFormat.lead(now) + (WidgetFormat.confidence(now)?.let { " · $it" } ?: ""), 10.sp, p.faint, italic = true, maxLines = 2)
+                val lead = WidgetFormat.lead(now) + (WidgetFormat.confidence(now)?.let { " · $it" } ?: "")
+                if (p.style.pill) {
+                    // Le style doux : « AROME prevoit... » dans une pastille sur le fond en relief. Sa marge prend de la largeur,
+                    // et la confiance est de la provenance : dans un widget etroit elle passe sur une troisieme ligne
+                    // plutot que de finir en « confiance el... ».
+                    Box(modifier = chip(p).padding(horizontal = 8.dp, vertical = 2.dp)) {
+                        Label(lead, 10.sp, p.faint, italic = true, maxLines = 3)
+                    }
+                } else {
+                    Label(lead, 10.sp, p.faint, italic = true, maxLines = 2)
+                }
             }
         }
     }
+}
+
+/** Un texte en capitales quand le style en fait (carnet, console, gazette), tel quel sinon (ciel, lisible). */
+private fun caps(text: String, p: Palette): String = if (p.style.upperCaps) text.uppercase(Locale.FRANCE) else text
+
+/** Le fond en relief (aujourd'hui, la pastille) : le fond du panneau, aux coins du style (droits si le style n'en a pas). */
+private fun chip(p: Palette): GlanceModifier {
+    val background = GlanceModifier.background(p.panel)
+    return if (p.style.chipCornerDp > 0) background.cornerRadius(p.style.chipCornerDp.dp) else background
 }
 
 /** Un appui sur la ligne de mise a jour recalcule les widgets tout de suite. */
@@ -242,14 +318,14 @@ class RefreshAction : ActionCallback {
     }
 }
 
-/** La date de mise a jour (« ↻ » : un appui la recalcule) ; un contenu ancien le dit, en rouge de marge, avec son age. */
+/** La date de mise a jour (« ↻ » : un appui la recalcule) ; un contenu ancien le dit, en couleur d'alerte, avec son age. */
 @Composable
 fun Freshness(shown: ShownPlace, nowMs: Long, p: Palette) {
     val stale = WidgetFormat.isStale(shown.generatedAtMs, nowMs)
     Label(
         "↻ " + WidgetFormat.freshness(shown.generatedAtMs, nowMs),
         10.sp,
-        if (stale) p.margin else p.faint,
+        if (stale) p.alert else p.faint,
         bold = stale,
         maxLines = 2,
         modifier = GlanceModifier.fillMaxWidth().padding(vertical = 2.dp).clickable(actionRunCallback<RefreshAction>()),
@@ -284,7 +360,7 @@ fun Footer(shown: ShownPlace, nowMs: Long, p: Palette, noteIndex: Int, compact: 
         Label(
             if (compact) note.short else note.text,
             10.sp,
-            if (alert) p.margin else p.ink,
+            if (alert) p.alert else p.ink,
             bold = alert,
             maxLines = if (compact) 1 else 2,
             modifier = GlanceModifier.defaultWeight().clickable(actionRunCallback<NextNoteAction>()),
@@ -306,20 +382,31 @@ fun Footer(shown: ShownPlace, nowMs: Long, p: Palette, noteIndex: Int, compact: 
     }
 }
 
-/** Un filet entre deux sections : un seul enfant pour le conteneur parent. */
+/**
+ * Un filet entre deux sections : un seul enfant pour le conteneur parent. Son epaisseur et sa couleur sont celles du
+ * style ; un style sans filet (le ciel) garde l'intervalle, sans trait : de l'air a la place.
+ */
 @Composable
 fun Divider(p: Palette) {
     Column(modifier = GlanceModifier.fillMaxWidth()) {
         Spacer(GlanceModifier.height(5.dp))
-        Box(modifier = GlanceModifier.fillMaxWidth().height(1.dp).background(p.line)) {}
+        RuleLine(p)
         Spacer(GlanceModifier.height(5.dp))
     }
+}
+
+/** Le trait d'un filet, ou rien si le style n'en dessine pas. */
+@Composable
+private fun RuleLine(p: Palette) {
+    val rule = p.style.rule
+    val role = rule.role ?: return
+    if (rule.thicknessDp > 0) Box(modifier = GlanceModifier.fillMaxWidth().height(rule.thicknessDp.dp).background(p.of(role))) {}
 }
 
 /** Le titre d'une section, en petites capitales : dit ce que les chiffres en dessous annoncent. */
 @Composable
 fun SectionCaption(text: String, p: Palette) {
-    Label(text.uppercase(Locale.FRANCE), 9.sp, p.faint, bold = true)
+    Label(caps(text, p), 9.sp, p.faint, bold = true, face = Face.CAPS)
 }
 
 /** « Les 5 autres modèles s'écartent de 0,8 °C… » : le modele retenu n'est jamais dit seul quand il y a la place. */
@@ -334,12 +421,12 @@ fun HoursList(hours: List<WidgetHour>, p: Palette, count: Int = 4, withRain: Boo
     Column(modifier = GlanceModifier.fillMaxWidth()) {
         hours.filterIndexed { index, _ -> index % 3 == 2 }.take(count).forEach { hour ->
             Row(modifier = GlanceModifier.fillMaxWidth().padding(vertical = 1.dp)) {
-                Label(WidgetFormat.hourLabel(hour.time), 11.sp, p.faint, modifier = GlanceModifier.width(30.dp))
-                Label(WidgetFormat.degrees(hour.temperature), 13.sp, p.ink, bold = true, modifier = GlanceModifier.width(36.dp))
+                Label(WidgetFormat.hourLabel(hour.time), 11.sp, p.faint, modifier = GlanceModifier.width(30.dp), face = Face.FIGURE)
+                Label(WidgetFormat.degrees(hour.temperature), 13.sp, p.ink, bold = true, modifier = GlanceModifier.width(36.dp), face = Face.FIGURE)
                 if (withRain) {
                     val rain = WidgetFormat.rain(hour.precipitation)
                     val wet = rain != null && rain != "0"
-                    Label(rain?.let { "$it mm" } ?: "–", 11.sp, if (wet) p.rain else p.faint, bold = wet)
+                    Label(rain?.let { "$it mm" } ?: "–", 11.sp, if (wet) p.rain else p.faint, bold = wet, face = Face.FIGURE)
                 }
             }
         }
@@ -352,16 +439,16 @@ fun DaysStrip(days: List<WidgetForecastDay>, nowMs: Long, p: Palette) {
     Row(modifier = GlanceModifier.fillMaxWidth()) {
         days.forEachIndexed { index, day ->
             val today = index == 0 && WidgetFormat.dayName(day.date, nowMs) == "auj."
-            val column = if (today) GlanceModifier.defaultWeight().background(p.panel).cornerRadius(8.dp) else GlanceModifier.defaultWeight()
+            val column = if (today) GlanceModifier.defaultWeight().then(chip(p)) else GlanceModifier.defaultWeight()
             Column(modifier = column.padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Label(WidgetFormat.dayName(day.date, nowMs), 10.sp, if (today) p.ink else p.faint, bold = today)
-                if (WidgetIcons.drawable(day.icon) != null) {
-                    WeatherIcon(day.icon, day.label, 22.dp)
+                if (WidgetGlyphs.has(day.icon)) {
+                    WeatherIcon(day.icon, day.label, 22.dp, p)
                 } else {
                     Spacer(GlanceModifier.size(22.dp))
                 }
-                Label(WidgetFormat.degrees(day.tempMax), 13.sp, p.ink, bold = true)
-                Label(WidgetFormat.degrees(day.tempMin), 11.sp, p.faint)
+                Label(WidgetFormat.degrees(day.tempMax), 13.sp, p.ink, bold = true, face = Face.FIGURE)
+                Label(WidgetFormat.degrees(day.tempMin), 11.sp, p.faint, face = Face.FIGURE)
             }
         }
     }
@@ -391,10 +478,10 @@ object Tiers {
 @Composable
 private fun StatRow(label: String, value: String, p: Palette) {
     Column(modifier = GlanceModifier.fillMaxWidth()) {
-        Box(modifier = GlanceModifier.fillMaxWidth().height(1.dp).background(p.line)) {}
+        RuleLine(p)
         Row(modifier = GlanceModifier.fillMaxWidth().padding(vertical = 2.dp)) {
             Label(label, 10.sp, p.faint, modifier = GlanceModifier.defaultWeight())
-            Label(value, 10.sp, p.ink)
+            Label(value, 10.sp, p.ink, face = Face.FIGURE)
         }
     }
 }
@@ -431,17 +518,17 @@ fun DaysList(days: List<WidgetForecastDay>, nowMs: Long, p: Palette, withMin: Bo
     Column(modifier = GlanceModifier.fillMaxWidth()) {
         days.forEach { day ->
             val today = WidgetFormat.dayName(day.date, nowMs) == "auj."
-            val row = if (today) GlanceModifier.fillMaxWidth().background(p.panel).cornerRadius(8.dp) else GlanceModifier.fillMaxWidth()
+            val row = if (today) GlanceModifier.fillMaxWidth().then(chip(p)) else GlanceModifier.fillMaxWidth()
             Row(modifier = row.padding(vertical = 1.dp, horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Label(WidgetFormat.dayName(day.date, nowMs), 10.sp, if (today) p.ink else p.faint, bold = today, modifier = GlanceModifier.width(28.dp))
-                if (WidgetIcons.drawable(day.icon) != null) {
-                    WeatherIcon(day.icon, day.label, 18.dp)
+                if (WidgetGlyphs.has(day.icon)) {
+                    WeatherIcon(day.icon, day.label, 18.dp, p)
                 } else {
                     Spacer(GlanceModifier.size(18.dp))
                 }
                 Spacer(GlanceModifier.width(4.dp))
-                Label(WidgetFormat.degrees(day.tempMax), 12.sp, p.ink, bold = true, modifier = GlanceModifier.width(28.dp))
-                if (withMin) Label(WidgetFormat.degrees(day.tempMin), 10.sp, p.faint)
+                Label(WidgetFormat.degrees(day.tempMax), 12.sp, p.ink, bold = true, modifier = GlanceModifier.width(28.dp), face = Face.FIGURE)
+                if (withMin) Label(WidgetFormat.degrees(day.tempMin), 10.sp, p.faint, face = Face.FIGURE)
             }
         }
     }
@@ -486,13 +573,16 @@ fun rememberWidgetView(context: Context, appWidgetId: Int): WidgetView {
     val revision by WidgetRevision.value.collectAsState()
     return remember(revision) {
         val choice = WidgetConfig.load(context, appWidgetId)
+        // Le style et le theme de l'application, dits par la page (pont `setLook`), et le choix de clair ou sombre du widget.
+        val look = WidgetLookStore.load(context)
+        val mode = modeOf(choice.theme, look.theme)
         val night = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         WidgetView(
             shown = pickPlace(WidgetStore.load(context), choice.placeId),
             nowMs = System.currentTimeMillis(),
-            p = paletteOf(choice.theme),
+            p = paletteOf(look.style, mode),
             noteIndex = WidgetConfig.noteIndex(context, appWidgetId),
-            colors = WidgetChartRenderer.colorsFor(choice.theme, night),
+            colors = WidgetChartRenderer.colorsFor(look.style, mode.isDark(night)),
             density = context.resources.displayMetrics.density,
         )
     }
